@@ -83,6 +83,19 @@ jobs:
           export PARDUSM_DUVAR=/tmp/duvar/usr/share/backgrounds/pardus25-0_default-dark.svg
           python3 tanitim/video.py
           ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of compact tanitim/cikti/pardusm-tanitim-4k.mp4
+          mkdir -p video
+          ffmpeg -y -loglevel error -i tanitim/cikti/pardusm-tanitim-4k.mp4 -vf scale=1920:-2 \
+            -c:v libx264 -preset slow -crf 20 -c:a copy -movflags +faststart video/pardusm-tanitim-1080p.mp4
+          for sn in 5 12 22 30 42 55 68; do
+            ffmpeg -y -loglevel error -ss $sn -i video/pardusm-tanitim-1080p.mp4 -frames:v 1 video/kare-$sn.png || true
+          done
+          ls -la video tanitim/cikti/pardusm-tanitim-4k.mp4
+      - uses: actions/upload-artifact@v5
+        if: always() && inputs.cihaz == 'qemu' && inputs.video
+        with:
+          name: pardusm-video-1080p
+          path: video/
+          retention-days: 30
       - name: Çıktıları topla
         if: always()
         run: |
@@ -90,7 +103,7 @@ jobs:
           C=/srv/pardusm/cikti/${{ inputs.cihaz }}
           sudo cp "$C"/SHA256SUMS "$C"/kaynak-paketler.txt "$C"/*.log sonuc/ 2>/dev/null || true
           cp tanitim/ekranlar/*.png sonuc/ 2>/dev/null || true
-          cp tanitim/cikti/pardusm-tanitim-4k.mp4 sonuc/ 2>/dev/null || true
+          mkdir -p video4k && cp tanitim/cikti/pardusm-tanitim-4k.mp4 video4k/ 2>/dev/null || true
           if [ "${{ inputs.cihaz }}" = sdm845 ]; then
             sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-sdm845-imajlar.tar.zst *.simg *.img SHA256SUMS" || true
           fi
@@ -101,3 +114,9 @@ jobs:
           name: pardusm-${{ inputs.cihaz }}-sonuc
           path: sonuc/
           retention-days: 14
+      - uses: actions/upload-artifact@v5
+        if: always() && inputs.cihaz == 'qemu' && inputs.video
+        with:
+          name: pardusm-video-4k
+          path: video4k/
+          retention-days: 30

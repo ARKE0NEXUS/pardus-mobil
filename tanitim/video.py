@@ -246,8 +246,8 @@ def hazirla_ortak():
     GRENLER = []
     for i in range(6):
         g = Image.effect_noise((W // 2, H // 2), 34).resize((W, H), Image.BICUBIC)
-        art = g.point(lambda q: max(q - 128, 0) // 6)
-        eks = g.point(lambda q: max(128 - q, 0) // 6)
+        art = g.point(lambda q: max(q - 128, 0) // 9)
+        eks = g.point(lambda q: max(128 - q, 0) // 9)
         GRENLER.append((Image.merge("RGB", [art] * 3), Image.merge("RGB", [eks] * 3)))
 
 
@@ -645,7 +645,7 @@ def main():
         ses = ["-c:a", "aac", "-b:a", "192k", "-shortest"]
     komut = [a.ffmpeg, "-y", "-loglevel", "error", *girdiler,
              "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-             "-c:v", "libx264", "-preset", a.preset, "-crf", "17", "-tune", "film",
+             "-c:v", "libx264", "-preset", a.preset, "-crf", "19", "-tune", "film",
              "-profile:v", "high",
              "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
              *ses, "-movflags", "+faststart", a.cikti]
