@@ -46,6 +46,7 @@ config/paketler/*.list      imaja kurulacak üst paketler
 config/dis-paketler.conf    başka depolardan (imza doğrulamalı) alınan paketler
 hooks/ozellestir.sh         chroot içinde: kullanıcı, dil, saat, servisler
 paketler/<ad>/              Pardus Mobil paketleri (DEBIAN/control + dosyalar)
+uygulamalar/<ad>/           kendi uygulamalarımız (Rust + GTK4 + libadwaita)
 depo/conf/                  yerel apt deposu yapılandırması (reprepro)
 depo/dis-anahtarlar/        dış depoların genel anahtarları
 cihazlar/qemu/              sanal telefon
@@ -53,7 +54,11 @@ cihazlar/sdm845/            OnePlus 6/6T, Poco F1 (+ KURULUM.md)
 cihazlar/android-sablon/    yeni telefon ailesi ekleme rehberi
 scripts/                    yardımcı betikler (aşağıda)
 tests/                      otomatik testler (./tests/hepsi.sh)
-docs/CIHAZLAR.md            desteklenen cihazlar ve test süreci
+docs/CIHAZLAR.md            desteklenen cihazlar ve test süreci (112/VoLTE dahil)
+docs/KULLANICI.md           kullanıcı kılavuzu ve SSS
+docs/KAYNAK-KODU.md         GPL: kaynak koduna erişim
+docs/DEPO-ANAHTARI.md       depo imza anahtarı: yedekleme ve rotasyon
+docs/ORTA-VADE.md           LUKS, güvenli güncelleme, kurtarma, Waydroid planı
 tanitim/                    4K tanıtım videosu üretici (video.py)
 ```
 
@@ -125,8 +130,12 @@ G/Ç hatasıyla çöker. Önlemler:
 |---|---|
 | `tests/bootimg-test.sh` | `pardusm-bootimg` her sdm845 modeli için gerçek `boot.img` üretir; `unpack_bootimg` ile açılıp adresler, sayfa boyutu, başlık sürümü, komut satırı ve doğru DTB eklenmesi Mobian değerleriyle karşılaştırılır; hata durumları |
 | `tests/paket-test.sh` | Bütün paketler depoya dokunmadan derlenir: bağımlılıklar, sahiplik/izinler, bakım betikleri, conffiles, systemd birimleri ve etkinleştirilmeleri, desktop dosyaları, Python söz dizimi, NetworkManager profil izinleri |
+| `tests/build-test.sh` | `build.sh` durağan denetimleri (bağlı kök imajın silinmemesi, kaynak paket listesi, SHA256SUMS) |
+| `tests/telefona-yaz-test.sh` | `scripts/telefona-yaz.sh` sahte fastboot ile: tek cihaz, desteklenen ürün, model uyumu, kilit, SHA256, onay, komut sırası |
+| `scripts/turkce-denetle.sh` | Derlenmiş imajda dil, klavye, squeekboard Türkçe düzeni, çeviriler, hunspell-tr |
 | shellcheck | Bütün betikler |
-| `scripts/qemu-test.sh` | Açılışta Phosh çalışıyor mu, kullanıcı/dil doğru mu, disk genişledi mi, çöken servis var mı |
+| GitHub Actions | Yukarıdakiler + paket testleri ve bağımlılık denetimi; Pardus Mobil Merkezi'ni derler, birim testleri, clippy, rustfmt, arm64 .deb |
+| `scripts/qemu-test.sh` | Açılışta Phosh çalışıyor mu, kullanıcı/dil doğru mu, disk genişledi mi, çöken servis var mı, güvenlik duvarı etkin mi |
 
 Not: Ubuntu 24.04'ün `mkbootimg` paketi bozuktur (`No module named 'gki'`);
 test bunun için yer tutucu kullanır. İmaj derlemesi etkilenmez, çünkü
