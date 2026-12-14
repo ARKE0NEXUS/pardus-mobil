@@ -32,6 +32,8 @@ bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
 BILINEN="$GECICI/bilinen.txt"
 { cat "$PARDUSM_VERI/indeks/tum.txt"
   find "$KOK/paketler" -mindepth 2 -maxdepth 3 -path '*/DEBIAN/control' -exec sed -n 's/^Package: //p' {} +
+  # Rust uygulamaları (uygulamalar/<ad>/): paket adı klasör adıdır
+  find "$KOK/uygulamalar" -mindepth 2 -maxdepth 2 -name Cargo.toml -printf '%h\n' 2>/dev/null | xargs -r -n1 basename
 } | sort -u > "$BILINEN"
 bagimlilik_kontrol() { # control dosyası
     local alan grup ad bulundu hata=0

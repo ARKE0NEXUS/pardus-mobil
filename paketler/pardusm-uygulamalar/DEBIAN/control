@@ -1,5 +1,5 @@
 Package: pardusm-uygulamalar
-Version: 0.2.0
+Version: 0.2.1
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: metapackages
@@ -12,7 +12,8 @@ Depends: pardusm-temel, pardusm-hosgeldin (>= 0.2.0),
  megapixels | snapshot,
  loupe, papers, clapper, amberol, gnome-sound-recorder,
  gnome-console, hunspell-tr,
- gnome-software, packagekit
+ gnome-software, packagekit,
+ pardusm-merkez
 Recommends: geary
 Description: Pardus Mobil varsayılan uygulamaları (üst paket)
  Telefon (arama), mesajlaşma (SMS/MMS ve Matrix), rehber, mobil uyumlu
