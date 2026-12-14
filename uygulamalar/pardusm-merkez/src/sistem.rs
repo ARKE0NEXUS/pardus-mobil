@@ -57,7 +57,11 @@ pub fn depolama_ozeti(df: &str) -> Option<String> {
     let mut parcalar = satir.split_whitespace();
     let toplam: f64 = parcalar.next()?.parse().ok()?;
     let bos: f64 = parcalar.next()?.parse().ok()?;
-    Some(format!("{} boş / {} toplam", gb_bicimle(bos), gb_bicimle(toplam)))
+    Some(format!(
+        "{} boş / {} toplam",
+        gb_bicimle(bos),
+        gb_bicimle(toplam)
+    ))
 }
 
 /// Uçbirim renk kodlarını (ESC [ ... harf) ayıklar.
@@ -83,8 +87,8 @@ pub fn renk_kodlarini_ayikla(metin: &str) -> String {
 /// Değer yoksa ya da "0" ise kapalıdır.
 pub fn otomatik_guncelleme_degeri(dump: &str) -> bool {
     dump.lines()
-        .filter_map(|s| s.strip_prefix("APT::Periodic::Unattended-Upgrade "))
-        .last()
+        .rev()
+        .find_map(|s| s.strip_prefix("APT::Periodic::Unattended-Upgrade "))
         .map(|d| d.trim().trim_end_matches(';').trim_matches('"'))
         .is_some_and(|d| d != "0" && !d.is_empty())
 }
@@ -95,7 +99,10 @@ pub fn bilgiler() -> Bilgiler {
         .unwrap_or_else(|| "Bilinmiyor".into());
     let cihaz = oku("/proc/device-tree/model")
         .or_else(|| oku("/sys/class/dmi/id/product_name"))
-        .map(|s| s.trim_matches(|c: char| c == '\0' || c.is_whitespace()).to_string())
+        .map(|s| {
+            s.trim_matches(|c: char| c == '\0' || c.is_whitespace())
+                .to_string()
+        })
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "Bilinmiyor".into());
     let cekirdek = oku("/proc/sys/kernel/osrelease")
@@ -107,7 +114,13 @@ pub fn bilgiler() -> Bilgiler {
     let depolama = calistir("df", &["-B1", "--output=size,avail", "/"])
         .and_then(|c| depolama_ozeti(&c))
         .unwrap_or_else(|| "Bilinmiyor".into());
-    Bilgiler { sistem, cihaz, cekirdek, bellek, depolama }
+    Bilgiler {
+        sistem,
+        cihaz,
+        cekirdek,
+        bellek,
+        depolama,
+    }
 }
 
 pub fn guvenlik_duvari_acik() -> bool {
@@ -183,20 +196,30 @@ mod testler {
     #[test]
     fn depolama() {
         let df = "     1B-blocks        Avail\n 64000000000 32000000000\n";
-        assert_eq!(depolama_ozeti(df).as_deref(), Some("29,8 GB boş / 59,6 GB toplam"));
+        assert_eq!(
+            depolama_ozeti(df).as_deref(),
+            Some("29,8 GB boş / 59,6 GB toplam")
+        );
         assert_eq!(depolama_ozeti("başlık\n"), None);
     }
 
     #[test]
     fn renk_kodlari() {
-        assert_eq!(renk_kodlarini_ayikla("\u{1b}[1;32mTAMAM\u{1b}[0m modem"), "TAMAM modem");
+        assert_eq!(
+            renk_kodlarini_ayikla("\u{1b}[1;32mTAMAM\u{1b}[0m modem"),
+            "TAMAM modem"
+        );
         assert_eq!(renk_kodlarini_ayikla("düz metin"), "düz metin");
     }
 
     #[test]
     fn otomatik_guncelleme() {
-        assert!(otomatik_guncelleme_degeri("APT::Periodic::Unattended-Upgrade \"1\";\n"));
-        assert!(!otomatik_guncelleme_degeri("APT::Periodic::Unattended-Upgrade \"0\";\n"));
+        assert!(otomatik_guncelleme_degeri(
+            "APT::Periodic::Unattended-Upgrade \"1\";\n"
+        ));
+        assert!(!otomatik_guncelleme_degeri(
+            "APT::Periodic::Unattended-Upgrade \"0\";\n"
+        ));
         assert!(!otomatik_guncelleme_degeri(""));
         // Sonraki dosya öncekini ezer (53pardusm-kullanici 52'yi ezer)
         assert!(!otomatik_guncelleme_degeri(

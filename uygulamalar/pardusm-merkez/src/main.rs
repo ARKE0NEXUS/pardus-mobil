@@ -20,13 +20,36 @@ fn main() -> glib::ExitCode {
 
 fn pencere_kur(uygulama: &adw::Application) {
     let yigin = adw::ViewStack::new();
-    yigin.add_titled_with_icon(&sistem_sayfasi(), Some("sistem"), "Sistem", "computer-symbolic");
-    yigin.add_titled_with_icon(&guvenlik_sayfasi(), Some("guvenlik"), "Güvenlik", "security-high-symbolic");
-    yigin.add_titled_with_icon(&baglanti_sayfasi(), Some("baglanti"), "Bağlantı", "network-wired-symbolic");
-    yigin.add_titled_with_icon(&tani_sayfasi(), Some("tani"), "Tanı", "utilities-system-monitor-symbolic");
+    yigin.add_titled_with_icon(
+        &sistem_sayfasi(),
+        Some("sistem"),
+        "Sistem",
+        "computer-symbolic",
+    );
+    yigin.add_titled_with_icon(
+        &guvenlik_sayfasi(),
+        Some("guvenlik"),
+        "Güvenlik",
+        "security-high-symbolic",
+    );
+    yigin.add_titled_with_icon(
+        &baglanti_sayfasi(),
+        Some("baglanti"),
+        "Bağlantı",
+        "network-wired-symbolic",
+    );
+    yigin.add_titled_with_icon(
+        &tani_sayfasi(),
+        Some("tani"),
+        "Tanı",
+        "utilities-system-monitor-symbolic",
+    );
 
     // Telefon öncelikli: sayfa seçici altta
-    let alt_cubuk = adw::ViewSwitcherBar::builder().stack(&yigin).reveal(true).build();
+    let alt_cubuk = adw::ViewSwitcherBar::builder()
+        .stack(&yigin)
+        .reveal(true)
+        .build();
     let baslik = adw::HeaderBar::builder()
         .title_widget(&adw::WindowTitle::new("Pardus Mobil Merkezi", ""))
         .build();
@@ -78,7 +101,12 @@ fn sistem_sayfasi() -> adw::PreferencesPage {
 /// Bir anahtar satırını yetkili yardımcıya bağlar. Kullanıcı anahtarı
 /// değiştirince pkexec ile işlem yapılır; başarısızsa (ör. parola iptal)
 /// anahtar eski durumuna döner ve hata satırın alt başlığında gösterilir.
-fn yetkili_anahtar(satir: &adw::SwitchRow, ac: &'static str, kapat: &'static str, durum: fn() -> bool) {
+fn yetkili_anahtar(
+    satir: &adw::SwitchRow,
+    ac: &'static str,
+    kapat: &'static str,
+    durum: fn() -> bool,
+) {
     satir.set_active(durum());
     let geri_aliyor = std::rc::Rc::new(std::cell::Cell::new(false));
     let aciklama = satir.subtitle().map(|s| s.to_string()).unwrap_or_default();
@@ -122,20 +150,35 @@ fn guvenlik_sayfasi() -> adw::PreferencesPage {
         .title("Güvenlik duvarı")
         .subtitle("Dışarıdan gelen bağlantıları reddeder. İnternet, arama ve bağlantı paylaşımı etkilenmez.")
         .build();
-    yetkili_anahtar(&duvar, "guvenlik-duvari-ac", "guvenlik-duvari-kapat", sistem::guvenlik_duvari_acik);
+    yetkili_anahtar(
+        &duvar,
+        "guvenlik-duvari-ac",
+        "guvenlik-duvari-kapat",
+        sistem::guvenlik_duvari_acik,
+    );
     grup.add(&duvar);
 
     let guncelleme = adw::SwitchRow::builder()
         .title("Otomatik güvenlik güncellemeleri")
-        .subtitle("Pardus güvenlik güncellemelerini şarjdayken ve Wi-Fi'deyken kendiliğinden kurar.")
+        .subtitle(
+            "Pardus güvenlik güncellemelerini şarjdayken ve Wi-Fi'deyken kendiliğinden kurar.",
+        )
         .build();
-    yetkili_anahtar(&guncelleme, "otomatik-guncelleme-ac", "otomatik-guncelleme-kapat", sistem::otomatik_guncelleme_acik);
+    yetkili_anahtar(
+        &guncelleme,
+        "otomatik-guncelleme-ac",
+        "otomatik-guncelleme-kapat",
+        sistem::otomatik_guncelleme_acik,
+    );
     grup.add(&guncelleme);
     sayfa.add(&grup);
 
     let parola = adw::PreferencesGroup::builder().title("Parola").build();
     let parola_satiri = if sistem::varsayilan_parola_mi() {
-        bilgi_satiri("Varsayılan parola kullanılıyor", "Herkesçe bilinen 147147 parolasını Ayarlar → Kullanıcılar'dan değiştirin.")
+        bilgi_satiri(
+            "Varsayılan parola kullanılıyor",
+            "Herkesçe bilinen 147147 parolasını Ayarlar → Kullanıcılar'dan değiştirin.",
+        )
     } else {
         bilgi_satiri("Parola değiştirilmiş", "Varsayılan parola kullanılmıyor.")
     };
@@ -184,7 +227,10 @@ fn tani_sayfasi() -> gtk::Box {
         .build();
     kutu.append(&aciklama);
 
-    let dugme = gtk::Button::builder().label("Tanı raporunu oluştur").halign(gtk::Align::Center).build();
+    let dugme = gtk::Button::builder()
+        .label("Tanı raporunu oluştur")
+        .halign(gtk::Align::Center)
+        .build();
     dugme.add_css_class("suggested-action");
     dugme.add_css_class("pill");
     kutu.append(&dugme);
@@ -194,7 +240,10 @@ fn tani_sayfasi() -> gtk::Box {
         .monospace(true)
         .wrap_mode(gtk::WrapMode::WordChar)
         .build();
-    let kaydirma = gtk::ScrolledWindow::builder().vexpand(true).child(&metin).build();
+    let kaydirma = gtk::ScrolledWindow::builder()
+        .vexpand(true)
+        .child(&metin)
+        .build();
     kaydirma.add_css_class("card");
     kutu.append(&kaydirma);
 
