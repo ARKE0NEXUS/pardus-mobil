@@ -89,3 +89,21 @@ jobs:
           name: pardusm-merkez-arm64
           path: cikti/
           retention-days: 30
+
+  paketler:
+    name: Paket testleri (derleme + içerik denetimi)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # changelog git geçmişinden üretilir
+      - name: Araçlar
+        run: sudo apt-get update && sudo apt-get install -y reprepro gnupg desktop-file-utils nftables dpkg-dev
+      - name: Geçici depo ve imza anahtarı (yalnızca CI)
+        run: |
+          sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
+          bash scripts/depo-hazirla.sh
+      - name: Bağımlılık denetimi (Pardus 25 arm64 indeksine karşı)
+        run: bash scripts/paket-derle.sh --kontrol
+      - name: Paket testleri
+        run: bash tests/paket-test.sh
