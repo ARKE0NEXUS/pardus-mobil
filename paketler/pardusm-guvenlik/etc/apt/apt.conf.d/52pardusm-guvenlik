@@ -1,0 +1,18 @@
+// Pardus Mobil: otomatik güvenlik güncellemeleri (pardusm-guvenlik)
+// Yalnızca Pardus güvenlik deposu. Değerler depo InRelease dosyasından:
+//   Origin: Pardus   Label: Guvenlik Yirmibes Deb
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Pardus,label=Guvenlik Yirmibes Deb";
+        "origin=Pardus,label=Guvenlik Yirmibes";
+};
+
+// Telefon: pili ve mobil veriyi koru, kendiliğinden yeniden başlatma
+Unattended-Upgrade::OnlyOnACPower "true";
+Unattended-Upgrade::Skip-Updates-On-Metered-Connections "true";
+Unattended-Upgrade::MinimalSteps "true";
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Dependencies "false";

@@ -1,0 +1,34 @@
+#!/usr/sbin/nft -f
+# Pardus Mobil varsayılan güvenlik duvarı (pardusm-guvenlik).
+# Yalnızca GELEN bağlantıları süzer; giden trafiğe ve NetworkManager'ın
+# bağlantı paylaşımı (USB ağı, erişim noktası) için kurduğu NAT/yönlendirme
+# kurallarına dokunmaz. Kapatmak: sudo systemctl disable --now pardusm-guvenlik-duvari
+
+table inet pardusm
+delete table inet pardusm
+
+table inet pardusm {
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		ct state established,related accept
+		ct state invalid drop
+		iif lo accept
+
+		# IPv6 komşu keşfi, yönlendirici duyuruları, yol MTU
+		meta l4proto ipv6-icmp accept
+		icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+		icmp type echo-request limit rate 5/second accept
+
+		# DHCPv6 istemci yanıtları (mobil veri / Wi-Fi IPv6)
+		ip6 saddr fe80::/10 udp dport 546 accept
+
+		# USB ağı (pardusm-usb-ag, 172.16.42.0/24): DHCP, DNS, SSH
+		iifname "usb0" udp dport { 53, 67 } accept
+		iifname "usb0" tcp dport { 22, 53 } accept
+
+		# Wi-Fi erişim noktası (NetworkManager paylaşımı): DHCP, DNS
+		iifname "wlan*" udp dport { 53, 67 } accept
+		iifname "wlan*" tcp dport 53 accept
+	}
+}

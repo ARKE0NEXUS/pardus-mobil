@@ -1,0 +1,19 @@
+[Unit]
+Description=Pardus Mobil güvenlik duvarı
+Documentation=file:///etc/pardusm/guvenlik-duvari.nft
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ProtectSystem=full
+ProtectHome=true
+ExecStart=/usr/sbin/nft -f /etc/pardusm/guvenlik-duvari.nft
+ExecReload=/usr/sbin/nft -f /etc/pardusm/guvenlik-duvari.nft
+ExecStop=/usr/sbin/nft delete table inet pardusm
+
+[Install]
+WantedBy=sysinit.target

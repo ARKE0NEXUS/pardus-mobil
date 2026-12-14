@@ -80,6 +80,20 @@ for deb in "$T"/deb/*.deb; do
     while read -r f; do
         dogrula "$ad: gschema override bölüm biçimi" bash -c '! grep -E "^\[" "$1" | grep -vqE "^\[[a-z0-9.-]+\]$"' _ "$f"
     done < <(find "$A/usr/share/glib-2.0/schemas" -name '*.gschema.override' 2>/dev/null)
+    # apt yapılandırması ayrıştırılabilmeli
+    while read -r f; do
+        dogrula "$ad: apt.conf söz dizimi: ${f##*/}" apt-config -c "$f" dump >/dev/null
+    done < <(find "$A/etc/apt/apt.conf.d" -type f 2>/dev/null)
+    # nftables kuralları: nft -c root ister; parolasız sudo yoksa atlanır
+    while read -r f; do
+        if command -v nft >/dev/null && sudo -n true 2>/dev/null; then
+            dogrula "$ad: nft -c ${f##*/}" sudo -n nft -c -f "$f"
+        else
+            echo "  [ATLANDI] ${f##*/}: nft -c için nft ve parolasız sudo gerekli"
+        fi
+        dogrula "$ad: ${f##*/} giriş zinciri varsayılan drop" grep -q 'hook input priority filter; policy drop;' "$f"
+        dogrula "$ad: ${f##*/} USB ağına DHCP/DNS açık" grep -q 'iifname "usb0" udp dport { 53, 67 } accept' "$f"
+    done < <(find "$A" -name '*.nft' 2>/dev/null)
     # NetworkManager profilleri 0600 olmalı
     while read -r f; do
         dogrula "$ad: ${f##*/} izni 0600" [ "$(stat -c %a "$f")" = "600" ]

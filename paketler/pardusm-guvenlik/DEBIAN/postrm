@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+BIRIM=pardusm-guvenlik-duvari.service
+
+if [ "$1" = "remove" ] && [ -d /run/systemd/system ]; then
+    nft delete table inet pardusm >/dev/null 2>&1 || true
+    systemctl --system daemon-reload >/dev/null || true
+fi
+if [ "$1" = "purge" ]; then
+    deb-systemd-helper purge "$BIRIM" >/dev/null || true
+    deb-systemd-helper unmask "$BIRIM" >/dev/null || true
+fi
+
+exit 0
