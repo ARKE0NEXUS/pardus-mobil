@@ -1,0 +1,36 @@
+name: Denetim
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  denetim:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Araçlar
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: shellcheck
+        run: shellcheck -S warning -x build.sh hooks/*.sh scripts/*.sh tests/*.sh
+      - name: Paket betikleri (sh/bash söz dizimi)
+        run: |
+          set -e
+          for f in $(grep -rlE '^#!/bin/(ba)?sh' paketler); do
+            case "$(head -c 12 "$f")" in
+              '#!/bin/bash'*) bash -n "$f" ;;
+              *) sh -n "$f" ;;
+            esac
+            echo "tamam: $f"
+          done
+      - name: Python söz dizimi
+        run: |
+          python3 - <<'PY'
+          import ast, glob, subprocess
+          dosyalar = glob.glob("scripts/*.py") + glob.glob("tanitim/*.py")
+          dosyalar += subprocess.run(["grep", "-rl", "^#!/usr/bin/python3", "paketler"],
+                                     capture_output=True, text=True).stdout.split()
+          for f in dosyalar:
+              ast.parse(open(f, encoding="utf-8").read(), f)
+              print("tamam:", f)
+          PY

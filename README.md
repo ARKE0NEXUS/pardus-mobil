@@ -59,7 +59,7 @@ tanitim/                    4K tanıtım videosu üretici (video.py)
 ## Derleme (Windows + WSL Ubuntu)
 
 ```bash
-cd "/mnt/c/Users/egeme/OneDrive/Masaüstü/PardusM"
+cd PardusM                         # projenin bulunduğu klasör
 
 sudo ./scripts/hazirla.sh          # bir kez: derleme araçları, arm64 öykünmesi
 ./scripts/depo-hazirla.sh          # bir kez: Pardus Mobil deposu + imza anahtarı

@@ -12,3 +12,8 @@ picture-uri='file:///usr/share/backgrounds/pardus25-0_default-dark.svg'
 
 [org.gnome.desktop.input-sources]
 sources=[('xkb', 'tr')]
+
+# Telefon ekranına uyduğu halde masaüstü dosyasında "Mobile" işareti olmayan
+# uygulamalar: Phosh'un uygulama listesinde gizlenmesinler.
+[mobi.phosh.shell]
+force-adaptive=['org.gnome.Calendar.desktop', 'org.gnome.Loupe.desktop']

@@ -10,7 +10,7 @@ Depends: pardusm-temel, pardusm-hosgeldin (>= 0.2.0),
  gnome-text-editor, gnome-calculator, gnome-weather,
  gnome-clocks, gnome-calendar, gnome-maps,
  megapixels | snapshot,
- loupe, papers, showtime, amberol, gnome-sound-recorder,
+ loupe, papers, clapper, amberol, gnome-sound-recorder,
  gnome-console, hunspell-tr,
  gnome-software, packagekit
 Recommends: geary
