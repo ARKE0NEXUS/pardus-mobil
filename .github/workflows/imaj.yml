@@ -103,6 +103,7 @@ jobs:
           C=/srv/pardusm/cikti/${{ inputs.cihaz }}
           sudo cp "$C"/SHA256SUMS "$C"/kaynak-paketler.txt "$C"/*.log sonuc/ 2>/dev/null || true
           cp tanitim/ekranlar/*.png sonuc/ 2>/dev/null || true
+          sudo cp "$C"/ekran-ara/*.png sonuc/ 2>/dev/null || true
           mkdir -p video4k && cp tanitim/cikti/pardusm-tanitim-4k.mp4 video4k/ 2>/dev/null || true
           if [ "${{ inputs.cihaz }}" = sdm845 ]; then
             sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-sdm845-imajlar.tar.zst *.simg *.img SHA256SUMS" || true

@@ -71,12 +71,29 @@ until grep -aq 'PARDUSM-DURUM' "$GUNLUK"; do
 done
 sleep 25   # arayüzün oturması için (öykünme yavaş)
 
+# Sanal dokunmatik ekranda kaydırma (virtio-tablet: mutlak koordinat 0..32767)
+kaydir() { # x y1 y2
+    hmp "mouse_move $1 $2"; sleep 0.3
+    hmp "mouse_button 1"
+    local y
+    for y in $(seq "$2" -2500 "$3"); do hmp "mouse_move $1 $y"; done
+    hmp "mouse_move $1 $3"; sleep 0.3
+    hmp "mouse_button 0"
+}
+ARA="$CIKTI/ekran-ara"; rm -rf "$ARA"; mkdir -p "$ARA"
+ara() { local h="$HEDEF"; HEDEF="$ARA"; cek "$1" "$2"; HEDEF="$h"; }
+
 echo "Ekran görüntüleri:"
 cek 01 "Kilit ekranı"
-tus ret; sleep 4
+# Kilidi aç: yukarı kaydır (PIN tuş takımı açılır), PIN'i yaz, Enter
+kaydir 16384 31000 9000; sleep 6
+ara a1 "kaydirma-sonrasi"
 for ((i = 0; i < ${#PIN}; i++)); do tus "${PIN:$i:1}"; done
-tus ret; sleep 30
+ara a2 "pin-yazildi"
+tus ret; sleep 60            # öykünmede PAM doğrulaması ve oturum açılması yavaş
+ara a3 "kilit-acildi"
 cek 02 "Hoş Geldin uygulaması"
-tus meta_l; sleep 10
+# Uygulama listesi: alt kenardan yukarı kaydırma
+kaydir 16384 32700 12000; sleep 15
 cek 03 "Uygulamalar"
 echo "Bitti. Videoyu üretmek için: python3 tanitim/video.py"
