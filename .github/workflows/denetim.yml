@@ -51,7 +51,7 @@ jobs:
       - name: Biçim
         run: cargo fmt --check
       - name: Derle
-        run: cargo build --release
+        run: cargo build --release --locked
       - name: Birim testleri
         run: cargo test --release
       - name: clippy
@@ -76,7 +76,7 @@ jobs:
           cargo --version
       - name: Derle (yerel arm64)
         working-directory: uygulamalar/pardusm-merkez
-        run: cargo build --release
+        run: cargo build --release --locked
       - name: Paketle
         run: |
           bash scripts/uygulama-paketle.sh pardusm-merkez uygulamalar/pardusm-merkez/target/release/pardusm-merkez cikti
@@ -84,7 +84,7 @@ jobs:
           dpkg-deb -c cikti/*.deb
           [ "$(dpkg-deb -f cikti/*.deb Architecture)" = arm64 ]
           cp uygulamalar/pardusm-merkez/Cargo.lock cikti/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: pardusm-merkez-arm64
           path: cikti/
