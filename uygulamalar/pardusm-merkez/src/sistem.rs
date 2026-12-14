@@ -1,8 +1,8 @@
 // Sistem durumunu okuyan, GTK'dan bağımsız yardımcılar (birim testli).
 
 use std::fs;
-use std::path::Path;
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 pub const YARDIMCI: &str = "/usr/libexec/pardusm-merkez-yardimci";
