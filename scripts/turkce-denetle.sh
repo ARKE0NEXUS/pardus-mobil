@@ -1,0 +1,64 @@
+#!/bin/bash
+# Derlenmiş bir imajın Türkçe yerelleştirmesini denetler: sistem dili, klavye,
+# ekran klavyesi (squeekboard) Türkçe düzeni, Phosh ve temel uygulamaların
+# Türkçe çevirileri, yazım denetimi sözlüğü.
+# Kullanım: sudo ./scripts/turkce-denetle.sh <kök-dizin | kök-imaj.img>
+set -uo pipefail
+HEDEF="${1:?kök dizin ya da .img dosyası}"
+BAGLANDI=""
+if [ -f "$HEDEF" ]; then
+    K=$(mktemp -d)
+    mount -o loop,ro "$HEDEF" "$K" || { echo "HATA: $HEDEF bağlanamadı"; exit 1; }
+    BAGLANDI="$K"
+    trap 'umount "$BAGLANDI"; rmdir "$BAGLANDI"' EXIT
+else
+    K="$HEDEF"
+fi
+[ -d "$K/usr" ] || { echo "HATA: $K bir kök dosya sistemi değil"; exit 1; }
+
+GECTI=0; KALDI=0; UYARI=0
+gec()   { echo "  [GEÇTİ] $1"; GECTI=$((GECTI+1)); }
+kal()   { echo "  [KALDI] $1"; KALDI=$((KALDI+1)); }
+uyar()  { echo "  [UYARI] $1"; UYARI=$((UYARI+1)); }
+denetle() { local ad="$1"; shift; if "$@" >/dev/null 2>&1; then gec "$ad"; else kal "$ad"; fi; }
+
+echo "== Sistem dili ve klavye"
+denetle "LANG=tr_TR.UTF-8 (/etc/default/locale)" grep -q '^LANG="\?tr_TR.UTF-8' "$K/etc/default/locale"
+denetle "tr_TR.UTF-8 yerel ayarı üretilmiş" bash -c "grep -q '^tr_TR.UTF-8' '$K/etc/locale.gen'"
+denetle "konsol klavyesi tr (/etc/default/keyboard)" grep -q '^XKBLAYOUT="\?tr' "$K/etc/default/keyboard"
+denetle "saat dilimi Europe/Istanbul" bash -c "[ \"\$(readlink '$K/etc/localtime')\" = /usr/share/zoneinfo/Europe/Istanbul ]"
+denetle "GNOME giriş kaynağı xkb tr" bash -c "grep -rqs \"sources=\\[('xkb', 'tr')\\]\" '$K/usr/share/glib-2.0/schemas/'"
+
+echo "== Ekran klavyesi (squeekboard)"
+SQ=$(ls "$K"/usr/bin/squeekboard 2>/dev/null)
+if [ -z "$SQ" ]; then
+    kal "squeekboard kurulu"
+elif ls "$K"/usr/share/squeekboard/keyboards/*/tr.yaml >/dev/null 2>&1 \
+     || ls "$K"/usr/share/squeekboard/keyboards/tr.yaml >/dev/null 2>&1; then
+    gec "squeekboard Türkçe düzeni (dosya)"
+elif grep -aq 'keyboards/tr\.yaml\|/tr\.yaml' "$SQ"; then
+    # Düzenler ikiliye gömülü: kaynak yolları dizgi olarak kalır
+    gec "squeekboard Türkçe düzeni (ikiliye gömülü)"
+else
+    kal "squeekboard Türkçe düzeni bulunamadı (xkb 'tr' için yedek düzen kullanılır)"
+fi
+
+echo "== Çeviriler (tr .mo dosyaları)"
+for alan in phosh gnome-control-center-2.0 calls purism-chatty gnome-contacts epiphany \
+            gnome-software gnome-clocks gnome-weather gnome-calculator gnome-text-editor \
+            gnome-maps gnome-calendar loupe papers; do
+    if ls "$K/usr/share/locale/tr/LC_MESSAGES/$alan.mo" >/dev/null 2>&1; then
+        gec "çeviri: $alan"
+    elif benzer=$(compgen -G "$K/usr/share/locale/tr/LC_MESSAGES/${alan%%-*}*.mo" | head -n1) && [ -n "$benzer" ]; then
+        gec "çeviri: $alan (benzer adla: ${benzer##*/})"
+    else
+        uyar "çeviri yok: $alan (uygulama kurulu değil ya da Türkçe çevirisi yok)"
+    fi
+done
+denetle "phosh Türkçe çevirisi (zorunlu)" test -f "$K/usr/share/locale/tr/LC_MESSAGES/phosh.mo"
+
+echo "== Yazım denetimi"
+denetle "hunspell tr_TR sözlüğü" bash -c "ls '$K'/usr/share/hunspell/tr_TR.dic '$K'/usr/share/hunspell/tr-TR.dic 2>/dev/null | grep -q ."
+
+echo "SONUÇ: $GECTI geçti, $KALDI kaldı, $UYARI uyarı"
+[ "$KALDI" -eq 0 ]

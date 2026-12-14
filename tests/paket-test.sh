@@ -80,6 +80,9 @@ for deb in "$T"/deb/*.deb; do
     while read -r f; do
         dogrula "$ad: gschema override bölüm biçimi" bash -c '! grep -E "^\[" "$1" | grep -vqE "^\[[a-z0-9.-]+\]$"' _ "$f"
     done < <(find "$A/usr/share/glib-2.0/schemas" -name '*.gschema.override' 2>/dev/null)
+    if [ "$ad" = pardusm-archive-keyring ]; then
+        dogrula "$ad: anahtar dosyası geçerli OpenPGP" bash -c 'gpg --batch --show-keys "$1" 2>/dev/null | grep -q "^pub"' _ "$A/usr/share/keyrings/pardusm-depo.gpg"
+    fi
     # apt yapılandırması ayrıştırılabilmeli
     while read -r f; do
         dogrula "$ad: apt.conf söz dizimi: ${f##*/}" apt-config -c "$f" dump >/dev/null

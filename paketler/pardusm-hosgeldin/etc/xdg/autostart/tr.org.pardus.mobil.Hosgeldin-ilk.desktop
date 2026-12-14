@@ -3,6 +3,6 @@ Type=Application
 Name=Pardus Mobil Hoş Geldin (ilk açılış)
 Exec=pardusm-hosgeldin --ilk-acilis
 NoDisplay=true
-OnlyShowIn=Phosh;GNOME;
+OnlyShowIn=GNOME;
 X-GNOME-Autostart-enabled=true
 X-GNOME-Autostart-Delay=3

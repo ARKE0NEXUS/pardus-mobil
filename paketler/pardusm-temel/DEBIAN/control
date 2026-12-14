@@ -4,7 +4,7 @@ Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: metapackages
 Priority: optional
-Depends: pardusm-ayarlar, pardusm-tani, pardusm-guvenlik,
+Depends: pardusm-ayarlar, pardusm-tani, pardusm-guvenlik, pardusm-archive-keyring,
  systemd-sysv, systemd-timesyncd, dbus-user-session, sudo, locales, tzdata,
  console-setup, keyboard-configuration, ca-certificates, initramfs-tools,
  e2fsprogs, bash-completion, nano, less,

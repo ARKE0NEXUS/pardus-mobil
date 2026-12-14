@@ -125,6 +125,10 @@ for ad in "${PAKETLER[@]}"; do
              etc/kernel/postinst.d etc/kernel/postrm.d etc/initramfs/post-update.d; do
         [ -d "$AGAC/$d" ] && find "$AGAC/$d" -type f -exec chmod 0755 {} +
     done
+    # Depo anahtarı git'te tutulmaz: yerel deponun açık anahtarı pakete konur
+    if [ "$ad" = pardusm-archive-keyring ]; then
+        install -Dm644 "$PARDUSM_VERI/depo/www/pardusm-depo.gpg" "$AGAC/usr/share/keyrings/pardusm-depo.gpg"
+    fi
     belge_uret "$ad" "$AGAC"
     # NetworkManager bağlantı profillerini sadece 0600 ise okur
     find "$AGAC" -name '*.nmconnection' -exec chmod 0600 {} +
