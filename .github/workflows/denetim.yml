@@ -8,9 +8,11 @@ jobs:
   denetim:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Araçlar
         run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: build.sh durağan denetimleri
+        run: bash tests/build-test.sh
       - name: shellcheck
         run: shellcheck -S warning -x build.sh hooks/*.sh scripts/*.sh tests/*.sh
       - name: Paket betikleri (sh/bash söz dizimi)
@@ -34,3 +36,28 @@ jobs:
               ast.parse(open(f, encoding="utf-8").read(), f)
               print("tamam:", f)
           PY
+
+  merkez:
+    name: Pardus Mobil Merkezi (Rust + GTK4/libadwaita)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: uygulamalar/pardusm-merkez
+    steps:
+      - uses: actions/checkout@v5
+      - name: GTK4 ve libadwaita geliştirme paketleri
+        working-directory: .
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev desktop-file-utils libxml2-utils
+      - name: Biçim
+        run: cargo fmt --check || echo "::warning::rustfmt biçimine uymayan satırlar var (cargo fmt)"
+      - name: Derle
+        run: cargo build --release
+      - name: Birim testleri
+        run: cargo test --release
+      - name: clippy
+        run: cargo clippy --release -- -D warnings
+      - name: Veri dosyaları
+        run: |
+          desktop-file-validate veri/tr.org.pardus.mobil.Merkez.desktop
+          xmllint --noout veri/tr.org.pardus.mobil.merkez.policy
+          sh -n veri/pardusm-merkez-yardimci

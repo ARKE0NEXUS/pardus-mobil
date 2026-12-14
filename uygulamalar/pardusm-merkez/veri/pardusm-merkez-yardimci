@@ -1,0 +1,20 @@
+#!/bin/sh
+# Pardus Mobil Merkezi'nin yetki gerektiren işlemleri. Yalnızca aşağıdaki
+# sabit işlemleri yapar; pkexec ve polkit kuralıyla çağrılır:
+#   pkexec /usr/libexec/pardusm-merkez-yardimci <işlem>
+set -eu
+
+BIRIM=pardusm-guvenlik-duvari.service
+KULLANICI_AYARI=/etc/apt/apt.conf.d/53pardusm-kullanici
+
+case "${1:-}" in
+    guvenlik-duvari-ac)    systemctl enable --now "$BIRIM" ;;
+    guvenlik-duvari-kapat) systemctl disable --now "$BIRIM" ;;
+    otomatik-guncelleme-ac) rm -f "$KULLANICI_AYARI" ;;
+    otomatik-guncelleme-kapat)
+        printf '%s\n' '// Pardus Mobil Merkezi: kullanıcı otomatik güvenlik güncellemelerini kapattı.' \
+            'APT::Periodic::Unattended-Upgrade "0";' > "$KULLANICI_AYARI"
+        chmod 0644 "$KULLANICI_AYARI"
+        ;;
+    *) echo "pardusm-merkez-yardimci: bilinmeyen işlem: ${1:-}" >&2; exit 2 ;;
+esac

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pardus Mobil Merkezi
+Comment=Sistem bilgisi, güvenlik duvarı, güncellemeler ve donanım tanısı
+Exec=pardusm-merkez
+Icon=preferences-system
+Terminal=false
+Categories=GTK;Settings;
+Keywords=pardus;güvenlik;güvenlik duvarı;güncelleme;tanı;sistem;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;
