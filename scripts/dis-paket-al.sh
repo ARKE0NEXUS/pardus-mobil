@@ -12,6 +12,43 @@ command -v gpgv >/dev/null || { echo "gpgv yok"; exit 1; }
 
 GECICI=$(mktemp -d); trap 'rm -rf "$GECICI"' EXIT
 
+# Kaynak paketi (.dsc ve dosyaları) imzalı Release -> Sources.gz -> SHA256
+# zinciriyle doğrulayıp depoya ekler. Kapatmak için PARDUSM_KAYNAK_AL=0.
+kaynak_al() { # dizin url dal bilesen kaynak-ad surum
+    local d="$1" url="$2" dal="$3" bil="$4" ad="$5" sv="$6" yol beklenen dizin sha boyut dosya
+    if "${REPREPRO[@]}" -A source list "$PARDUSM_DEPO_DALI" "$ad" | grep -qF " $sv"; then
+        echo "   kaynak $ad $sv zaten depoda"; return 0
+    fi
+    if [ ! -f "$d/Sources" ]; then
+        yol="$bil/source/Sources.gz"
+        beklenen=$(awk -v y="$yol" '/^SHA256:/{s=1;next} /^[^ ]/{s=0} s&&$3==y{print $1}' "$d/Release")
+        [ -n "$beklenen" ] || { echo "HATA: Release içinde $yol yok"; return 1; }
+        curl -fsSL "$url/dists/$dal/$yol" -o "$d/Sources.gz"
+        echo "$beklenen  $d/Sources.gz" | sha256sum -c --quiet - || { echo "HATA: Sources.gz sağlaması tutmadı"; return 1; }
+        zcat "$d/Sources.gz" > "$d/Sources"
+    fi
+    # İstenen sürümün Directory ve Checksums-Sha256 satırları
+    awk -v p="$ad" -v v="$sv" '
+        /^Package: /{f=($2==p); pv=""; dir=""; n=0; c=0; next}
+        c&&/^ /{l[++n]=$1" "$2" "$3; next} {c=0}
+        f&&/^Version: /{pv=$2} f&&/^Directory: /{dir=$2}
+        f&&/^Checksums-Sha256:/{c=1; next}
+        f&&/^$/{if(pv==v){print "DIR " dir; for(i=1;i<=n;i++) print l[i]; exit}}
+        END{if(f&&pv==v&&n>0){print "DIR " dir; for(i=1;i<=n;i++) print l[i]}}
+    ' "$d/Sources" | awk '!g[$0]++' > "$d/kaynak-$ad"
+    dizin=$(sed -n 's/^DIR //p' "$d/kaynak-$ad" | head -n1)
+    [ -n "$dizin" ] || { echo "HATA: kaynak $ad $sv Sources içinde yok"; return 1; }
+    mkdir -p "$d/k"
+    while read -r sha boyut dosya; do
+        echo "   kaynak indiriliyor: $dosya ($((boyut / 1024 / 1024)) MB)"
+        curl -fsSL "$url/$dizin/$dosya" -o "$d/k/$dosya"
+        echo "$sha  $d/k/$dosya" | sha256sum -c --quiet - || { echo "HATA: $dosya sağlaması tutmadı"; return 1; }
+    done < <(grep -v '^DIR ' "$d/kaynak-$ad")
+    "${REPREPRO[@]}" includedsc "$PARDUSM_DEPO_DALI" "$d/k/$(grep -o '[^ ]*\.dsc$' "$d/kaynak-$ad")"
+    rm -rf "$d/k"
+    echo "   kaynak $ad $sv depoya eklendi (imza + SHA256 doğrulandı)"
+}
+
 # Bütün listeler: config/dis-paketler.conf, config/dis-paketler-halium.conf ...
 cat "$KOK"/config/dis-paketler*.conf | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILESEN PARMAK PAKET; do
     echo ">> $PAKET  ($KAYNAK $DAL/$BILESEN)"
@@ -39,20 +76,25 @@ cat "$KOK"/config/dis-paketler*.conf | grep -vE '^\s*(#|$)' | while read -r KAYN
         zcat "$D/Packages.gz" > "$D/Packages"
     fi
 
-    # Paketin en yüksek sürümünü seç
-    read -r SURUM_NO DOSYA SHA < <(awk -v p="$PAKET" '
-        $0=="Package: "p{f=1;v="";fn="";sh="";next}
+    # Paketin en yüksek sürümünü seç (Source alanı: "ad" ya da "ad (sürüm)")
+    read -r SURUM_NO DOSYA SHA KAYNAK_AD KAYNAK_SURUM < <(awk -v p="$PAKET" '
+        $0=="Package: "p{f=1;v="";fn="";sh="";sa="";sv="";next}
         f&&/^Version: /{v=$2} f&&/^Filename: /{fn=$2} f&&/^SHA256: /{sh=$2}
-        f&&/^$/{print v, fn, sh; f=0}
-        END{if(f) print v, fn, sh}' "$D/Packages" | sort -V | tail -n1)
+        f&&/^Source: /{sa=$2; sv=$3; gsub(/[()]/,"",sv)}
+        f&&/^$/{if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv; f=0}
+        END{if(f){if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv}}' "$D/Packages" | sort -V | tail -n1)
     [ -n "${DOSYA:-}" ] || { echo "HATA: $PAKET $KAYNAK deposunda yok"; exit 1; }
 
     if "${REPREPRO[@]}" list "$PARDUSM_DEPO_DALI" "$PAKET" | grep -qF " $SURUM_NO"; then
         echo "   $PAKET $SURUM_NO zaten depoda"
-        continue
+    else
+        curl -fsSL "$URL/$DOSYA" -o "$GECICI/$(basename "$DOSYA")"
+        echo "$SHA  $GECICI/$(basename "$DOSYA")" | sha256sum -c --quiet - || { echo "HATA: $PAKET sağlaması tutmadı"; exit 1; }
+        "${REPREPRO[@]}" includedeb "$PARDUSM_DEPO_DALI" "$GECICI/$(basename "$DOSYA")"
+        echo "   $PAKET $SURUM_NO depoya eklendi (imza + SHA256 doğrulandı)"
     fi
-    curl -fsSL "$URL/$DOSYA" -o "$GECICI/$(basename "$DOSYA")"
-    echo "$SHA  $GECICI/$(basename "$DOSYA")" | sha256sum -c --quiet - || { echo "HATA: $PAKET sağlaması tutmadı"; exit 1; }
-    "${REPREPRO[@]}" includedeb "$PARDUSM_DEPO_DALI" "$GECICI/$(basename "$DOSYA")"
-    echo "   $PAKET $SURUM_NO depoya eklendi (imza + SHA256 doğrulandı)"
+    # GPL: dağıttığımız her ikilinin kaynağı da depomuzda olmalı
+    if [ "${PARDUSM_KAYNAK_AL:-1}" = 1 ]; then
+        kaynak_al "$D" "$URL" "$DAL" "$BILESEN" "$KAYNAK_AD" "$KAYNAK_SURUM" || exit 1
+    fi
 done

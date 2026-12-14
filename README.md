@@ -160,7 +160,7 @@ ya da sonrası** (GPL-3.0-or-later) ile lisanslanmıştır; tam metin: [LICENSE]
 İmajlara giren Pardus/Debian paketleri ve dış depolardan alınan paketler
 (ör. Mobian'ın sdm845 çekirdeği) kendi lisanslarıyla dağıtılır. GPL lisanslı
 ikili paketler dağıtılırken kaynak kodlarına erişim de sağlanmalıdır
-(kaynak paketlerin yayımlanması yol haritasındadır).
+(ayrıntılar: [docs/KAYNAK-KODU.md](docs/KAYNAK-KODU.md)).
 
 "Pardus" adı ve logosu TÜBİTAK'a aittir. Pardus Mobil bağımsız bir projedir;
 TÜBİTAK ULAKBİM'in resmî ürünü değildir.
