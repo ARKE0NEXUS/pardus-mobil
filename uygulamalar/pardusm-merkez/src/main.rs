@@ -33,6 +33,12 @@ fn pencere_kur(uygulama: &adw::Application) {
         "security-high-symbolic",
     );
     yigin.add_titled_with_icon(
+        &guncelleme_sayfasi(),
+        Some("guncelleme"),
+        "Güncelleme",
+        "software-update-available-symbolic",
+    );
+    yigin.add_titled_with_icon(
         &baglanti_sayfasi(),
         Some("baglanti"),
         "Bağlantı",
@@ -184,6 +190,48 @@ fn guvenlik_sayfasi() -> adw::PreferencesPage {
     };
     parola.add(&parola_satiri);
     sayfa.add(&parola);
+    sayfa
+}
+
+fn guncelleme_sayfasi() -> adw::PreferencesPage {
+    let sayfa = adw::PreferencesPage::new();
+    let grup = adw::PreferencesGroup::builder()
+        .title("Güncellemeler")
+        .description("Güvenlik güncellemeleri şarjda ve Wi-Fi'de kendiliğinden kurulur.")
+        .build();
+    let son = sistem::son_otomatik_guncelleme().unwrap_or_else(|| "Henüz çalışmadı".into());
+    grup.add(&bilgi_satiri("Son otomatik güncelleme denetimi", &son));
+
+    let bekleyen = bilgi_satiri("Bekleyen güncellemeler", "Denetleniyor…");
+    grup.add(&bekleyen);
+    {
+        let bekleyen = bekleyen.clone();
+        glib::spawn_future_local(async move {
+            let sayi = gtk::gio::spawn_blocking(sistem::bekleyen_guncellemeler)
+                .await
+                .ok()
+                .flatten();
+            bekleyen.set_subtitle(&match sayi {
+                Some(0) => "Sistem güncel".to_string(),
+                Some(n) => format!("{n} paket güncellenebilir"),
+                None => "Denetlenemedi".to_string(),
+            });
+        });
+    }
+
+    let ac = adw::ActionRow::builder()
+        .title("Yazılım'da güncelle")
+        .subtitle("Bütün güncellemeleri GNOME Yazılım'dan kurun")
+        .activatable(true)
+        .build();
+    ac.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    ac.connect_activated(|_| {
+        let _ = std::process::Command::new("gnome-software")
+            .arg("--mode=updates")
+            .spawn();
+    });
+    grup.add(&ac);
+    sayfa.add(&grup);
     sayfa
 }
 

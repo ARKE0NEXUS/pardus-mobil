@@ -93,6 +93,43 @@ pub fn otomatik_guncelleme_degeri(dump: &str) -> bool {
         .is_some_and(|d| d != "0" && !d.is_empty())
 }
 
+/// unattended-upgrades günlüğündeki son satırın tarihi ("2026-12-14 10:00").
+pub fn son_gunluk_tarihi(gunluk: &str) -> Option<String> {
+    gunluk.lines().rev().find_map(|satir| {
+        let tarih = satir.get(..16)?;
+        let b = tarih.as_bytes();
+        let bicim = b[4] == b'-' && b[7] == b'-' && b[10] == b' ' && b[13] == b':';
+        bicim.then(|| tarih.to_string())
+    })
+}
+
+/// `apt list --upgradable` çıktısındaki güncellenebilir paket sayısı
+/// ("Listing..." başlığı ve uyarılar sayılmaz).
+pub fn guncellenebilir_sayisi(cikti: &str) -> usize {
+    cikti
+        .lines()
+        .filter(|s| s.contains('/') && s.contains("[upgradable"))
+        .count()
+}
+
+pub fn son_otomatik_guncelleme() -> Option<String> {
+    oku("/var/log/unattended-upgrades/unattended-upgrades.log")
+        .and_then(|g| son_gunluk_tarihi(&g))
+}
+
+/// Yerel apt önbelleğine göre bekleyen güncelleme sayısı (ağa çıkmaz).
+pub fn bekleyen_guncellemeler() -> Option<usize> {
+    let cikti = Command::new("apt")
+        .args(["list", "--upgradable"])
+        .env("LC_ALL", "C")
+        .output()
+        .ok()?;
+    cikti
+        .status
+        .success()
+        .then(|| guncellenebilir_sayisi(&String::from_utf8_lossy(&cikti.stdout)))
+}
+
 pub fn bilgiler() -> Bilgiler {
     let sistem = oku("/etc/os-release")
         .and_then(|i| os_release_adi(&i))
@@ -210,6 +247,25 @@ mod testler {
             "TAMAM modem"
         );
         assert_eq!(renk_kodlarini_ayikla("düz metin"), "düz metin");
+    }
+
+    #[test]
+    fn gunluk_tarihi() {
+        let g = "2026-12-13 09:00:01,100 INFO Başladı\n\
+                 2026-12-14 10:15:42,512 INFO No packages found\n\
+                 bozuk satır\n";
+        assert_eq!(son_gunluk_tarihi(g).as_deref(), Some("2026-12-14 10:15"));
+        assert_eq!(son_gunluk_tarihi(""), None);
+        assert_eq!(son_gunluk_tarihi("kısa\n"), None);
+    }
+
+    #[test]
+    fn guncellenebilir() {
+        let c = "Listing...\n\
+                 phosh/yirmibes-deb 0.44.1-1 arm64 [upgradable from: 0.44.0-1]\n\
+                 libc6/yirmibes-deb 2.41-13 arm64 [upgradable from: 2.41-12]\n";
+        assert_eq!(guncellenebilir_sayisi(c), 2);
+        assert_eq!(guncellenebilir_sayisi("Listing...\n"), 0);
     }
 
     #[test]

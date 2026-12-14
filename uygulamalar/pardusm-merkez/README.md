@@ -6,6 +6,7 @@ Pardus Mobil'e özgü durum ve ayarlar için telefon öncelikli uygulama
 | Sayfa | İçerik |
 |---|---|
 | Sistem | Sürüm, cihaz modeli, çekirdek, bellek, depolama |
+| Güncelleme | Son otomatik güvenlik güncellemesi, bekleyen güncelleme sayısı, GNOME Yazılım kısayolu |
 | Güvenlik | Güvenlik duvarı ve otomatik güvenlik güncellemeleri (anahtarlar), varsayılan parola uyarısı |
 | Bağlantı | USB ağı durumu ve SSH bilgisi |
 | Tanı | `pardusm-tani` raporu |
