@@ -298,8 +298,8 @@ class Mimari(Sahne):
     sure = 13.5
     KATMANLAR = [  # alttan üste
         ("Pardus 25 · arm64", "yirmibes · yirmibes-deb · güvenlik güncellemeleri", "Pardus deposu", MAVI),
-        ("pardusm-ayarlar · pardusm-temel · pardusm-uygulamalar",
-         "Türkçe ayarlar, Phosh arayüzü, modem, ses, ağ, Telefon, Mesajlar, Web…", "Pardus Mobil deposu", AMBER),
+        ("pardusm-temel · pardusm-guvenlik · pardusm-uygulamalar",
+         "Türkçe ayarlar, Phosh, güvenlik duvarı, modem, ses, Telefon, Mesajlar…", "Pardus Mobil deposu", AMBER),
         ("pardusm-cihaz-<cihaz>", "Çekirdek, donanım yazılımı, boot.img aracı", "Cihaza özel", TURKUAZ),
     ]
 
@@ -386,14 +386,15 @@ class Hazir(Sahne):
         self.etiket, self.baslik = ust_baslik("BUGÜNE KADAR", "Neler hazır?")
         maddeler = [
             "Pardus 25 arm64 deposundan telefon imajı üreten derleme sistemi",
-            "İmzalı Pardus Mobil apt deposu ve 9 sistem paketi",
+            "İmzalı Pardus Mobil apt deposu ve 11 kendi paketimiz",
             "Telefon, Mesajlar, Saat, Takvim, Kamera, Harita dâhil 20 hazır uygulama",
-            "İlk girişte açılan Hoş Geldin uygulaması (GTK4 + libadwaita)",
+            "Kendi uygulamalarımız: Hoş Geldin ve Pardus Mobil Merkezi (Rust + GTK4)",
+            "Güvenlik duvarı ve otomatik Pardus güvenlik güncellemeleri",
             "Snapdragon 845 cihaz paketi: OnePlus 6/6T, Poco F1",
-            "130'u aşkın otomatik kontrol" + (" ve QEMU açılış testi" if QEMU_GECTI else ""),
+            "200'ü aşkın otomatik kontrol" + (" ve QEMU açılış testi" if QEMU_GECTI else ""),
         ]
         self.tik = tik(46, AMBER)
-        self.maddeler = [yazi(m, 36, 500, BEYAZ) for m in maddeler]
+        self.maddeler = [yazi(m, 34, 500, BEYAZ) for m in maddeler]
 
     def ciz(self, k, t):
         c = cikis(t, self.sure)
@@ -402,7 +403,7 @@ class Hazir(Sahne):
         koy(k, self.baslik, 150, 186 + dy, a * c)
         for i, m in enumerate(self.maddeler):
             a, dx = giris(t, 0.9 + i * 0.55, 0.8, 40)
-            y = 330 + i * 102
+            y = 320 + i * 92
             koy(k, self.tik, 190 - dx, y, a * c)
             koy(k, m, 270 + dx * .5, y - 2, a * c)
 
