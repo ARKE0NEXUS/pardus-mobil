@@ -19,7 +19,7 @@ SOKET="$IS/qmp.sock"
 GUNLUK="$CIKTI/test-seri.log"   # qemu-test.sh --degerlendir okur
 ARA="$CIKTI/ekran-ara"
 mkdir -p "$HEDEF" "$ARA"
-rm -f "$ARA"/*.png
+rm -f "$HEDEF"/*.png "$ARA"/*.png
 : > "$GUNLUK"
 # İlk açılış genişletmesi denenebilsin (qemu-test.sh ile aynı; seyrek dosya)
 [ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
@@ -46,9 +46,9 @@ until grep -aq 'PARDUSM-DURUM' "$GUNLUK"; do
     [ $(( $(date +%s) - BASLA )) -lt "$SURE" ] || { echo "HATA: zaman aşımı"; exit 1; }
     sleep 5
 done
-sleep 10   # arayüzün oturması için
+sleep 10   # Phosh başlangıç arayüzünün çizilmesi için
 
-echo "Ekran görüntüleri (QMP klavye + canlı durum doğrulaması):"
+echo "Ekran görüntüleri (QMP klavye + canlı doğrulama):"
 python3 - "$SOKET" "$IS" "$HEDEF" "$ARA" "$PIN" <<'PY'
 import json
 import os
@@ -148,19 +148,24 @@ def fark(a, b):
 
 q = Qmp(soket_yolu)
 try:
-    # 1. Ekranı fare olmadan uyandır ve temiz kilit ekranını yakala
+    # 1. Phosh kilit saat ekranının tamamen çizilmesini bekle (yükleme halkasını atla)
     im1 = None
-    for _ in range(4):
-        q.tus("shift")
+    for tur in range(18):
+        if tur % 3 == 0:
+            q.tus("shift")
         time.sleep(4)
         im1 = q.cek()
-        if parlaklik(im1) >= 1.2:
+        p = parlaklik(im1)
+        print(f"  kilit ekranı bekleme #{tur + 1}: parlaklık={p:.1f}", flush=True)
+        if p >= 1.8:
+            time.sleep(2)
+            im1 = q.cek()
             break
     y1 = os.path.join(hedef, "01_Kilit ekranı.png")
     im1.save(y1)
     print(f"  {y1}  (parlaklık={parlaklik(im1):.1f})", flush=True)
 
-    # 2. Phosh kilit ekranında Return ile PIN tuş takımını aç, bekle, PIN gir, onayla
+    # 2. Return ile PIN tuş takımını aç, PIN gir ve oturumun açılmasını bekle
     def tus_takimi_ac():
         q.tus("ret")
         son = im1
@@ -168,9 +173,10 @@ try:
             time.sleep(2.5)
             son = q.cek()
             d = fark(son, im1)
-            print(f"  tuş takımı bekleme #{tur + 1}: fark={d:.2f}, parlaklık={parlaklik(son):.1f}", flush=True)
-            if d >= 3.0 and parlaklik(son) >= 3.2:
-                time.sleep(2.0)  # kayma animasyonu otursun
+            p = parlaklik(son)
+            print(f"  tuş takımı bekleme #{tur + 1}: fark={d:.2f}, parlaklık={p:.1f}", flush=True)
+            if d >= 2.0 and p >= 3.3:
+                time.sleep(1.5)
                 return q.cek(), True
             if tur == 5:
                 q.tus("spc")
@@ -186,24 +192,23 @@ try:
         q.tus("ret")
         return im_pin
 
-    im_a1, tus_acildi = tus_takimi_ac()
+    im_a1, _ = tus_takimi_ac()
     im_a1.save(os.path.join(ara, "a1_kaydirma-sonrasi.png"))
     im_a2 = pin_gir_ve_onayla(im_a1)
 
-    im_acik = im_a2
+    im_uyg = im_a2
     acildi = False
     yeniden_denendi = False
     for tur in range(18):
         time.sleep(5)
-        im_acik = q.cek()
-        d_kilit = fark(im_acik, im1)
-        d_tus = fark(im_acik, im_a1)
-        p = parlaklik(im_acik)
+        im_uyg = q.cek()
+        d_kilit = fark(im_uyg, im1)
+        d_tus = fark(im_uyg, im_a1)
+        p = parlaklik(im_uyg)
         print(f"  kilit açılış #{tur + 1}: d_kilit={d_kilit:.2f}, d_tus={d_tus:.2f}, parlaklık={p:.1f}", flush=True)
-        if (d_kilit >= 12.0 and d_tus >= 10.0) or p >= 14.0:
+        if p >= 14.0 or (d_kilit >= 12.0 and d_tus >= 10.0):
             acildi = True
             break
-        # Saat ekranına geri döndüyse bir kez daha temiz dene
         if not yeniden_denendi and tur >= 4 and d_kilit < 2.2 and p < 3.4:
             yeniden_denendi = True
             print("  saat ekranına döndü; PIN girişi yeniden deneniyor…", flush=True)
@@ -212,29 +217,52 @@ try:
             im_a2 = pin_gir_ve_onayla(im_a1)
 
     if acildi:
-        time.sleep(12)  # Hoş Geldin penceresi tam çizilsin
-        im_acik = q.cek()
-    im_acik.save(os.path.join(ara, "a3_kilit-acildi.png"))
-    y2 = os.path.join(hedef, "02_Hoş Geldin uygulaması.png")
-    im_acik.save(y2)
-    print(f"  {y2}  (acildi={acildi}, parlaklık={parlaklik(im_acik):.1f})", flush=True)
+        time.sleep(8)   # uygulama ızgarası simgeleri tam çizilsin
+        im_uyg = q.cek()
+    im_uyg.save(os.path.join(ara, "a3_kilit-acildi.png"))
 
-    # 3. Uygulama listesi (Phosh genel görünümü — önce klavye, fare gerekirse köşeye çek)
-    im3 = im_acik
-    for ad, eylem in [
-        ("meta_l", lambda: q.tus("meta_l")),
-        ("alt-cubuk-tikla", lambda: (q.tikla(16384, 32300), q.tasi(32767, 32767))),
-    ]:
-        eylem()
-        time.sleep(10)
-        im3 = q.cek()
-        d3 = fark(im3, im_acik)
-        print(f"  uygulama listesi [{ad}]: fark={d3:.2f}, parlaklık={parlaklik(im3):.1f}", flush=True)
-        if d3 >= 5.0:
-            break
-    y3 = os.path.join(hedef, "03_Uygulamalar.png")
-    im3.save(y3)
-    print(f"  {y3}  (parlaklık={parlaklik(im3):.1f})", flush=True)
+    # 3. Uygulama ızgarasından Hoş Geldin (veya Pardus Mobil Merkezi) penceresini aç
+    im_pencere = None
+    pencere_ad = None
+    if acildi:
+        # 720x1440 Phosh ızgarasında ölçülen tam simge merkezleri (0..32767)
+        adaylar = [
+            ("Hoş Geldin uygulaması", 20480, 14900),
+            ("Pardus Mobil Merkezi", 12288, 23800),
+        ]
+        for ad, sx, sy in adaylar:
+            q.tikla(sx, sy)
+            q.tasi(32767, 32767)  # imleci köşeye gizle
+            for tur in range(5):
+                time.sleep(5)
+                den = q.cek()
+                d_u = fark(den, im_uyg)
+                p_u = parlaklik(den)
+                print(f"  uygulama açılışı [{ad}] #{tur + 1}: fark={d_u:.2f}, parlaklık={p_u:.1f}", flush=True)
+                if d_u >= 12.0 and p_u >= 14.0:
+                    time.sleep(4)
+                    im_pencere = q.cek()
+                    pencere_ad = ad
+                    break
+            if im_pencere is not None:
+                break
+
+    # Ekranları tutarlı sırada kaydet (asla siyah ya da boş ekran olmasın)
+    if im_pencere is not None:
+        y2 = os.path.join(hedef, "02_Uygulamalar.png")
+        im_uyg.save(y2)
+        print(f"  {y2}  (parlaklık={parlaklik(im_uyg):.1f})", flush=True)
+        y3 = os.path.join(hedef, f"03_{pencere_ad}.png")
+        im_pencere.save(y3)
+        print(f"  {y3}  (parlaklık={parlaklik(im_pencere):.1f})", flush=True)
+    else:
+        # Pencere açılmadıysa: 01 Kilit ekranı, 02 PIN giriş ekranı, 03 Uygulamalar
+        y2 = os.path.join(hedef, "02_PIN kilit ekranı.png")
+        im_a1.save(y2)
+        print(f"  {y2}  (parlaklık={parlaklik(im_a1):.1f})", flush=True)
+        y3 = os.path.join(hedef, "03_Uygulamalar.png")
+        im_uyg.save(y3)
+        print(f"  {y3}  (parlaklık={parlaklik(im_uyg):.1f})", flush=True)
 finally:
     q.kapat()
 PY
