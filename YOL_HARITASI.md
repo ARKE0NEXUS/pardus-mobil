@@ -53,9 +53,13 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] `pardusm-usb-ag`: USB üzerinden ağ (ekransız hata ayıklama)
 - [x] Testler: `tests/hepsi.sh` (bootimg, paketler, shellcheck, python söz dizimi)
 - [x] Tanıtım videosu üretici: `tanitim/video.py` (4K, gerçek QEMU ekranlarıyla)
+- [x] İlk Rust uygulaması: `uygulamalar/pardusm-merkez` (Pardus Mobil Merkezi; Rust + GTK4 +
+      libadwaita). CI yerel arm64 sunucuda derleyip .deb üretir; pardusm-uygulamalar 0.2.1 çeker
+- [ ] Pardus Mobil Merkezi'ni telefonda (QEMU) denemek; arm64 paketini Pardus'un Rust
+      paketleriyle chroot içinde, internetsiz derlemek
 
 ## Sonraki kademeler (fikir)
-- Güncelleme bildirimi, Pardus Mobil'e özgü ayarlar paneli
+- Güncelleme bildirimi; Pardus Mobil Merkezi'ne yeni sayfalar
 - Pardus Yazılım Merkezi'nin mobil uyumlu hali
 - Yayın: imzalı depo + haftalık imajlar + SHA256SUMS imzası
 
@@ -65,6 +69,12 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
       (`pardusm-parola-denetle`, pardusm-ayarlar 0.2.0)
 - [x] Temel uygulamalar: Saat/Alarm, Takvim, Harita, Kamera, Fotoğraf, PDF, Video, Müzik,
       Ses Kaydedici, Terminal, Türkçe yazım denetimi (pardusm-uygulamalar 0.2.0)
-- [ ] Depoyu ve kaynak kodu yayımlama (yer seçilecek); GPL ikili paketler için kaynak paketler
-- [ ] Disk şifreleme, güvenlik duvarı, otomatik güvenlik güncellemeleri
+- [x] Kaynak kodu GitHub'da (ARKE0NEXUS/pardus-mobil); GitHub Actions denetimi
+- [x] GPL: dış paketlerin kaynak paketleri depoya alınıyor, imajlar `kaynak-paketler.txt`
+      taşıyor (`docs/KAYNAK-KODU.md`); paketlerde copyright ve changelog
+- [ ] apt deposunu yayımlama (yer seçilecek)
+- [x] Güvenlik duvarı (nftables) ve otomatik güvenlik güncellemeleri (`pardusm-guvenlik`)
+- [x] Depo anahtarı paketi, yedekleme ve rotasyon planı (`docs/DEPO-ANAHTARI.md`)
+- [x] Kullanıcı kılavuzu ve SSS (`docs/KULLANICI.md`)
+- [ ] Disk şifreleme (LUKS)
 - [ ] E-posta (geary) disk yeri açılınca varsayılana alınacak
