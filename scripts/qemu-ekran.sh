@@ -178,11 +178,12 @@ try:
             if d >= 2.0 and p >= 3.3:
                 time.sleep(1.5)
                 return q.cek(), True
-            if tur == 5:
-                q.tus("spc")
         return son, False
 
     def pin_gir_ve_onayla(taban_im):
+        for _ in range(2):
+            q.tus("backspace", tut=80)
+            time.sleep(0.2)
         for ch in pin:
             q.tus(ch, tut=100)
             time.sleep(0.45)

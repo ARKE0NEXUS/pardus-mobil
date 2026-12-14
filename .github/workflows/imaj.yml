@@ -86,7 +86,9 @@ jobs:
           mkdir -p video
           ffmpeg -y -loglevel error -i tanitim/cikti/pardusm-tanitim-4k.mp4 -vf scale=1920:-2 \
             -c:v libx264 -preset slow -crf 20 -c:a copy -movflags +faststart video/pardusm-tanitim-1080p.mp4
-          python3 tanitim/video.py --dikey --muzik tanitim/cikti/pardusm-tanitim-4k.wav --cikti video/pardusm-tanitim-dikey.mp4
+          python3 tanitim/video.py --dikey --muzik tanitim/cikti/pardusm-tanitim-4k.wav --cikti tanitim/cikti/pardusm-tanitim-dikey-ham.mp4
+          ffmpeg -y -loglevel error -i tanitim/cikti/pardusm-tanitim-dikey-ham.mp4 \
+            -c:v libx264 -preset slow -crf 20 -c:a copy -movflags +faststart video/pardusm-tanitim-dikey.mp4
           ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of compact video/pardusm-tanitim-dikey.mp4
           for sn in 5 12 20 26 31 40 51 60 76; do
             ffmpeg -y -loglevel error -ss $sn -i video/pardusm-tanitim-1080p.mp4 -frames:v 1 video/kare-$sn.png || true
