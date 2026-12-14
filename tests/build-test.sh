@@ -17,6 +17,12 @@ dogrula "kök imaj çıktı dizininde (varsayım değişirse bu testi gözden ge
     grep -q '^KOK_IMAJ="$CIKTI/' "$B"
 dogrula "kök imaj yalnızca derleme başında ve simg üretildikten sonra siliniyor" \
     bash -c '[ "$(grep -cE "rm -[a-z]+ .*\"\\\$KOK_IMAJ\"" "$1")" -eq 2 ]' _ "$B"
+# 2026-12-14: polkitd bağlamayı kendi namespace'ine kopyaladı, resize2fs imajı bozdu
+dogrula "derleme özel mount namespace'te çalışıyor" grep -q 'unshare --mount --propagation private' "$B"
+dogrula "küçültmeden önce imajın hiçbir yerde bağlı olmadığı denetleniyor" \
+    bash -c 'awk "/5\/6 ext4/,/resize2fs -M/" "$1" | grep -q "losetup -j"' _ "$B"
+dogrula "küçültmeden sonra e2fsck -fn doğrulaması" \
+    bash -c 'grep -A2 "resize2fs -M" "$1" | grep -q "e2fsck -fn"' _ "$B"
 dogrula "GPL kaynak paket listesi üretiliyor" grep -q 'kaynak-paketler.txt' "$B"
 dogrula "SHA256SUMS üretiliyor" grep -q 'sha256sum -- \* > SHA256SUMS' "$B"
 

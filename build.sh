@@ -13,6 +13,15 @@ if [ "$(id -u)" -ne 0 ]; then
     exec sudo -E "$0" "$@"
 fi
 
+# Kök dosya sistemi bağlamaları özel bir mount namespace'te kalsın. Derleme
+# sürerken başlayan bir servis (2026-12-14: polkitd) bağlamayı kendi
+# namespace'ine kopyalarsa imaj ayrıldıktan sonra da bağlı kalır ve
+# resize2fs onu bozar.
+if [ -z "${PARDUSM_OZEL_NS:-}" ] && command -v unshare >/dev/null; then
+    export PARDUSM_OZEL_NS=1
+    exec unshare --mount --propagation private -- bash "$(readlink -f "$0")" "$@"
+fi
+
 # shellcheck source=config/pardusm.conf
 source "$KOK/config/pardusm.conf"
 CIHAZ_DIZINI="$KOK/cihazlar/$CIHAZ"
@@ -281,8 +290,21 @@ esac
 adim "5/6 ext4 kök imajını küçült"
 KULLANILAN=$(df -h --output=used "$ROOTFS" | tail -n1 | tr -d ' ')
 umount "$ROOTFS"
+# Küçültmeden önce imaj HİÇBİR yerde bağlı olmamalı: bağlı bir dosya sistemini
+# küçültmek onu bozar. Loop aygıtı ancak son bağlama da kalkınca serbest kalır.
+udevadm settle 2>/dev/null || true
+for l in $(losetup -j "$KOK_IMAJ" | cut -d: -f1); do losetup -d "$l" 2>/dev/null || true; done
+sleep 1
+if [ -n "$(losetup -j "$KOK_IMAJ")" ]; then
+    echo "HATA: kök imaj başka bir süreçte hâlâ bağlı, küçültme yapılmadı:" >&2
+    losetup -j "$KOK_IMAJ" >&2
+    grep -l "$(losetup -j "$KOK_IMAJ" | cut -d: -f1 | head -n1)" /proc/[0-9]*/mountinfo 2>/dev/null \
+        | cut -d/ -f3 | while read -r p; do echo "  pid $p: $(cat "/proc/$p/comm")" >&2; done
+    exit 1
+fi
 e2fsck -fy "$KOK_IMAJ" >/dev/null || [ $? -le 1 ]   # 1 = düzeltildi, hata değil
 resize2fs -M "$KOK_IMAJ" 2>&1 | tail -n1
+e2fsck -fn "$KOK_IMAJ" >/dev/null || { echo "HATA: küçültmeden sonra dosya sistemi tutarsız" >&2; exit 1; }
 # En küçük boyuta ~512 MB pay ekle (cihazda ilk açılışta zaten bölüm boyuna genişler)
 BLOK_SAYISI=$(dumpe2fs -h "$KOK_IMAJ" 2>/dev/null | awk -F: '/^Block count/{gsub(/ /,"",$2); print $2}')
 BLOK_BOYUTU=$(dumpe2fs -h "$KOK_IMAJ" 2>/dev/null | awk -F: '/^Block size/{gsub(/ /,"",$2); print $2}')
