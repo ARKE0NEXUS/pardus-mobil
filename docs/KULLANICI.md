@@ -24,6 +24,7 @@
 | Uygulamayı kapatmak | Açık uygulamalar görünümünde kartı yukarı atın |
 | Ekran klavyesi | Metin alanına dokunun; alttaki klavye simgesiyle açılır/kapanır |
 | Ekranı kilitlemek | Güç düğmesine kısa basın |
+| Kilitliyken acil arama (112) | Kilit ekranındaki "Acil arama" düğmesi (gerçek telefonda henüz doğrulanmadı) |
 
 ## Hazır uygulamalar
 
