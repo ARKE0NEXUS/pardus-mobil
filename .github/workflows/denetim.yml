@@ -49,7 +49,7 @@ jobs:
         working-directory: .
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev desktop-file-utils libxml2-utils
       - name: Biçim
-        run: cargo fmt --check || echo "::warning::rustfmt biçimine uymayan satırlar var (cargo fmt)"
+        run: cargo fmt --check
       - name: Derle
         run: cargo build --release
       - name: Birim testleri
@@ -61,3 +61,31 @@ jobs:
           desktop-file-validate veri/tr.org.pardus.mobil.Merkez.desktop
           xmllint --noout veri/tr.org.pardus.mobil.merkez.policy
           sh -n veri/pardusm-merkez-yardimci
+
+  merkez-arm64:
+    name: Pardus Mobil Merkezi arm64 paketi
+    runs-on: ubuntu-24.04-arm
+    needs: merkez
+    steps:
+      - uses: actions/checkout@v5
+      - name: Araçlar
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev file
+          command -v cargo || sudo apt-get install -y cargo
+          cargo --version
+      - name: Derle (yerel arm64)
+        working-directory: uygulamalar/pardusm-merkez
+        run: cargo build --release
+      - name: Paketle
+        run: |
+          bash scripts/uygulama-paketle.sh pardusm-merkez uygulamalar/pardusm-merkez/target/release/pardusm-merkez cikti
+          dpkg-deb -I cikti/*.deb
+          dpkg-deb -c cikti/*.deb
+          [ "$(dpkg-deb -f cikti/*.deb Architecture)" = arm64 ]
+          cp uygulamalar/pardusm-merkez/Cargo.lock cikti/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pardusm-merkez-arm64
+          path: cikti/
+          retention-days: 30
