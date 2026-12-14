@@ -59,6 +59,57 @@ done
 echo ">> Bağımlılıklar doğrulandı (${#PAKETLER[@]} paket)"
 [ $SADECE_KONTROL -eq 1 ] && exit 0
 
+# Debian kuralı: her paket /usr/share/doc/<ad>/copyright ve changelog.gz taşır.
+# copyright DEP-5 biçiminde üretilir; changelog paketin git geçmişinden.
+belge_uret() { # ad ağaç
+    local ad="$1" agac="$2" surum bakimci tarih d="$2/usr/share/doc/$1"
+    surum=$(sed -n 's/^Version: //p' "$agac/DEBIAN/control")
+    bakimci=$(sed -n 's/^Maintainer: //p' "$agac/DEBIAN/control")
+    mkdir -p "$d"
+    cat > "$d/copyright" <<KOPYA
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: $ad
+Upstream-Contact: $bakimci
+Source: https://github.com/ARKE0NEXUS/pardus-mobil
+
+Files: *
+Copyright: 2026 Pardus Mobil geliştiricileri
+License: GPL-3.0-or-later
+
+License: GPL-3.0-or-later
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public
+ License version 3 can be found in "/usr/share/common-licenses/GPL-3".
+KOPYA
+    tarih=""
+    if git -C "$KOK" rev-parse >/dev/null 2>&1; then
+        tarih=$(git -C "$KOK" log -1 --format=%aD -- "paketler/$ad" 2>/dev/null || true)
+    fi
+    [ -n "$tarih" ] || tarih=$(LC_ALL=C date -R -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}")
+    {
+        echo "$ad ($surum) $DAL; urgency=medium"
+        echo
+        if [ -n "$(git -C "$KOK" log -1 --format=%h -- "paketler/$ad" 2>/dev/null)" ]; then
+            git -C "$KOK" log --format='  * %s' -- "paketler/$ad" | head -50
+        else
+            echo "  * Sürüm $surum."
+        fi
+        echo
+        echo " -- $bakimci  $tarih"
+    } > "$d/changelog"
+    gzip -9n "$d/changelog"
+    chmod 0644 "$d/copyright" "$d/changelog.gz"
+}
+
 for ad in "${PAKETLER[@]}"; do
     KAYNAK="$KOK/paketler/$ad"
     echo ">> $ad"
@@ -74,6 +125,7 @@ for ad in "${PAKETLER[@]}"; do
              etc/kernel/postinst.d etc/kernel/postrm.d etc/initramfs/post-update.d; do
         [ -d "$AGAC/$d" ] && find "$AGAC/$d" -type f -exec chmod 0755 {} +
     done
+    belge_uret "$ad" "$AGAC"
     # NetworkManager bağlantı profillerini sadece 0600 ise okur
     find "$AGAC" -name '*.nmconnection' -exec chmod 0600 {} +
     # CRLF satır sonu paket betiklerini bozar

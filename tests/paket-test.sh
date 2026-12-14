@@ -26,6 +26,11 @@ for deb in "$T"/deb/*.deb; do
     dogrula "$ad: herkesin yazabildiği dosya yok" bash -c '! awk "{print \$1}" <<< "$1" | grep -q "^.\{8\}w"' _ "$LISTE"
     dogrula "$ad: Maintainer/Description alanları" bash -c '[ -n "$(dpkg-deb -f "$1" Maintainer)" ] && [ -n "$(dpkg-deb -f "$1" Description)" ]' _ "$deb"
     dogrula "$ad: Architecture all" [ "$(dpkg-deb -f "$deb" Architecture)" = "all" ]
+    dogrula "$ad: copyright DEP-5 ve GPL-3.0-or-later" bash -c 'grep -q "^Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/" "$1" && grep -q "^License: GPL-3.0-or-later" "$1"' _ "$A/usr/share/doc/$ad/copyright"
+    dogrula "$ad: changelog.gz sürümle uyumlu" bash -c 'zcat "$1" | head -1 | grep -qF "$2 ($3) "' _ "$A/usr/share/doc/$ad/changelog.gz" "$ad" "$(dpkg-deb -f "$deb" Version)"
+    if command -v dpkg-parsechangelog >/dev/null; then
+        dogrula "$ad: changelog ayrıştırılabiliyor" bash -c 'zcat "$1" > "$2" && dpkg-parsechangelog -l "$2" >/dev/null' _ "$A/usr/share/doc/$ad/changelog.gz" "$T/cl-$ad"
+    fi
 
     for b in preinst postinst prerm postrm; do
         [ -f "$A/DEBIAN/$b" ] || continue
