@@ -33,6 +33,15 @@ Desteklenen modeller (Mobian'ın test ettiği sdm845 ailesi):
 
 ## 3. Yazma
 
+Önerilen yol: model, kilit ve SHA256 denetimleriyle
+
+```bash
+./scripts/telefona-yaz.sh --deneme   # önce yalnızca göster
+./scripts/telefona-yaz.sh            # model adını yazarak onaylayın
+```
+
+Elle yazmak için komutlar aşağıdadır.
+
 Çıktılar: `\\wsl$\Ubuntu-24.04\srv\pardusm\cikti\sdm845\`
 
 ```bash

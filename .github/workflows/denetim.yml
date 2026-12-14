@@ -12,7 +12,7 @@ jobs:
       - name: Araçlar
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: build.sh durağan denetimleri
-        run: bash tests/build-test.sh
+        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh
       - name: shellcheck
         run: shellcheck -S warning -x build.sh hooks/*.sh scripts/*.sh tests/*.sh
       - name: Paket betikleri (sh/bash söz dizimi)

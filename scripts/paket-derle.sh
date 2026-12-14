@@ -32,6 +32,8 @@ bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
 BILINEN="$GECICI/bilinen.txt"
 { cat "$PARDUSM_VERI/indeks/tum.txt"
   find "$KOK/paketler" -mindepth 2 -maxdepth 3 -path '*/DEBIAN/control' -exec sed -n 's/^Package: //p' {} +
+  # Dış depolardan alınan paketler (dis-paket-al.sh ile depoya girer)
+  cat "$KOK"/config/dis-paketler*.conf 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{print $NF}'
   # Rust uygulamaları (uygulamalar/<ad>/): paket adı klasör adıdır
   find "$KOK/uygulamalar" -mindepth 2 -maxdepth 2 -name Cargo.toml -printf '%h\n' 2>/dev/null | xargs -r -n1 basename
 } | sort -u > "$BILINEN"

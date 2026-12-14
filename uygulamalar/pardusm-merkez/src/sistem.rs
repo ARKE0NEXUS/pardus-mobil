@@ -113,8 +113,7 @@ pub fn guncellenebilir_sayisi(cikti: &str) -> usize {
 }
 
 pub fn son_otomatik_guncelleme() -> Option<String> {
-    oku("/var/log/unattended-upgrades/unattended-upgrades.log")
-        .and_then(|g| son_gunluk_tarihi(&g))
+    oku("/var/log/unattended-upgrades/unattended-upgrades.log").and_then(|g| son_gunluk_tarihi(&g))
 }
 
 /// Yerel apt önbelleğine göre bekleyen güncelleme sayısı (ağa çıkmaz).
