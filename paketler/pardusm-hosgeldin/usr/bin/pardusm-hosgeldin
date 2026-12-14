@@ -49,6 +49,13 @@ def ayarlari_ac(*panel):
         print(f"pardusm-hosgeldin: ayarlar açılamadı: {hata}", file=sys.stderr)
 
 
+def merkezi_ac():
+    try:
+        subprocess.Popen(["pardusm-merkez"])
+    except OSError as hata:
+        print(f"pardusm-hosgeldin: Pardus Mobil Merkezi açılamadı: {hata}", file=sys.stderr)
+
+
 def ayar_semasi(kimlik):
     """Şema kuruluysa Gio.Settings, değilse None."""
     kaynak = Gio.SettingsSchemaSource.get_default()
@@ -164,15 +171,21 @@ class Pencere(Adw.ApplicationWindow):
 
     def _guvenlik(self):
         kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        kutu.append(hap_dugme("Parolayı Değiştir", lambda: ayarlari_ac("system", "users"),
-                              onerilen=True))
+        # GNOME Ayarlar parola kalite denetimi kısa, rakamlı PIN'leri kabul
+        # etmeyebilir; Pardus Mobil Merkezi rakamlı PIN'i doğrudan ayarlar.
+        if os.path.exists("/usr/bin/pardusm-merkez"):
+            kutu.append(hap_dugme("Rakamlı PIN Belirle", merkezi_ac, onerilen=True))
+            kutu.append(hap_dugme("Harf İçeren Parola", lambda: ayarlari_ac("system", "users")))
+        else:
+            kutu.append(hap_dugme("Parolayı Değiştir", lambda: ayarlari_ac("system", "users"),
+                                  onerilen=True))
         self.parola_durumu = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
         kutu.append(self.parola_durumu)
         sayfa = durum_sayfasi(
             "channel-secure-symbolic", "Parolanızı Değiştirin",
             "Telefon herkesin bildiği bir varsayılan parolayla gelir; bu parolayla "
             "telefonunuzun kilidi açılabilir ve yönetici işlemleri yapılabilir. "
-            "Kilit ekranı için yalnızca rakamlardan oluşan bir PIN de seçebilirsiniz.",
+            "Kilit ekranında kullanmak için 6-12 rakamlı bir PIN önerilir.",
             kutu)
         return sayfa
 

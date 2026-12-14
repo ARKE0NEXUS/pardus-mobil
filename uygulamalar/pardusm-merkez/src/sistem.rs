@@ -2,7 +2,8 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
+use std::io::Write;
+use std::process::{Command, Stdio};
 
 pub const YARDIMCI: &str = "/usr/libexec/pardusm-merkez-yardimci";
 const VARSAYILAN_PAROLA: &str = "/run/pardusm/varsayilan-parola";
@@ -200,6 +201,59 @@ pub fn yetkili_calistir(islem: &str) -> Result<(), String> {
     }
 }
 
+/// Kilit ekranı PIN'i kuralları (yardımcıdaki pin_gecerli ile aynı):
+/// 6-12 rakam, varsayılan ya da basit dizi değil, hep aynı rakam değil.
+pub fn pin_denetle(pin: &str) -> Result<(), &'static str> {
+    if pin.is_empty() || !pin.chars().all(|c| c.is_ascii_digit()) {
+        return Err("PIN yalnızca rakamlardan oluşmalı");
+    }
+    if !(6..=12).contains(&pin.len()) {
+        return Err("PIN 6 ile 12 rakam arasında olmalı");
+    }
+    const BASIT: [&str; 9] = [
+        "147147",
+        "123456",
+        "1234567",
+        "12345678",
+        "123456789",
+        "1234567890",
+        "654321",
+        "987654",
+        "9876543210",
+    ];
+    if BASIT.contains(&pin) {
+        return Err("Bu PIN çok kolay tahmin edilir");
+    }
+    let ilk = pin.as_bytes()[0];
+    if pin.bytes().all(|b| b == ilk) {
+        return Err("PIN hep aynı rakamdan oluşamaz");
+    }
+    Ok(())
+}
+
+/// PIN'i yetkili yardımcıyla ayarlar; PIN komut satırında değil standart
+/// girdiden gider (işlem listesinde görünmesin).
+pub fn pin_ayarla(pin: String) -> Result<(), String> {
+    pin_denetle(&pin).map_err(str::to_string)?;
+    let mut surec = Command::new("pkexec")
+        .arg(YARDIMCI)
+        .arg("pin-ayarla")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("pkexec çalıştırılamadı: {e}"))?;
+    if let Some(mut girdi) = surec.stdin.take() {
+        writeln!(girdi, "{pin}").map_err(|e| e.to_string())?;
+    }
+    let cikti = surec.wait_with_output().map_err(|e| e.to_string())?;
+    match cikti.status.code() {
+        Some(0) => Ok(()),
+        Some(126) | Some(127) => Err("yetki verilmedi".into()),
+        _ => Err(String::from_utf8_lossy(&cikti.stderr).trim().to_string()),
+    }
+}
+
 pub fn tani_raporu() -> String {
     match Command::new("pardusm-tani").output() {
         Ok(c) => {
@@ -265,6 +319,20 @@ mod testler {
                  libc6/yirmibes-deb 2.41-13 arm64 [upgradable from: 2.41-12]\n";
         assert_eq!(guncellenebilir_sayisi(c), 2);
         assert_eq!(guncellenebilir_sayisi("Listing...\n"), 0);
+    }
+
+    #[test]
+    fn pin_kurallari() {
+        assert!(pin_denetle("482913").is_ok());
+        assert!(pin_denetle("120982041").is_ok());
+        assert!(pin_denetle("").is_err());
+        assert!(pin_denetle("12a456").is_err());
+        assert!(pin_denetle("48291").is_err());
+        assert!(pin_denetle("4829134829134").is_err());
+        assert!(pin_denetle("147147").is_err());
+        assert!(pin_denetle("123456").is_err());
+        assert!(pin_denetle("000000").is_err());
+        assert!(pin_denetle("٤٨٢٩١٣").is_err());
     }
 
     #[test]

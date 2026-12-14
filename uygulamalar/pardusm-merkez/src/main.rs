@@ -51,6 +51,11 @@ fn pencere_kur(uygulama: &adw::Application) {
         "utilities-system-monitor-symbolic",
     );
 
+    // Varsayılan parola hâlâ kullanılıyorsa doğrudan Güvenlik sayfası
+    if sistem::varsayilan_parola_mi() {
+        yigin.set_visible_child_name("guvenlik");
+    }
+
     // Telefon öncelikli: sayfa seçici altta
     let alt_cubuk = adw::ViewSwitcherBar::builder()
         .stack(&yigin)
@@ -183,14 +188,80 @@ fn guvenlik_sayfasi() -> adw::PreferencesPage {
     let parola_satiri = if sistem::varsayilan_parola_mi() {
         bilgi_satiri(
             "Varsayılan parola kullanılıyor",
-            "Herkesçe bilinen 147147 parolasını Ayarlar → Kullanıcılar'dan değiştirin.",
+            "Herkesçe bilinen 147147 parolasını aşağıdan yeni bir PIN'le değiştirin.",
         )
     } else {
         bilgi_satiri("Parola değiştirilmiş", "Varsayılan parola kullanılmıyor.")
     };
     parola.add(&parola_satiri);
     sayfa.add(&parola);
+    sayfa.add(&pin_grubu());
     sayfa
+}
+
+/// Kilit ekranı PIN'i. GNOME Ayarlar parola kalite denetimi yüzünden
+/// yalnızca rakamlardan oluşan kısa PIN'leri kabul etmeyebilir; Phosh'un
+/// kilit ekranı ise rakam tuş takımıyla açılır.
+fn pin_grubu() -> adw::PreferencesGroup {
+    let grup = adw::PreferencesGroup::builder()
+        .title("Kilit ekranı PIN'i")
+        .description("6-12 rakam. Değiştirmek için önce şimdiki parolanız sorulur.")
+        .build();
+    let yeni = adw::PasswordEntryRow::builder()
+        .title("Yeni PIN")
+        .input_purpose(gtk::InputPurpose::Pin)
+        .build();
+    let tekrar = adw::PasswordEntryRow::builder()
+        .title("Yeni PIN (tekrar)")
+        .input_purpose(gtk::InputPurpose::Pin)
+        .build();
+    let durum = gtk::Label::builder()
+        .wrap(true)
+        .xalign(0.0)
+        .margin_top(6)
+        .build();
+    let dugme = gtk::Button::builder()
+        .label("PIN'i değiştir")
+        .halign(gtk::Align::End)
+        .margin_top(6)
+        .build();
+    dugme.add_css_class("suggested-action");
+    grup.add(&yeni);
+    grup.add(&tekrar);
+    grup.add(&durum);
+    grup.add(&dugme);
+
+    dugme.connect_clicked(move |dugme| {
+        let pin = yeni.text().to_string();
+        if pin != tekrar.text().as_str() {
+            durum.set_label("PIN'ler aynı değil.");
+            return;
+        }
+        if let Err(e) = sistem::pin_denetle(&pin) {
+            durum.set_label(e);
+            return;
+        }
+        dugme.set_sensitive(false);
+        durum.set_label("Kimlik doğrulaması bekleniyor…");
+        let dugme = dugme.clone();
+        let durum = durum.clone();
+        let yeni = yeni.clone();
+        let tekrar = tekrar.clone();
+        glib::spawn_future_local(async move {
+            let sonuc = gtk::gio::spawn_blocking(move || sistem::pin_ayarla(pin)).await;
+            match sonuc {
+                Ok(Ok(())) => {
+                    durum.set_label("PIN değiştirildi. Kilit ekranında yeni PIN'i kullanın.");
+                    yeni.set_text("");
+                    tekrar.set_text("");
+                }
+                Ok(Err(e)) => durum.set_label(&format!("Değiştirilemedi: {e}")),
+                Err(_) => durum.set_label("Değiştirilemedi."),
+            }
+            dugme.set_sensitive(true);
+        });
+    });
+    grup
 }
 
 fn guncelleme_sayfasi() -> adw::PreferencesPage {

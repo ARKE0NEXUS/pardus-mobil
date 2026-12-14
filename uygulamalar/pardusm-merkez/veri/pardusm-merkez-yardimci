@@ -2,10 +2,24 @@
 # Pardus Mobil Merkezi'nin yetki gerektiren işlemleri. Yalnızca aşağıdaki
 # sabit işlemleri yapar; pkexec ve polkit kuralıyla çağrılır:
 #   pkexec /usr/libexec/pardusm-merkez-yardimci <işlem>
+#   pin-ayarla: yeni PIN standart girdiden okunur, çağıran kullanıcıya yazılır
 set -eu
 
 BIRIM=pardusm-guvenlik-duvari.service
 KULLANICI_AYARI=/etc/apt/apt.conf.d/53pardusm-kullanici
+
+pin_gecerli() { # pin -> 0 geçerli; aynı kurallar Rust tarafında da var (sistem::pin_denetle)
+    case "$1" in
+        *[!0-9]*|"") return 1 ;;
+    esac
+    [ ${#1} -ge 6 ] && [ ${#1} -le 12 ] || return 1
+    case "$1" in
+        147147|123456|1234567|12345678|123456789|1234567890|654321|987654|9876543210) return 1 ;;
+    esac
+    # Hep aynı rakam (111111 gibi)
+    [ -n "$(printf '%s' "$1" | tr -d "$(printf '%s' "$1" | cut -c1)")" ] || return 1
+    return 0
+}
 
 case "${1:-}" in
     guvenlik-duvari-ac)    systemctl enable --now "$BIRIM" ;;
@@ -15,6 +29,16 @@ case "${1:-}" in
         printf '%s\n' '// Pardus Mobil Merkezi: kullanıcı otomatik güvenlik güncellemelerini kapattı.' \
             'APT::Periodic::Unattended-Upgrade "0";' > "$KULLANICI_AYARI"
         chmod 0644 "$KULLANICI_AYARI"
+        ;;
+    pin-ayarla)
+        UID_NO="${PKEXEC_UID:-}"
+        case "$UID_NO" in ''|*[!0-9]*) echo "pin-ayarla yalnızca pkexec ile çağrılır" >&2; exit 2 ;; esac
+        [ "$UID_NO" -ge 1000 ] || { echo "sistem kullanıcısının PIN'i değiştirilemez" >&2; exit 2; }
+        KULLANICI=$(getent passwd "$UID_NO" | cut -d: -f1)
+        [ -n "$KULLANICI" ] || { echo "kullanıcı bulunamadı" >&2; exit 2; }
+        IFS= read -r PIN || true
+        pin_gecerli "$PIN" || { echo "PIN 6-12 rakam olmalı ve basit bir dizi olmamalı" >&2; exit 3; }
+        printf '%s:%s\n' "$KULLANICI" "$PIN" | chpasswd
         ;;
     *) echo "pardusm-merkez-yardimci: bilinmeyen işlem: ${1:-}" >&2; exit 2 ;;
 esac
