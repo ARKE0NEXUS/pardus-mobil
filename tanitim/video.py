@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Pardus Mobil sinematik tanıtım filmi: 3840x2160 (4K), 30 fps, H.264 + AAC.
+"""Pardus Mobil sinematik tanıtım filmi: yatay 4K (3840x2160) ve dikey (1080x1920), 30 fps.
 
-Pardus 25'in kendi renkleri (duvar kâğıdı paleti), 2.39:1 sinema bantları,
-film greni, vinyet, yavaş kamera hareketleri. Kareler PIL ile çizilir, birden
-çok çekirdekte paralel üretilir ve ffmpeg'e borulanır; müzik saf Python ile
-sentezlenir.
+Pardus 25'in kendi renkleri (duvar kâğıdı paleti), yatayda 2.39:1 sinema
+bantları, dikeyde tam ekran 9:16 kurgu, film greni, vinyet, yavaş kamera
+hareketleri. Kareler PIL ile çizilir, birden çok çekirdekte paralel üretilir
+ve ffmpeg'e borulanır; müzik saf Python ile sentezlenir.
 
 Kullanım:
   python3 tanitim/video.py                       -> tanitim/cikti/pardusm-tanitim-4k.mp4
+  python3 tanitim/video.py --dikey               -> tanitim/cikti/pardusm-tanitim-dikey.mp4
   python3 tanitim/video.py --onizleme 3,12,25    -> verilen saniyelerden PNG kareler
   python3 tanitim/video.py --sessiz --preset faster
 
@@ -36,11 +37,28 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFo
 
 KOK = os.path.dirname(os.path.abspath(__file__))
 PROJE = os.path.dirname(KOK)
+DIKEY = False
 W, H = 3840, 2160
-S = W / 1920          # tasarım 1920x1080 biriminde yapılır
+S = W / 1920          # yatayda 1920x1080, dikeyde 1080x1920 tasarım birimi
 FPS = 30
-BANT = round((H - W / 2.39) / 2)          # sinema bandı (4K piksel)
+BANT = round((H - W / 2.39) / 2)          # yatayda sinema bandı (4K piksel)
 YAZI_TIPI = "/usr/share/fonts/truetype/ubuntu/UbuntuSans[wdth,wght].ttf"
+
+
+def boyut_ayarla(dikey):
+    global DIKEY, W, H, S, BANT
+    DIKEY = dikey
+    _yazitipleri.clear()
+    if dikey:
+        W, H, S, BANT = 1080, 1920, 1.0, 0
+    else:
+        W, H, S = 3840, 2160, 2.0
+        BANT = round((H - W / 2.39) / 2)
+
+
+def tr_buyuk(metin):
+    """Türkçe büyük harf dönüşümü (i -> İ, ı -> I)."""
+    return metin.replace("i", "İ").replace("ı", "I").upper()
 
 # Pardus 25 duvar kâğıdı paleti (pardus25-0_default-dark/light.svg)
 GECE = (8, 18, 19)          # #081213
@@ -170,7 +188,7 @@ def kaybol(t, t1, sure=1.0):
 
 # ---------------------------------------------------------------- arka planlar
 def duvar_kagidi():
-    """Pardus 25 koyu duvar kâğıdını 4K'nin %12 fazlasına çizer; yoksa None."""
+    """Pardus 25 koyu duvar kâğıdını hedef boyutun %12 fazlasına çizer; yoksa None."""
     aday = os.environ.get("PARDUSM_DUVAR") or "/usr/share/backgrounds/pardus25-0_default-dark.svg"
     if not os.path.exists(aday):
         return None
@@ -178,10 +196,11 @@ def duvar_kagidi():
     if aday.endswith(".svg"):
         if not shutil.which("rsvg-convert"):
             return None
-        png = os.path.join(KOK, "cikti", "duvar-4k.png")
+        png = os.path.join(KOK, "cikti", "duvar-dikey.png" if DIKEY else "duvar-4k.png")
         os.makedirs(os.path.dirname(png), exist_ok=True)
-        subprocess.run(["rsvg-convert", "-w", str(gw), "-h", str(gh), "--keep-aspect-ratio",
-                        "-o", png, aday], check=True)
+        # Dikeyde yüksekliğe göre çizerek 16:9 SVG'nin büyütülmeden keskin kırpılmasını sağla
+        olcu = ["-h", str(gh)] if DIKEY else ["-w", str(gw), "-h", str(gh), "--keep-aspect-ratio"]
+        subprocess.run(["rsvg-convert", *olcu, "-o", png, aday], check=True)
         aday = png
     im = Image.open(aday).convert("RGB")
     # Kapla: oranı koruyarak doldur, ortadan kırp
@@ -192,7 +211,7 @@ def duvar_kagidi():
 
 
 def degrade(gw, gh):
-    kw, kh = 320, 180
+    kw, kh = (180, 320) if DIKEY else (320, 180)
     k = Image.new("RGB", (kw, kh))
     px = k.load()
     for y in range(kh):
@@ -233,7 +252,7 @@ def hazirla_ortak():
     KARANLIK = Katman(degrade(gw, gh))
     SIYAH = Image.new("RGB", (W, H), (3, 7, 8))
     # Vinyet: köşeler %35 kararır
-    kw, kh = 192, 108
+    kw, kh = (108, 192) if DIKEY else (192, 108)
     v = Image.new("L", (kw, kh))
     p = v.load()
     for y in range(kh):
@@ -244,10 +263,11 @@ def hazirla_ortak():
     VINYET = Image.merge("RGB", [v, v, v])
     # Film greni: 6 değişik kare, dönüşümlü
     GRENLER = []
+    bol = 10 if DIKEY else 9
     for i in range(6):
         g = Image.effect_noise((W // 2, H // 2), 34).resize((W, H), Image.BICUBIC)
-        art = g.point(lambda q: max(q - 128, 0) // 9)
-        eks = g.point(lambda q: max(128 - q, 0) // 9)
+        art = g.point(lambda q, b=bol: max(q - 128, 0) // b)
+        eks = g.point(lambda q, b=bol: max(128 - q, 0) // b)
         GRENLER.append((Image.merge("RGB", [art] * 3), Image.merge("RGB", [eks] * 3)))
 
 
@@ -287,19 +307,25 @@ class SogukAcilis(Sahne):
     sure = 7.0
 
     def hazirla(self):
-        self.cizgi = kutu(560, 2, 1, CAM)
-        self.soz = yazi("Bir akşam. Bir fikir.", 46, 300, BUZ, aralik=0.06)
-        self.soz2 = yazi("Pardus'u cebe taşımak.", 64, 500, BEYAZ, aralik=0.02)
+        if DIKEY:
+            self.cizgi = kutu(440, 2, 1, CAM)
+            self.soz = yazi("Bir akşam. Bir fikir.", 44, 300, BUZ, aralik=0.06)
+            self.soz2 = yazi("Pardus'u cebe taşımak.", 54, 500, BEYAZ, aralik=0.02)
+        else:
+            self.cizgi = kutu(560, 2, 1, CAM)
+            self.soz = yazi("Bir akşam. Bir fikir.", 46, 300, BUZ, aralik=0.06)
+            self.soz2 = yazi("Pardus'u cebe taşımak.", 64, 500, BEYAZ, aralik=0.02)
 
     def ciz(self, k, t):
         c = kaybol(t, self.sure - 1.2, 1.1)
+        cx, cy = (540, 960) if DIKEY else (960, 538)
         e = yumusak((t - 0.6) / 2.2)
         if e > 0:
             w = max(2, round(self.cizgi.width * e))
             koy(k, self.cizgi.crop(((self.cizgi.width - w) // 2, 0, (self.cizgi.width + w) // 2, self.cizgi.height)),
-                960, 538, c, "orta")
-        koy(k, self.soz, 960, 455, belir(t, 1.2, 1.4) * kaybol(t, 3.6, 0.8) * c, "orta")
-        koy(k, self.soz2, 960, 448, belir(t, 4.0, 1.3) * c, "orta")
+                cx, cy, c, "orta")
+        koy(k, self.soz, cx, cy - 83, belir(t, 1.2, 1.4) * kaybol(t, 3.6, 0.8) * c, "orta")
+        koy(k, self.soz2, cx, cy - 90, belir(t, 4.0, 1.3) * c, "orta")
 
 
 class Baslik(Sahne):
@@ -308,15 +334,29 @@ class Baslik(Sahne):
     kayma = (0.15, -0.1)
 
     def hazirla(self):
-        self.logo = logo(0.9)
-        self.ad = yazi("PARDUS MOBİL", 110, 300, BEYAZ, aralik=0.16)
-        self.alt = yazi("Pardus 25 tabanlı, telefonlar için özgür işletim sistemi", 34, 400, BUZ, aralik=0.02)
+        if DIKEY:
+            self.logo = logo(1.15)
+            self.ad = yazi("PARDUS MOBİL", 78, 300, BEYAZ, aralik=0.14)
+            self.cizgi = kutu(120, 2, 1, CAM)
+            self.alt = paragraf("Pardus 25 tabanlı, telefonlar için özgür işletim sistemi",
+                                36, 620, 400, BUZ, 1.45, "orta")
+        else:
+            self.logo = logo(0.9)
+            self.ad = yazi("PARDUS MOBİL", 110, 300, BEYAZ, aralik=0.16)
+            self.cizgi = None
+            self.alt = yazi("Pardus 25 tabanlı, telefonlar için özgür işletim sistemi", 34, 400, BUZ, aralik=0.02)
 
     def ciz(self, k, t):
         c = kaybol(t, self.sure - 1.3, 1.2)
-        koy(k, self.logo, 960, 250 - 12 * belir(t, 0.6, 2.2), belir(t, 0.6, 1.8) * c, "orta")
-        koy(k, self.ad, 960, 505, belir(t, 1.6, 2.0) * c, "orta")
-        koy(k, self.alt, 960, 650, belir(t, 3.0, 1.6) * c, "orta")
+        if DIKEY:
+            koy(k, self.logo, 540, 560 - 16 * belir(t, 0.6, 2.2), belir(t, 0.6, 1.8) * c, "orta")
+            koy(k, self.ad, 540, 880, belir(t, 1.6, 2.0) * c, "orta")
+            koy(k, self.cizgi, 540, 995, belir(t, 2.3, 1.4) * c, "orta")
+            koy(k, self.alt, 540, 1040, belir(t, 3.0, 1.6) * c, "orta")
+        else:
+            koy(k, self.logo, 960, 250 - 12 * belir(t, 0.6, 2.2), belir(t, 0.6, 1.8) * c, "orta")
+            koy(k, self.ad, 960, 505, belir(t, 1.6, 2.0) * c, "orta")
+            koy(k, self.alt, 960, 650, belir(t, 3.0, 1.6) * c, "orta")
 
 
 class Telefon(Sahne):
@@ -328,46 +368,64 @@ class Telefon(Sahne):
         self.ekranlar = EKRANLAR[:3]
         self.her = 5.2
         self.sure = 1.6 + self.her * len(self.ekranlar) + 0.8
-        tw, th = 330, 660                          # ekran (tasarım birimi)
-        self.govde = kutu(tw + 28, th + 40, 52, (6, 13, 14))
-        kenar = kutu(tw + 32, th + 44, 54, (60, 120, 129))
+        tw, th = (490, 980) if DIKEY else (310, 620)     # ekran (tasarım birimi)
+        cerceve_r = 56 if DIKEY else 48
+        ekran_r = 42 if DIKEY else 34
+        self.govde = kutu(tw + 28, th + 40, cerceve_r, (6, 13, 14))
+        kenar = kutu(tw + 32, th + 44, cerceve_r + 2, (60, 120, 129))
         kenar.alpha_composite(self.govde, (round(2 * S), round(2 * S)))
         self.govde = kenar
-        maske = sekil(tw, th, lambda d, pw, ph, s: d.rounded_rectangle([0, 0, pw - 1, ph - 1], round(38 * s), fill=255))
+        maske = sekil(tw, th, lambda d, pw, ph, s: d.rounded_rectangle([0, 0, pw - 1, ph - 1], round(ekran_r * s), fill=255))
         self.ekran_maske = maske
         self.goruntuler = []
+        altyazi_px = 26 if DIKEY else 22
         for yol in self.ekranlar:
             ad = os.path.splitext(os.path.basename(yol))[0]
             alt = ad.split("_", 1)[1] if "_" in ad else ad
             ekr = Image.open(yol).convert("RGBA").resize(maske.size, Image.LANCZOS)
             ekr.putalpha(maske)
-            self.goruntuler.append((ekr, yazi(alt.upper(), 22, 600, CAM, aralik=0.22)))
+            self.goruntuler.append((ekr, yazi(tr_buyuk(alt), altyazi_px, 600, CAM, aralik=0.22)))
         # Gölge
-        g = Image.new("L", (round(520 * S), round(900 * S)), 0)
-        ImageDraw.Draw(g).rounded_rectangle([round(80 * S), round(80 * S), round(440 * S), round(820 * S)],
-                                            round(60 * S), fill=150)
+        gw, gh = tw + 190, th + 200
+        g = Image.new("L", (round(gw * S), round(gh * S)), 0)
+        ImageDraw.Draw(g).rounded_rectangle([round(80 * S), round(80 * S), round((gw - 80) * S), round((gh - 80) * S)],
+                                            round((cerceve_r + 8) * S), fill=150)
         self.golge = boyali(g.filter(ImageFilter.GaussianBlur(round(38 * S))), (0, 0, 0))
         # Cam üzerinde ışık süpürmesi
-        b = Image.new("L", (round(180 * S), round(900 * S)), 0)
+        b = Image.new("L", (round((220 if DIKEY else 180) * S), round((th + 240) * S)), 0)
         bd = ImageDraw.Draw(b)
         for i in range(b.width):
             bd.line([(i, 0), (i, b.height)], fill=int(34 * math.sin(math.pi * i / b.width) ** 2))
         self.isik = boyali(b.rotate(-18, expand=True, resample=Image.BICUBIC), BEYAZ)
-        self.kicker = yazi("ARAYÜZ", 22, 600, CAM, aralik=0.3)
-        self.bas = paragraf("Phosh: GNOME'un telefon arayüzü, Türkçe.", 58, 640, 300, BEYAZ, 1.2)
-        self.not_ = paragraf("Gerçek ekran görüntüleri. QEMU sanal telefonda, otomatik açılış testi sırasında alındı.",
-                             24, 560, 400, SIS, 1.5)
+        # Ekran göstergesi noktaları
+        self.nokta_aktif = kutu(24, 6, 3, CAM)
+        self.nokta_pasif = kutu(6, 6, 3, PETROL)
+        if DIKEY:
+            self.kicker = yazi("ARAYÜZ", 24, 600, CAM, aralik=0.32)
+            self.bas = paragraf("Phosh: GNOME'un telefon arayüzü, Türkçe.", 46, 640, 300, BEYAZ, 1.22, "orta")
+            self.not_ = yazi("Gerçek ekran görüntüleri · QEMU otomatik testi", 22, 400, SIS)
+        else:
+            self.kicker = yazi("ARAYÜZ", 22, 600, CAM, aralik=0.3)
+            self.bas = paragraf("Phosh: GNOME'un telefon arayüzü, Türkçe.", 58, 640, 300, BEYAZ, 1.2)
+            self.not_ = paragraf("Gerçek ekran görüntüleri. QEMU sanal telefonda, otomatik açılış testi sırasında alındı.",
+                                 24, 560, 400, SIS, 1.5)
 
     def ciz(self, k, t):
         c = kaybol(t, self.sure - 1.0, 0.9)
         giris_ = belir(t, 0.2, 1.8)
-        # Sol: başlık
-        koy(k, self.kicker, 230, 330, belir(t, 0.6, 1.2) * c)
-        koy(k, self.bas, 230, 372, belir(t, 0.9, 1.4) * c)
-        koy(k, self.not_, 230, 600, belir(t, 1.6, 1.4) * c)
-        # Sağ: telefon (yavaşça yükselir)
-        x, y = 1290, 205 + 40 * (1 - giris_) - 14 * (t / self.sure)
-        koy(k, self.golge, x - 60, y - 40, 0.9 * giris_ * c, "orta")
+        if DIKEY:
+            koy(k, self.kicker, 540, 225, belir(t, 0.5, 1.2) * c, "orta")
+            koy(k, self.bas, 540, 270, belir(t, 0.8, 1.4) * c, "orta")
+            x, y = 540, 460 + 36 * (1 - giris_) - 12 * (t / self.sure)
+            koy(k, self.golge, x, y - 55, 0.9 * giris_ * c, "orta")
+        else:
+            # Sol: başlık
+            koy(k, self.kicker, 230, 330, belir(t, 0.6, 1.2) * c)
+            koy(k, self.bas, 230, 372, belir(t, 0.9, 1.4) * c)
+            koy(k, self.not_, 230, 600, belir(t, 1.6, 1.4) * c)
+            # Sağ: telefon (2.39:1 sinema bantları içinde, alt yazı dahil görünür)
+            x, y = 1290, 174 + 34 * (1 - giris_) - 10 * (t / self.sure)
+            koy(k, self.golge, x, y - 55, 0.9 * giris_ * c, "orta")
         tel = self.govde.copy()
         i = min(int(max(t - 1.6, 0) // self.her), len(self.goruntuler) - 1)
         ic = max(t - 1.6, 0) - i * self.her
@@ -391,7 +449,20 @@ class Telefon(Sahne):
         koy(k, tel, x, y, giris_ * c, "orta")
         a = belir(ic, 0.3, 0.8) * kaybol(ic, self.her - 0.7, 0.6) if i < len(self.goruntuler) - 1 \
             else belir(ic, 0.3, 0.8)
-        koy(k, alt, x, y + 770, a * giris_ * c, "orta")
+        alt_y = y + (1055 if DIKEY else 684)
+        koy(k, alt, x, alt_y, a * giris_ * c, "orta")
+        # Küçük sayfa göstergesi
+        n = len(self.goruntuler)
+        if n > 1:
+            nokta_y = alt_y + (44 if DIKEY else 36)
+            toplam_g = 24 + (n - 1) * 6 + (n - 1) * 12
+            nx = x - toplam_g / 2
+            for j in range(n):
+                sp = self.nokta_aktif if j == i else self.nokta_pasif
+                koy(k, sp, nx, nokta_y, giris_ * c)
+                nx += (24 if j == i else 6) + 12
+        if DIKEY:
+            koy(k, self.not_, 540, 1610, belir(t, 1.5, 1.4) * c, "orta")
 
 
 class Katmanlar(Sahne):
@@ -405,22 +476,43 @@ class Katmanlar(Sahne):
     ]
 
     def hazirla(self):
-        self.ogeler = [(yazi(e, 20, 600, CAM, aralik=0.3), yazi(b, 52, 300, BEYAZ), yazi(a, 26, 400, SOLUK))
-                       for e, b, a in self.SATIRLAR]
-        self.cizgi = kutu(1, 520, 0, PETROL)
+        if DIKEY:
+            self.baslik = yazi("MİMARİ", 24, 600, CAM, aralik=0.34)
+            self.ogeler = [(yazi(e, 22, 600, CAM, aralik=0.3),
+                            yazi(b, 54, 300, BEYAZ),
+                            paragraf(a, 30, 790, 400, SOLUK, 1.42))
+                           for e, b, a in self.SATIRLAR]
+            self.cizgi = kutu(2, 1020, 1, PETROL)
+        else:
+            self.baslik = None
+            self.ogeler = [(yazi(e, 20, 600, CAM, aralik=0.3), yazi(b, 52, 300, BEYAZ), yazi(a, 26, 400, SOLUK))
+                           for e, b, a in self.SATIRLAR]
+            self.cizgi = kutu(1, 520, 0, PETROL)
 
     def ciz(self, k, t):
         c = kaybol(t, self.sure - 1.1, 1.0)
         e = yumusak((t - 0.3) / 2.5)
-        if e > 0:
-            h = max(2, round(self.cizgi.height * e))
-            koy(k, self.cizgi.crop((0, 0, self.cizgi.width, h)), 470, 280, c)
-        for i, (et, ba, ac) in enumerate(self.ogeler):
-            a = belir(t, 0.9 + i * 1.7, 1.4) * c
-            y = 300 + i * 175
-            koy(k, et, 440, y + 18, a, "sag")
-            koy(k, ba, 520, y - 4, a)
-            koy(k, ac, 522, y + 72, a)
+        if DIKEY:
+            koy(k, self.baslik, 120, 330, belir(t, 0.3, 1.1) * c)
+            if e > 0:
+                h = max(2, round(self.cizgi.height * e))
+                koy(k, self.cizgi.crop((0, 0, self.cizgi.width, h)), 120, 420, c)
+            for i, (et, ba, ac) in enumerate(self.ogeler):
+                a = belir(t, 0.9 + i * 1.7, 1.4) * c
+                y = 435 + i * 355
+                koy(k, et, 160, y, a)
+                koy(k, ba, 160, y + 36, a)
+                koy(k, ac, 160, y + 116, a)
+        else:
+            if e > 0:
+                h = max(2, round(self.cizgi.height * e))
+                koy(k, self.cizgi.crop((0, 0, self.cizgi.width, h)), 470, 280, c)
+            for i, (et, ba, ac) in enumerate(self.ogeler):
+                a = belir(t, 0.9 + i * 1.7, 1.4) * c
+                y = 300 + i * 175
+                koy(k, et, 440, y + 18, a, "sag")
+                koy(k, ba, 520, y - 4, a)
+                koy(k, ac, 522, y + 72, a)
 
 
 class Sayilar(Sahne):
@@ -436,27 +528,47 @@ class Sayilar(Sahne):
         if kayit:
             self.degerler.insert(1, ("", kayit, "", "kayıt", "git geçmişinde"))
         self.degerler.append(("", 200, "+", "otomatik denetim", "her değişiklikte"))
-        self.ust = yazi("TEK AKŞAMDA", 22, 600, CAM, aralik=0.32)
-        self.etiketler = [(yazi(b, 30, 500, BEYAZ), yazi(a, 22, 400, SOLUK)) for _, _, _, b, a in self.degerler]
+        self.ust = yazi("TEK AKŞAMDA", 26 if DIKEY else 22, 600, CAM, aralik=0.34 if DIKEY else 0.32)
+        if DIKEY:
+            self.etiketler = [(yazi(b, 32, 500, BEYAZ), paragraf(a, 24, 380, 400, SOLUK, 1.35, "orta"))
+                              for _, _, _, b, a in self.degerler]
+        else:
+            self.etiketler = [(yazi(b, 30, 500, BEYAZ), yazi(a, 22, 400, SOLUK)) for _, _, _, b, a in self.degerler]
         self._rakam = {}
 
     def rakam(self, metin):
         if metin not in self._rakam:
-            self._rakam[metin] = yazi(metin, 132, 200, BEYAZ)
+            self._rakam[metin] = yazi(metin, 128 if DIKEY else 132, 200, BEYAZ)
         return self._rakam[metin]
 
     def ciz(self, k, t):
         c = kaybol(t, self.sure - 1.2, 1.1)
-        koy(k, self.ust, 960, 300, belir(t, 0.4, 1.2) * c, "orta")
         n = len(self.degerler)
-        for i, (on, deger, son, _, _) in enumerate(self.degerler):
-            x = 960 + (i - (n - 1) / 2) * 400
-            a = belir(t, 1.0 + i * 0.5, 1.1) * c
-            sayac = deger * yumusak((t - 1.0 - i * 0.5) / 2.2)
-            koy(k, self.rakam(f"{on}{round(sayac)}{son}"), x, 390, a, "orta")
-            et, ac = self.etiketler[i]
-            koy(k, et, x, 590, a, "orta")
-            koy(k, ac, x, 640, a * 0.9, "orta")
+        if DIKEY:
+            koy(k, self.ust, 540, 380, belir(t, 0.4, 1.2) * c, "orta")
+            for i, (on, deger, son, _, _) in enumerate(self.degerler):
+                if n == 4:
+                    x = 305 if i % 2 == 0 else 775
+                    y = 560 if i < 2 else 1040
+                else:
+                    x = 540
+                    y = 480 + i * 360
+                a = belir(t, 1.0 + i * 0.5, 1.1) * c
+                sayac = deger * yumusak((t - 1.0 - i * 0.5) / 2.2)
+                koy(k, self.rakam(f"{on}{round(sayac)}{son}"), x, y, a, "orta")
+                et, ac = self.etiketler[i]
+                koy(k, et, x, y + 180, a, "orta")
+                koy(k, ac, x, y + 232, a * 0.9, "orta")
+        else:
+            koy(k, self.ust, 960, 300, belir(t, 0.4, 1.2) * c, "orta")
+            for i, (on, deger, son, _, _) in enumerate(self.degerler):
+                x = 960 + (i - (n - 1) / 2) * 400
+                a = belir(t, 1.0 + i * 0.5, 1.1) * c
+                sayac = deger * yumusak((t - 1.0 - i * 0.5) / 2.2)
+                koy(k, self.rakam(f"{on}{round(sayac)}{son}"), x, 390, a, "orta")
+                et, ac = self.etiketler[i]
+                koy(k, et, x, 590, a, "orta")
+                koy(k, ac, x, 640, a * 0.9, "orta")
 
 
 class Ilkeler(Sahne):
@@ -470,18 +582,31 @@ class Ilkeler(Sahne):
     her = 2.9
 
     def hazirla(self):
+        vuruslar = list(self.VURUSLAR)
         if QEMU_GECTI:
-            self.VURUSLAR = [("TEST", "Her imaj sanal telefonda açılıp sınanıyor.")] + self.VURUSLAR
-        self.sure = self.her * len(self.VURUSLAR) + 0.6
-        self.ogeler = [(yazi(e, 22, 600, CAM, aralik=0.32), yazi(s, 60, 300, BEYAZ)) for e, s in self.VURUSLAR]
+            vuruslar = [("TEST", "Her imaj sanal telefonda açılıp sınanıyor.")] + vuruslar
+        self.sure = self.her * len(vuruslar) + 0.6
+        if DIKEY:
+            self.cizgi = kutu(64, 2, 1, PETROL)
+            self.ogeler = [(yazi(e, 26, 600, CAM, aralik=0.34),
+                            paragraf(s, 58, 860, 300, BEYAZ, 1.25, "orta"))
+                           for e, s in vuruslar]
+        else:
+            self.cizgi = None
+            self.ogeler = [(yazi(e, 22, 600, CAM, aralik=0.32), yazi(s, 60, 300, BEYAZ)) for e, s in vuruslar]
 
     def ciz(self, k, t):
         i = min(int(t // self.her), len(self.ogeler) - 1)
         ic = t - i * self.her
         a = belir(ic, 0.15, 0.7) * kaybol(ic, self.her - 0.7, 0.6)
         e, s = self.ogeler[i]
-        koy(k, e, 960, 438, a, "orta")
-        koy(k, s, 960, 488 - 6 * yumusak(ic / self.her), a, "orta")
+        if DIKEY:
+            koy(k, e, 540, 800, a, "orta")
+            koy(k, self.cizgi, 540, 855, a, "orta")
+            koy(k, s, 540, 895 - 10 * yumusak(ic / self.her), a, "orta")
+        else:
+            koy(k, e, 960, 438, a, "orta")
+            koy(k, s, 960, 488 - 6 * yumusak(ic / self.her), a, "orta")
 
 
 class Kapanis(Sahne):
@@ -490,18 +615,31 @@ class Kapanis(Sahne):
     kayma = (0.0, 0.0)
 
     def hazirla(self):
-        self.logo = logo(0.75)
-        self.ad = yazi("PARDUS MOBİL", 84, 300, BEYAZ, aralik=0.16)
-        self.slogan = yazi("Pardus'u cebe taşıyoruz.", 40, 400, BUZ, aralik=0.02)
-        self.dipnot = yazi("Pardus 25 tabanlı bağımsız özgür yazılım projesi (GPL-3.0) · "
-                           "TÜBİTAK ULAKBİM'in resmî ürünü değildir", 18, 400, SIS)
+        dip = ("Pardus 25 tabanlı bağımsız özgür yazılım projesi (GPL-3.0) · "
+               "TÜBİTAK ULAKBİM'in resmî ürünü değildir")
+        if DIKEY:
+            self.logo = logo(1.05)
+            self.ad = yazi("PARDUS MOBİL", 76, 300, BEYAZ, aralik=0.14)
+            self.slogan = yazi("Pardus'u cebe taşıyoruz.", 40, 400, BUZ, aralik=0.02)
+            self.dipnot = paragraf(dip, 22, 820, 400, SIS, 1.45, "orta")
+        else:
+            self.logo = logo(0.75)
+            self.ad = yazi("PARDUS MOBİL", 84, 300, BEYAZ, aralik=0.16)
+            self.slogan = yazi("Pardus'u cebe taşıyoruz.", 40, 400, BUZ, aralik=0.02)
+            self.dipnot = yazi(dip, 18, 400, SIS)
 
     def ciz(self, k, t):
         c = kaybol(t, self.sure - 1.8, 1.7)
-        koy(k, self.logo, 960, 300, belir(t, 0.4, 1.8) * c, "orta")
-        koy(k, self.ad, 960, 500, belir(t, 1.2, 1.8) * c, "orta")
-        koy(k, self.slogan, 960, 630, belir(t, 2.4, 1.6) * c, "orta")
-        koy(k, self.dipnot, 960, 820, belir(t, 3.4, 1.6) * c, "orta")
+        if DIKEY:
+            koy(k, self.logo, 540, 560, belir(t, 0.4, 1.8) * c, "orta")
+            koy(k, self.ad, 540, 845, belir(t, 1.2, 1.8) * c, "orta")
+            koy(k, self.slogan, 540, 965, belir(t, 2.4, 1.6) * c, "orta")
+            koy(k, self.dipnot, 540, 1480, belir(t, 3.4, 1.6) * c, "orta")
+        else:
+            koy(k, self.logo, 960, 300, belir(t, 0.4, 1.8) * c, "orta")
+            koy(k, self.ad, 960, 500, belir(t, 1.2, 1.8) * c, "orta")
+            koy(k, self.slogan, 960, 630, belir(t, 2.4, 1.6) * c, "orta")
+            koy(k, self.dipnot, 960, 820, belir(t, 3.4, 1.6) * c, "orta")
 
 
 def sahneler():
@@ -543,9 +681,10 @@ def kare(tg):
     k = ImageChops.multiply(k, VINYET)
     art, eks = GRENLER[int(tg * FPS) % len(GRENLER)]
     k = ImageChops.subtract(ImageChops.add(k, art), eks)
-    d = ImageDraw.Draw(k)
-    d.rectangle([0, 0, W, BANT], fill=(0, 0, 0))
-    d.rectangle([0, H - BANT, W, H], fill=(0, 0, 0))
+    if BANT > 0:
+        d = ImageDraw.Draw(k)
+        d.rectangle([0, 0, W, BANT], fill=(0, 0, 0))
+        d.rectangle([0, H - BANT, W, H], fill=(0, 0, 0))
     return k
 
 
@@ -611,14 +750,21 @@ def muzik(yol, sure, hz=44100):
 def main():
     global LISTE
     p = argparse.ArgumentParser()
+    p.add_argument("--dikey", action="store_true", help="9:16 dikey kurgu (1080x1920, Reels/Shorts)")
     p.add_argument("--onizleme", help="virgülle saniyeler; PNG kare üretir")
     p.add_argument("--ffmpeg", default="ffmpeg")
     p.add_argument("--preset", default="faster",
-                   help="x264 ön ayarı (kalite CRF 17 ile sabit; yavaş ön ayar yalnızca dosyayı küçültür)")
+                   help="x264 ön ayarı (kalite CRF 19 ile sabit; yavaş ön ayar yalnızca dosyayı küçültür)")
     p.add_argument("--sessiz", action="store_true", help="fon müziği ekleme")
+    p.add_argument("--muzik", help="hazır WAV dosyası (varsa yeniden sentezlemez)")
     p.add_argument("--is-parcacigi", type=int, default=max(1, (os.cpu_count() or 2) - 1))
-    p.add_argument("--cikti", default=os.path.join(KOK, "cikti", "pardusm-tanitim-4k.mp4"))
+    p.add_argument("--cikti", help="çıktı MP4 yolu")
     a = p.parse_args()
+
+    boyut_ayarla(a.dikey)
+    if not a.cikti:
+        ad = "pardusm-tanitim-dikey.mp4" if a.dikey else "pardusm-tanitim-4k.mp4"
+        a.cikti = os.path.join(KOK, "cikti", ad)
 
     random.seed(25)
     hazirla_ortak()
@@ -627,9 +773,14 @@ def main():
     os.makedirs(os.path.dirname(a.cikti), exist_ok=True)
 
     if a.onizleme:
+        onek = "onizleme-dikey" if a.dikey else "onizleme"
+        boy = (1080, 1920) if a.dikey else (1920, 1080)
         for sn in a.onizleme.split(","):
-            yol = os.path.join(os.path.dirname(a.cikti), f"onizleme-{float(sn):05.1f}.png")
-            kare(float(sn)).resize((1920, 1080), Image.LANCZOS).save(yol)
+            yol = os.path.join(os.path.dirname(a.cikti), f"{onek}-{float(sn):05.1f}.png")
+            im = kare(float(sn))
+            if im.size != boy:
+                im = im.resize(boy, Image.LANCZOS)
+            im.save(yol)
             print(yol)
         print(f"Toplam süre: {toplam:.1f} sn, sahneler: "
               + ", ".join(f"{type(s).__name__} {s.sure:.1f}" for s in LISTE))
@@ -638,9 +789,10 @@ def main():
     girdiler = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
     ses = []
     if not a.sessiz:
-        wav = os.path.join(os.path.dirname(a.cikti), "muzik.wav")
-        print("Müzik sentezleniyor…", flush=True)
-        muzik(wav, toplam)
+        wav = a.muzik or (os.path.splitext(a.cikti)[0] + ".wav")
+        if not (a.muzik and os.path.exists(wav)):
+            print("Müzik sentezleniyor…", flush=True)
+            muzik(wav, toplam)
         girdiler += ["-i", wav]
         ses = ["-c:a", "aac", "-b:a", "192k", "-shortest"]
     komut = [a.ffmpeg, "-y", "-loglevel", "error", *girdiler,
