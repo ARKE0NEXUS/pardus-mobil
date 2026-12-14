@@ -59,7 +59,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             mmdebstrap reprepro gnupg curl ca-certificates xz-utils zstd e2fsprogs dosfstools \
             dpkg-dev android-sdk-libsparse-utils qemu-system-arm \
-            python3 python3-pil ffmpeg fonts-ubuntu
+            ipxe-qemu python3 python3-pil ffmpeg fonts-ubuntu
           uname -m; nproc; free -h; df -h / /mnt 2>/dev/null || true
           ls -l /dev/kvm 2>/dev/null || echo "KVM yok: QEMU testi yazılım öykünmesiyle"
       - name: Geçici depo ve paketler

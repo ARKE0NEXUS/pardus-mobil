@@ -51,7 +51,8 @@ for alan in phosh gnome-control-center-2.0 calls purism-chatty gnome-contacts ep
             gnome-maps gnome-calendar loupe papers; do
     if ls "$K/usr/share/locale/tr/LC_MESSAGES/$alan.mo" >/dev/null 2>&1; then
         gec "çeviri: $alan"
-    elif benzer=$(compgen -G "$K/usr/share/locale/tr/LC_MESSAGES/${alan%%-*}*.mo" | head -n1) && [ -n "$benzer" ]; then
+    # Bazı uygulamaların çeviri alanı uygulama kimliğidir (ör. org.gnome.Weather)
+    elif benzer=$(find "$K/usr/share/locale/tr/LC_MESSAGES/" -iname "*${alan#gnome-}*.mo" 2>/dev/null | head -n1) && [ -n "$benzer" ]; then
         gec "çeviri: $alan (benzer adla: ${benzer##*/})"
     else
         uyar "çeviri yok: $alan (uygulama kurulu değil ya da Türkçe çevirisi yok)"
