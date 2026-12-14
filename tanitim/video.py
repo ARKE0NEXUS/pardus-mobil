@@ -548,6 +548,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--onizleme", help="virgülle saniyeler; PNG kare üretir")
     p.add_argument("--ffmpeg", default="ffmpeg")
+    p.add_argument("--preset", default="faster",
+                   help="x264 ön ayarı (kalite CRF 17 ile sabit; yavaş ön ayar yalnızca dosyayı küçültür)")
     p.add_argument("--sessiz", action="store_true", help="fon müziği ekleme")
     p.add_argument("--cikti", default=os.path.join(KOK, "cikti", "pardusm-tanitim-4k.mp4"))
     a = p.parse_args()
@@ -575,7 +577,7 @@ def main():
         ses = ["-c:a", "aac", "-b:a", "192k", "-shortest"]
     komut = [a.ffmpeg, "-y", "-loglevel", "error", *girdiler,
              "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-             "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-tune", "animation",
+             "-c:v", "libx264", "-preset", a.preset, "-crf", "17", "-tune", "animation",
              "-profile:v", "high", "-threads", "4",
              "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
              *ses, "-movflags", "+faststart", a.cikti]

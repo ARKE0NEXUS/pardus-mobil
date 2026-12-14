@@ -1,0 +1,99 @@
+name: İmaj
+
+# Pardus Mobil imajını GitHub'ın yerel arm64 sunucusunda (öykünmesiz) derler.
+# qemu için ayrıca: tek açılışta QEMU testi + gerçek ekran görüntüleri,
+# Türkçe denetimi ve 4K tanıtım videosu. Elle tetiklenir (Actions → İmaj).
+# Not: Depo imza anahtarı her çalışmada geçici üretilir; bu imajlar deneme
+# içindir, dağıtım için değil (docs/DEPO-ANAHTARI.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      cihaz:
+        description: "Cihaz: qemu ya da sdm845"
+        default: qemu
+        type: choice
+        options: [qemu, sdm845]
+      video:
+        description: "Tanıtım videosu üret (yalnızca qemu)"
+        type: boolean
+        default: true
+
+jobs:
+  merkez:
+    name: Pardus Mobil Merkezi arm64
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - name: Araçlar
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev file
+          command -v cargo || sudo apt-get install -y cargo
+      - name: Derle ve paketle
+        run: |
+          (cd uygulamalar/pardusm-merkez && cargo build --release --locked)
+          bash scripts/uygulama-paketle.sh pardusm-merkez uygulamalar/pardusm-merkez/target/release/pardusm-merkez merkez
+      - uses: actions/upload-artifact@v5
+        with:
+          name: merkez-deb
+          path: merkez/*.deb
+          retention-days: 3
+
+  imaj:
+    name: İmaj (${{ inputs.cihaz }})
+    needs: merkez
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # paket changelog'ları git geçmişinden üretilir
+      - uses: actions/download-artifact@v5
+        with:
+          name: merkez-deb
+          path: merkez
+      - name: Araçlar
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            mmdebstrap reprepro gnupg curl ca-certificates xz-utils zstd e2fsprogs dosfstools \
+            dpkg-dev android-sdk-libsparse-utils qemu-system-arm \
+            python3 python3-pil ffmpeg fonts-ubuntu
+          uname -m; nproc; free -h; df -h / /mnt 2>/dev/null || true
+          ls -l /dev/kvm 2>/dev/null || echo "KVM yok: QEMU testi yazılım öykünmesiyle"
+      - name: Geçici depo ve paketler
+        run: |
+          sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
+          bash scripts/depo-hazirla.sh
+          if [ "${{ inputs.cihaz }}" = sdm845 ]; then bash scripts/dis-paket-al.sh; fi
+          bash scripts/paket-derle.sh
+          bash scripts/uygulama-depoya-ekle.sh merkez/*.deb
+      - name: İmajı derle
+        run: sudo -E env PARDUSM_GEREKEN_GB=6 bash build.sh "${{ inputs.cihaz }}"
+      - name: QEMU testi, ekran görüntüleri, Türkçe denetimi
+        if: inputs.cihaz == 'qemu'
+        run: sudo -E bash scripts/derleme-sonrasi.sh
+      - name: Tanıtım videosu
+        if: inputs.cihaz == 'qemu' && inputs.video
+        run: |
+          python3 tanitim/video.py
+          ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of compact tanitim/cikti/pardusm-tanitim-4k.mp4
+      - name: Çıktıları topla
+        if: always()
+        run: |
+          mkdir -p sonuc
+          C=/srv/pardusm/cikti/${{ inputs.cihaz }}
+          sudo cp "$C"/SHA256SUMS "$C"/kaynak-paketler.txt "$C"/*.log sonuc/ 2>/dev/null || true
+          cp tanitim/ekranlar/*.png sonuc/ 2>/dev/null || true
+          cp tanitim/cikti/pardusm-tanitim-4k.mp4 sonuc/ 2>/dev/null || true
+          if [ "${{ inputs.cihaz }}" = sdm845 ]; then
+            sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-sdm845-imajlar.tar.zst *.simg *.img SHA256SUMS" || true
+          fi
+          sudo chown -R "$(id -un):" sonuc; ls -la sonuc
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: pardusm-${{ inputs.cihaz }}-sonuc
+          path: sonuc/
+          retention-days: 14

@@ -1,8 +1,8 @@
 #!/bin/bash
 # QEMU imajı derlendikten sonraki denetimleri sırayla çalıştırır:
-#   1. qemu-test.sh       açılış, Phosh, dil, güvenlik duvarı ...
-#   2. turkce-denetle.sh  imajdaki Türkçe yerelleştirme
-#   3. qemu-ekran.sh      gerçek Phosh ekran görüntüleri (tanitim/ekranlar/)
+#   1. qemu-ekran.sh      tek açılışta gerçek Phosh ekran görüntüleri + seri günlük
+#   2. qemu-test.sh       o günlükten açılış, Phosh, dil, güvenlik duvarı ... denetimi
+#   3. turkce-denetle.sh  imajdaki Türkçe yerelleştirme
 # Her adımın çıktısı /srv/pardusm/cikti/qemu/denetim-<adım>.log dosyasına da yazılır.
 # Kullanım: sudo ./scripts/derleme-sonrasi.sh [--ekransiz]
 set -uo pipefail
@@ -23,11 +23,14 @@ adim() { # ad komut...
     fi
 }
 
-adim qemu-test bash "$KOK/scripts/qemu-test.sh"
-adim turkce bash "$KOK/scripts/turkce-denetle.sh" "$IMAJ"
-if [ "${1:-}" != "--ekransiz" ]; then
+if [ "${1:-}" = "--ekransiz" ]; then
+    adim qemu-test bash "$KOK/scripts/qemu-test.sh"
+else
+    # Tek açılış: ekran görüntüleri alınırken seri günlük kaydedilir, test onu değerlendirir
     adim ekran bash "$KOK/scripts/qemu-ekran.sh"
+    adim qemu-test bash "$KOK/scripts/qemu-test.sh" --degerlendir "$CIKTI/test-seri.log"
     # Ekranlar videoda kullanılır: sahibini sudo'yu çağıran kullanıcı yap
     [ -n "${SUDO_UID:-}" ] && chown -R "$SUDO_UID:$SUDO_GID" "$KOK/tanitim/ekranlar" 2>/dev/null
 fi
+adim turkce bash "$KOK/scripts/turkce-denetle.sh" "$IMAJ"
 exit $SONUC

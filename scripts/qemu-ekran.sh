@@ -16,8 +16,11 @@ PIN="${PIN:-147147}"
 
 IS=$(mktemp -d)
 SOKET="$IS/monitor.sock"
-GUNLUK="$IS/seri.log"
+GUNLUK="$CIKTI/test-seri.log"   # qemu-test.sh --degerlendir okur
 mkdir -p "$HEDEF"
+: > "$GUNLUK"
+# İlk açılış genişletmesi denenebilsin (qemu-test.sh ile aynı; seyrek dosya)
+[ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
 
 HIZLANDIRMA=(-cpu max)
 [ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)

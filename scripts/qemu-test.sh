@@ -4,49 +4,59 @@
 # pardusm-durum servisinin seri konsola yazdığı satırı okur.
 #
 # Kullanım: ./scripts/qemu-test.sh            Çıkış kodu 0 = geçti
+#           ./scripts/qemu-test.sh --degerlendir <seri-günlük>   açmadan değerlendir
 # Ortam:    PARDUSM_TEST_SURE (sn, varsayılan 1200), PARDUSM_RAM (MB, varsayılan 1536)
 set -euo pipefail
 CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/qemu"
 IMAJ="$CIKTI/pardusm-qemu-rootfs.img"
 SURE="${PARDUSM_TEST_SURE:-1200}"
 GUNLUK="$CIKTI/test-seri.log"
-[ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh qemu)"; exit 1; }
-command -v qemu-system-aarch64 >/dev/null || { echo "qemu-system-aarch64 yok: sudo ./scripts/hazirla.sh"; exit 1; }
+DEGERLENDIR=""
+if [ "${1:-}" = "--degerlendir" ]; then
+    # Açılış yapmadan, qemu-ekran.sh'in kaydettiği seri günlüğü değerlendir
+    DEGERLENDIR="${2:?--degerlendir SERİ-GÜNLÜK}"
+    SATIR=$(grep -a -m1 'PARDUSM-DURUM' "$DEGERLENDIR" || true)
+    [ -n "$SATIR" ] || { echo "HATA: $DEGERLENDIR içinde durum satırı yok"; tail -n 40 "$DEGERLENDIR"; exit 1; }
+    BASLA=$(date +%s)
+else
+    [ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh qemu)"; exit 1; }
+    command -v qemu-system-aarch64 >/dev/null || { echo "qemu-system-aarch64 yok: sudo ./scripts/hazirla.sh"; exit 1; }
 
-# İlk açılış genişletmesinin denenebilmesi için imaj dosyasını büyüt (seyrek: yer kaplamaz)
-[ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
+    # İlk açılış genişletmesinin denenebilmesi için imaj dosyasını büyüt (seyrek: yer kaplamaz)
+    [ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
 
-HIZLANDIRMA=(-cpu max)
-[ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+    HIZLANDIRMA=(-cpu max)
+    [ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
 
-: > "$GUNLUK"
-qemu-system-aarch64 \
-    -M virt "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
-    -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
-    -append "$(cat "$CIKTI/cmdline.txt")" \
-    -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \
-    -netdev user,id=ag0 -device virtio-net-pci,netdev=ag0 \
-    -device virtio-gpu-pci,xres=720,yres=1440 -display none \
-    -serial file:"$GUNLUK" -monitor none -nodefaults &
-QEMU_PID=$!
-trap 'kill $QEMU_PID 2>/dev/null || true' EXIT
+    : > "$GUNLUK"
+    qemu-system-aarch64 \
+        -M virt "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
+        -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
+        -append "$(cat "$CIKTI/cmdline.txt")" \
+        -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \
+        -netdev user,id=ag0 -device virtio-net-pci,netdev=ag0 \
+        -device virtio-gpu-pci,xres=720,yres=1440 -display none \
+        -serial file:"$GUNLUK" -monitor none -nodefaults &
+    QEMU_PID=$!
+    trap 'kill $QEMU_PID 2>/dev/null || true' EXIT
 
-echo "QEMU başladı (pid $QEMU_PID), en fazla ${SURE} sn beklenecek. Seri günlük: $GUNLUK"
-BASLA=$(date +%s)
-SATIR=""
-while :; do
-    if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-        echo "HATA: QEMU beklenmedik şekilde kapandı."; tail -n 30 "$GUNLUK"; exit 1
-    fi
-    SATIR=$(grep -a -m1 'PARDUSM-DURUM' "$GUNLUK" || true)
-    [ -n "$SATIR" ] && break
-    if [ $(( $(date +%s) - BASLA )) -ge "$SURE" ]; then
-        echo "HATA: ${SURE} sn içinde durum satırı gelmedi. Son konsol satırları:"
-        tail -n 40 "$GUNLUK"; exit 1
-    fi
-    sleep 5
-done
-echo "Açılış süresi: $(( $(date +%s) - BASLA )) sn"
+    echo "QEMU başladı (pid $QEMU_PID), en fazla ${SURE} sn beklenecek. Seri günlük: $GUNLUK"
+    BASLA=$(date +%s)
+    SATIR=""
+    while :; do
+        if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+            echo "HATA: QEMU beklenmedik şekilde kapandı."; tail -n 30 "$GUNLUK"; exit 1
+        fi
+        SATIR=$(grep -a -m1 'PARDUSM-DURUM' "$GUNLUK" || true)
+        [ -n "$SATIR" ] && break
+        if [ $(( $(date +%s) - BASLA )) -ge "$SURE" ]; then
+            echo "HATA: ${SURE} sn içinde durum satırı gelmedi. Son konsol satırları:"
+            tail -n 40 "$GUNLUK"; exit 1
+        fi
+        sleep 5
+    done
+fi
+[ -n "$DEGERLENDIR" ] || echo "Açılış süresi: $(( $(date +%s) - BASLA )) sn"
 SATIR=${SATIR#*PARDUSM-DURUM }
 SATIR=$(printf '%s' "$SATIR" | tr -d '\r')
 echo "Durum: $SATIR"
