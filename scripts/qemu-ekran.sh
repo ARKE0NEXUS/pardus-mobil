@@ -52,10 +52,13 @@ PY
 tus() { for t in "$@"; do hmp "sendkey $t"; sleep 0.25; done; }
 cek() { # no altyazı
     local dosya="$HEDEF/$1_$2.png"
-    hmp "screendump -f png $IS/ekran.png"
+    # PPM her QEMU derlemesinde vardır (PNG için libpng gerekir); öykünmede yazmak sürebilir
+    rm -f "$IS/ekran.ppm"
+    hmp "screendump $IS/ekran.ppm"
+    for _ in $(seq 1 30); do [ -s "$IS/ekran.ppm" ] && break; sleep 1; done
     sleep 1
-    [ -s "$IS/ekran.png" ] || { echo "HATA: ekran görüntüsü alınamadı"; exit 1; }
-    cp "$IS/ekran.png" "$dosya"
+    [ -s "$IS/ekran.ppm" ] || { echo "HATA: ekran görüntüsü alınamadı"; exit 1; }
+    python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])' "$IS/ekran.ppm" "$dosya"
     echo "  $dosya"
 }
 

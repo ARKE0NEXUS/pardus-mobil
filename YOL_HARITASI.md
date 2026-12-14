@@ -7,7 +7,7 @@ Her kademe bir öncekinin üstüne kurulur.
 - [x] Türkçe, TR klavye, İstanbul saati, Phosh arayüzü
 - [x] Paketlerin depoda olup olmadığını derlemeden önce kontrol
 - [x] Disk koruması: seyrek imaja doğrudan kurulum, C: bekçisi
-- [ ] QEMU sanal telefonda Phosh açılıyor (`scripts/qemu-test.sh` geçiyor)
+- [x] QEMU sanal telefonda Phosh açılıyor (2026-12-15, GitHub arm64; dil, genişletme, güvenlik duvarı doğrulandı)
 
 ## Kademe 2 - Pardus Mobil deposu
 Kendi paketlerimiz için ayrı bir apt deposu; Pardus deposunun ÜSTÜNE eklenir.

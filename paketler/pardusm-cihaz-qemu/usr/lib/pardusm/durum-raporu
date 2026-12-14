@@ -11,11 +11,11 @@ done
 
 phosh=$(systemctl is-active phosh.service)
 
-# Hoş Geldin uygulaması ilk girişte autostart ile açılmalı (en fazla 90 sn bekle)
+# Hoş Geldin uygulaması ilk girişte autostart ile açılmalı (en fazla 240 sn bekle)
 hosgeldin=yok
 if [ -x /usr/bin/pardusm-hosgeldin ]; then
     j=0
-    while [ $j -lt 90 ]; do
+    while [ $j -lt 240 ]; do   # yazılım öykünmesinde GTK uygulaması geç açılır
         if pgrep -f /usr/bin/pardusm-hosgeldin >/dev/null; then hosgeldin=calisiyor; break; fi
         sleep 1; j=$((j + 1))
     done

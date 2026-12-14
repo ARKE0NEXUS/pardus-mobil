@@ -75,7 +75,7 @@ jobs:
         if: inputs.cihaz == 'qemu'
         run: sudo -E bash scripts/derleme-sonrasi.sh
       - name: Tanıtım videosu
-        if: inputs.cihaz == 'qemu' && inputs.video
+        if: always() && inputs.cihaz == 'qemu' && inputs.video
         run: |
           # Pardus 25 duvar kâğıdı (renkler ve arka plan) doğrudan Pardus deposundan
           F=$(zcat /srv/pardusm/indeks/yirmibes-main.gz | awk '$0=="Package: pardus-wallpaper-25-0"{f=1} f&&/^Filename:/{print $2; exit}')
