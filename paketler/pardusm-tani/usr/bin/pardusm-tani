@@ -168,6 +168,27 @@ else
         else uyari "SMS desteği raporlanmadı"; fi
         sesli=$(al modem.generic.current-capabilities.value[1])
         bilgi "Yetenekler: ${sesli:-$(al modem.generic.current-capabilities)}"
+
+        # -------------------------------------------- acil arama hazırlığı
+        bolum "Acil arama (112) hazırlığı"
+        # Yalnızca okur; arama başlatmaz.
+        if mmcli -m "$no" --voice-list-calls >/dev/null 2>&1; then
+            tamam "Modem sesli arama arayüzü var (Telefon uygulaması arama yapabilir)"
+        else
+            hata "Modemde sesli arama arayüzü yok: arama, 112 dahil, YAPILAMAZ"
+        fi
+        if [ -n "$sim" ] && [ "$sim" != "--" ]; then
+            SK=$(mmcli -i "$sim" -K 2>/dev/null)
+            acil=$(printf '%s\n' "$SK" | awk -F' *: ' '$1 ~ /^sim\.properties\.emergency-numbers\.value/ {print $2}' | paste -sd' ' -)
+            if [ -n "$acil" ]; then bilgi "SIM'deki acil numaralar: $acil"; fi
+        fi
+        bilgi "112, 3GPP gereği SIM olmasa bile modemin acil numarasıdır."
+        case "$teknoloji" in
+            *lte*|*5gnr*)
+                bilgi "Şebeke LTE/5G: arama VoLTE (IMS) ya da 2G/3G'ye düşerek (CSFB) yapılır."
+                bilgi "Operatör 2G/3G'yi kapattığı bölgede VoLTE gerekir; VoLTE bu cihazda doğrulanmadı."
+                ;;
+        esac
     fi
 fi
 
@@ -190,6 +211,11 @@ Elle denenecekler (otomatik yapılmaz):
   [ ] Wi-Fi'yi kapat, mobil veriyle bir web sayfası aç
   [ ] Ekran döndürme, parlaklık, ses tuşları, güç tuşuyla uyku/uyanma
   [ ] Kamera (varsa), şarj, kulaklık
+  [ ] Arama sırasında şebeke türü: arama sürerken `mmcli -m any` çalıştırın;
+      "lte" kalıyorsa VoLTE, "umts/gsm"e düşüyorsa CSFB kullanılıyor
+  [ ] 112: deneme amaçlı ARAMAYIN (meşgul eder, yasal yaptırımı olabilir).
+      Arama yapılabildiği ve şebeke türü doğrulandıktan sonra acil arama
+      desteğini operatörle birlikte doğrulayın. docs/CIHAZLAR.md'ye bakın.
 Sonuçları docs/CIHAZLAR.md'deki test çizelgesine işleyin.
 METIN
 [ "$HATA" -eq 0 ]

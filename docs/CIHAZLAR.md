@@ -59,6 +59,28 @@ sudo ./build.sh qemu
 - [ ] `sudo apt update && sudo apt upgrade` sonrası yeniden açılış
   (çekirdek güncellenirse `pardusm-bootimg` boot bölümünü yeniler)
 
+### Acil arama (112) ve VoLTE: kritik
+
+Bir telefon ancak acil arama doğrulandıktan sonra günlük kullanıma
+"uygun" sayılabilir. O zamana kadar her cihaz satırında **Arama** sütunu ⏳
+kalır ve kullanıcı belgelerinde uyarı bulunur.
+
+1. `pardusm-tani` çıktısında "Modem sesli arama arayüzü var" görülmeli.
+   Yoksa hiçbir arama, 112 dahil, yapılamaz.
+2. Normal bir numarayı arayın. Arama sürerken başka bir uçbirimde
+   `mmcli -m any | grep -i "access tech"` çalıştırın:
+   - `lte` kalıyorsa arama **VoLTE** (IMS) ile yapılıyor.
+   - `umts` / `gsm`'e düşüyorsa **CSFB** kullanılıyor. Bu, operatörün 2G/3G
+     şebekesi açık olduğu sürece çalışır. 2G/3G kapatılan bölgelerde VoLTE
+     olmadan arama yapılamaz.
+3. **112'yi deneme amaçlı aramayın.** Acil çağrı merkezini meşgul eder ve
+   yasal yaptırımı olabilir. Acil arama desteği operatörle birlikte, varsa
+   operatörün test olanağıyla doğrulanır. Sonuç bu çizelgeye ve
+   `cihazlar/<aile>/KURULUM.md` dosyasına yazılır.
+4. SIM'siz ve kilitli ekranda acil arama: Phosh kilit ekranındaki "Acil
+   arama" düğmesinin görünüp Telefon uygulamasını açtığı denetlenir
+   (numara çevrilmeden).
+
 ### 4. Sonucu kaydetme
 
 Yukarıdaki çizelgeyi güncelleyin ve tanı raporunu `docs/raporlar/<cihaz>-<tarih>.txt`
