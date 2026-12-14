@@ -1,0 +1,24 @@
+#!/bin/bash
+# build.sh için durağan (imaj derlemeden) denetimler.
+# Kullanım: ./tests/build-test.sh
+set -uo pipefail
+KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+B="$KOK/build.sh"
+GECTI=0; KALDI=0
+dogrula() { local ad="$1"; shift
+    if "$@"; then echo "  [GEÇTİ] $ad"; GECTI=$((GECTI+1)); else echo "  [KALDI] $ad"; KALDI=$((KALDI+1)); fi; }
+
+echo "== build.sh"
+dogrula "bash söz dizimi" bash -n "$B"
+# Kök imaj $CIKTI içinde ve 4. adımda bağlı: çıktı dizininde geniş "*.img"
+# deseniyle silme onu da siler (2026-12-14 qemu derlemesi bu yüzden kaldı).
+dogrula "çıktı temizliği bağlı kök imajı silmiyor" bash -c '! grep -nE "rm -[a-z]*f[a-z]* .*\"\\\$CIKTI\"/\*\.img" "$1"' _ "$B"
+dogrula "kök imaj çıktı dizininde (varsayım değişirse bu testi gözden geçir)" \
+    grep -q '^KOK_IMAJ="$CIKTI/' "$B"
+dogrula "kök imaj yalnızca derleme başında ve simg üretildikten sonra siliniyor" \
+    bash -c '[ "$(grep -cE "rm -[a-z]+ .*\"\\\$KOK_IMAJ\"" "$1")" -eq 2 ]' _ "$B"
+dogrula "GPL kaynak paket listesi üretiliyor" grep -q 'kaynak-paketler.txt' "$B"
+dogrula "SHA256SUMS üretiliyor" grep -q 'sha256sum -- \* > SHA256SUMS' "$B"
+
+echo "SONUÇ: $GECTI geçti, $KALDI kaldı"
+[ "$KALDI" -eq 0 ]

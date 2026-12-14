@@ -242,7 +242,13 @@ INITRD=$(ls -1 "$ROOTFS"/boot/initrd.img-* | sort -V | tail -n1)
 [ -f "$VMLINUZ" ] && [ -f "$INITRD" ] || { echo "HATA: çekirdek/initrd bulunamadı"; exit 1; }
 KVER=${VMLINUZ##*/vmlinuz-}
 echo "Çekirdek: $KVER"
-rm -f "$CIKTI"/*.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img "$CIKTI"/cmdline.txt "$CIKTI"/SHA256SUMS
+# Önceki derlemenin çıktılarını sil. DİKKAT: $KOK_IMAJ de $CIKTI içinde ve şu an
+# bağlı; "*.img" gibi geniş bir desen onu da silerdi (tests/build-test.sh denetler).
+rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \
+      "$CIKTI"/cmdline.txt "$CIKTI"/SHA256SUMS "$CIKTI"/kaynak-paketler.txt
+# GPL: imaja giren her kaynak paketin adı ve sürümü (docs/KAYNAK-KODU.md)
+chroot "$ROOTFS" dpkg-query -W -f='${source:Package} ${source:Version}\n' | sort -u > "$CIKTI/kaynak-paketler.txt"
+echo "Kaynak paket listesi: $(wc -l < "$CIKTI/kaynak-paketler.txt") kaynak paket"
 case "$CIKTI_TURU" in
     qemu)
         cp "$VMLINUZ" "$CIKTI/vmlinuz"
