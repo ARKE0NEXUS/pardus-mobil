@@ -71,8 +71,9 @@ ayrı bir kararla yapılır (zram ve küçük bellekte btrfs başarımı ölçü
 1. Waydroid'i üst kaynaktan (waydroid/waydroid) ya da başka bir dağıtımın kaynak paketinden
    Pardus Mobil deposu için derlemek. Android imajları (LineageOS tabanlı)
    ayrı indirilir ve kendi lisanslarıyla gelir.
-2. Çekirdekte `binder` desteği gerekir (`CONFIG_ANDROID_BINDER_IPC`). Hem Debian
-   çekirdeğinde (QEMU) hem Mobian sdm845 çekirdeğinde
+2. Çekirdekte `binder` desteği gerekir. Debian çekirdeğinde (QEMU imajı)
+   `CONFIG_ANDROID_BINDER_IPC=m` var (2026-12-14 doğrulandı; binderfs kapalı).
+   Mobian sdm845 çekirdeğinde
    doğrulanmalı.
 
 Karar: Kademe 3 (gerçek telefonda arama/SMS/veri) doğrulanmadan

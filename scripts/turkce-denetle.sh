@@ -36,9 +36,11 @@ if [ -z "$SQ" ]; then
 elif ls "$K"/usr/share/squeekboard/keyboards/*/tr.yaml >/dev/null 2>&1 \
      || ls "$K"/usr/share/squeekboard/keyboards/tr.yaml >/dev/null 2>&1; then
     gec "squeekboard Türkçe düzeni (dosya)"
-elif grep -aq 'keyboards/tr\.yaml\|/tr\.yaml' "$SQ"; then
-    # Düzenler ikiliye gömülü: kaynak yolları dizgi olarak kalır
-    gec "squeekboard Türkçe düzeni (ikiliye gömülü)"
+elif [ "$(grep -a -o 'ğ' "$SQ" | wc -l)" -gt 0 ] && [ "$(grep -a -o 'ı' "$SQ" | wc -l)" -gt 0 ]; then
+    # Düzenler (YAML) ikiliye gömülüdür; dosya adı kalmaz. Türkçeye özgü
+    # harflerin bulunması düzenin varlığına işarettir; kesin doğrulama
+    # QEMU'da klavyenin ekran görüntüsüyle yapılır.
+    gec "squeekboard Türkçe harfleri içeren düzen (ikiliye gömülü)"
 else
     kal "squeekboard Türkçe düzeni bulunamadı (xkb 'tr' için yedek düzen kullanılır)"
 fi

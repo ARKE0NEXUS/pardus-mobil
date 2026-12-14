@@ -17,3 +17,8 @@ sources=[('xkb', 'tr')]
 # uygulamalar: Phosh'un uygulama listesinde gizlenmesinler.
 [mobi.phosh.shell]
 force-adaptive=['org.gnome.Calendar.desktop', 'org.gnome.Loupe.desktop']
+
+# Kilit ekranında "Acil arama" düğmesi (Phosh'ta varsayılan kapalı).
+# Gerçek cihazda doğrulama süreci: docs/CIHAZLAR.md, "Acil arama (112)".
+[sm.puri.phosh.emergency-calls]
+enabled=true
