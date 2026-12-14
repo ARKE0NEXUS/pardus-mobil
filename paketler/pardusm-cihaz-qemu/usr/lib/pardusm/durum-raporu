@@ -30,6 +30,12 @@ phosh_dil=$(tr '\0' '\n' < /proc/"$(systemctl show -p MainPID --value phosh.serv
 genislet=$( [ -f /var/lib/pardusm/genisletildi ] && echo evet || echo hayir )
 basarisiz=$(systemctl list-units --state=failed --no-legend --plain | awk '{print $1}' | paste -sd, -)
 ag=$(nmcli -t -f STATE general 2>/dev/null || echo yok)
+duvar=yok
+if dpkg-query -W -f='${Status}' pardusm-guvenlik 2>/dev/null | grep -q "ok installed"; then
+    duvar=$(systemctl is-active pardusm-guvenlik-duvari.service 2>/dev/null)
+fi
+nft list table inet pardusm >/dev/null 2>&1 && duvar_tablo=var || duvar_tablo=yok
+parola=$( [ -e /run/pardusm/varsayilan-parola ] && echo varsayilan || echo degisti )
 surum=$(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo yok)
 
-echo "PARDUSM-DURUM phosh=$phosh kullanici=$kullanici dil=$dil phosh_dil=${phosh_dil:-yok} genislet=$genislet hosgeldin=$hosgeldin ag=$ag pardusm_temel=$surum basarisiz=${basarisiz:-yok} sure=${i}sn"
+echo "PARDUSM-DURUM phosh=$phosh kullanici=$kullanici dil=$dil phosh_dil=${phosh_dil:-yok} genislet=$genislet hosgeldin=$hosgeldin ag=$ag pardusm_temel=$surum duvar=${duvar:-yok} duvar_tablo=$duvar_tablo parola=$parola basarisiz=${basarisiz:-yok} sure=${i}sn"

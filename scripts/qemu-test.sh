@@ -66,6 +66,13 @@ kontrol genislet evet
 kontrol basarisiz yok
 # Uygulama paketleri kurulu imajlarda Hoş Geldin ilk girişte açılmalı
 if [ "$(deger hosgeldin)" != "yok" ]; then kontrol hosgeldin calisiyor; fi
+# pardusm-guvenlik kurulu imajlarda (durum-raporu 0.1.1+ bu alanları yazar)
+if [ -n "$(deger duvar)" ] && [ "$(deger duvar)" != "yok" ]; then
+    kontrol duvar active
+    kontrol duvar_tablo var
+fi
+# Yeni imajda parola henüz değiştirilmedi: Hoş Geldin parola sayfasıyla açılmalı
+if [ -n "$(deger parola)" ]; then kontrol parola varsayilan; fi
 
 if [ $SONUC -eq 0 ]; then echo "SONUÇ: GEÇTİ"; else echo "SONUÇ: KALDI"; fi
 exit $SONUC
