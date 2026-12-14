@@ -1,0 +1,300 @@
+#!/bin/bash
+# Pardus Mobil imaj derleyici
+# Kullanım:  sudo ./build.sh [cihaz]        (varsayılan cihaz: qemu)
+# Cihazlar:  cihazlar/<ad>/cihaz.conf
+set -euo pipefail
+trap 'echo "HATA: build.sh satır $LINENO, çıkış kodu $?" >&2' ERR
+
+KOK="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+CIHAZ="${1:-qemu}"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Root gerekli, sudo ile yeniden başlatılıyor..."
+    exec sudo -E "$0" "$@"
+fi
+
+# shellcheck source=config/pardusm.conf
+source "$KOK/config/pardusm.conf"
+CIHAZ_DIZINI="$KOK/cihazlar/$CIHAZ"
+[ -f "$CIHAZ_DIZINI/cihaz.conf" ] || { echo "HATA: cihaz bulunamadı: $CIHAZ_DIZINI/cihaz.conf"; exit 1; }
+# shellcheck disable=SC1091
+source "$CIHAZ_DIZINI/cihaz.conf"
+# Eski adlarla yazılmış cihaz.conf dosyaları için geriye uyum
+CIHAZ_PAKETLERI="${CIHAZ_PAKETLERI:-${CEKIRDEK_PAKETLERI:-} ${EK_PAKETLER:-}}"
+
+# Linux dosya sisteminde çalış: /mnt/c (Windows) üzerinde izinler ve hız sorun çıkarır.
+# Çıktı da burada kalır; GB'lık imajlar OneDrive'a senkronlanmasın.
+# /var/tmp değil /srv: /var/tmp 30 günde bir temizlenir.
+# Windows'tan erişim: \\wsl$\Ubuntu-24.04\srv\pardusm\cikti
+IS="${PARDUSM_IS:-$PARDUSM_VERI/is}/$CIHAZ"
+CIKTI="${PARDUSM_CIKTI:-$PARDUSM_VERI/cikti}/$CIHAZ"
+ROOTFS="$IS/rootfs"
+mkdir -p "$IS" "$CIKTI"
+
+adim() { printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
+
+# Disk alanı. WSL'de 'df /' sanal diskin kapasitesini (1 TB) gösterir; asıl sınır
+# sanal diskin durduğu Windows diskidir (C:). C: dolarsa WSL G/Ç hatasıyla çöker.
+# Sanal disk içinde daha önce silinmiş alan yeniden kullanılır, o yüzden başlangıç
+# eşiği düşük; asıl koruma derleme boyunca çalışan bekçidir.
+bos_mb() { echo $(( $(df --output=avail -k "$1" | tail -n1) / 1024 )); }
+GEREKEN_MB=$(( ${PARDUSM_GEREKEN_GB:-2} * 1024 ))
+ALT_SINIR_MB="${PARDUSM_ALT_SINIR_MB:-1024}"
+for yol in /mnt/c "$IS"; do
+    [ -d "$yol" ] || continue
+    if [ "$(bos_mb "$yol")" -lt "$GEREKEN_MB" ]; then
+        echo "HATA: $yol üzerinde $(bos_mb "$yol") MB boş, en az $GEREKEN_MB MB gerekli."
+        echo "      (WSL sanal diski C: üzerinde durur; C: dolarsa WSL çöker.)"
+        exit 1
+    fi
+done
+
+KOK_IMAJ="$CIKTI/pardusm-$CIHAZ-rootfs.img"
+bagi_coz() {
+    if mountpoint -q "$ROOTFS" 2>/dev/null; then
+        umount -R "$ROOTFS" 2>/dev/null || {
+            # Meşgulse: içinde hâlâ çalışan süreçler var (yarıda kesilmiş derleme)
+            echo "Kök dizin meşgul; içindeki süreçler durduruluyor..." >&2
+            fuser -k -TERM -m "$ROOTFS" 2>/dev/null || true
+            sleep 3
+            fuser -k -KILL -m "$ROOTFS" 2>/dev/null || true
+            sleep 1
+            umount -R "$ROOTFS" 2>/dev/null || umount -lR "$ROOTFS" || true
+        }
+    fi
+    # İmaja bağlı loop aygıtı kaldıysa ayır (yoksa silinen imajın yeri geri dönmez)
+    local l
+    for l in $(losetup -j "$KOK_IMAJ" 2>/dev/null | cut -d: -f1); do
+        losetup -d "$l" 2>/dev/null || true
+    done
+}
+temizle() {
+    [ -n "${BEKCI:-}" ] && kill "$BEKCI" 2>/dev/null || true
+    # Yarıda kesildiysek kendi mmdebstrap sürecimizi (ve çocuklarını) durdur
+    if [ -n "${MMDEBSTRAP_PID:-}" ] && kill -0 "$MMDEBSTRAP_PID" 2>/dev/null; then
+        kill -TERM "$MMDEBSTRAP_PID" 2>/dev/null || true
+        sleep 5
+    fi
+    bagi_coz
+}
+trap temizle EXIT
+trap 'exit 143' TERM INT
+
+# Bekçi: C: üzerinde boş yer alt sınırın altına düşerse derlemeyi durdur.
+if [ -d /mnt/c ]; then
+    (
+        while sleep 10; do
+            if [ "$(bos_mb /mnt/c)" -lt "$ALT_SINIR_MB" ]; then
+                echo "HATA: C: üzerinde $ALT_SINIR_MB MB'tan az yer kaldı, derleme durduruluyor." >&2
+                pkill -TERM -x mmdebstrap || true
+                kill -TERM $$ 2>/dev/null || true
+                exit 0
+            fi
+        done
+    ) &
+    BEKCI=$!
+fi
+
+for arac in mmdebstrap mkfs.ext4 curl dpkg-deb; do
+    command -v "$arac" >/dev/null || { echo "HATA: '$arac' yok. Önce: sudo ./scripts/hazirla.sh"; exit 1; }
+done
+if [ "$(dpkg --print-architecture)" != "$MIMARI" ] && [ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]; then
+    echo "HATA: arm64 öykünmesi (binfmt qemu-aarch64) kayıtlı değil. Önce: sudo ./scripts/hazirla.sh"
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+adim "1/6 Depo tanımları ($SURUM, $MIMARI)"
+# İmaja yazılacak kalıcı depolar
+KAYNAKLAR=(
+    "deb $DEPO $SURUM $BILESENLER"
+    "deb $DEPO $SURUM-deb $BILESENLER"
+    "deb $GUVENLIK_DEPO $SURUM-deb $BILESENLER"
+)
+# Derleme sırasında kullanılan sabit ayna (yönlendirme yok)
+D_DEPO="${DERLEME_AYNASI:+$DERLEME_AYNASI/pardus}"; D_DEPO="${D_DEPO:-$DEPO}"
+D_GUVENLIK="${DERLEME_AYNASI:+$DERLEME_AYNASI/guvenlik}"; D_GUVENLIK="${D_GUVENLIK:-$GUVENLIK_DEPO}"
+DERLEME_KAYNAKLARI=(
+    "deb $D_DEPO $SURUM $BILESENLER"
+    "deb $D_DEPO $SURUM-deb $BILESENLER"
+    "deb $D_GUVENLIK $SURUM-deb $BILESENLER"
+)
+# Pardus Mobil'in kendi deposu (yerel, scripts/paket-derle.sh ile dolar)
+PM_DEPO="$PARDUSM_VERI/depo/www"
+PM_ANAHTAR="$PM_DEPO/pardusm-depo.gpg"
+if [ ! -f "$PM_DEPO/dists/$PARDUSM_DEPO_DALI/InRelease" ] || [ ! -f "$PM_ANAHTAR" ]; then
+    echo "HATA: Pardus Mobil deposu yok: $PM_DEPO"
+    echo "      Önce: ./scripts/depo-hazirla.sh && ./scripts/paket-derle.sh"
+    exit 1
+fi
+DERLEME_KAYNAKLARI+=("deb file://$PM_DEPO $PARDUSM_DEPO_DALI main")
+if [ -n "$PARDUSM_DEPO_URL" ]; then
+    KAYNAKLAR+=("deb [signed-by=/usr/share/keyrings/pardusm-depo.gpg] $PARDUSM_DEPO_URL $PARDUSM_DEPO_DALI main")
+fi
+printf '%s\n' "${DERLEME_KAYNAKLARI[@]}"
+
+# ---------------------------------------------------------------------------
+adim "2/6 Pardus imza anahtarı ve paket listesi doğrulama"
+bash "$KOK/scripts/indeks-guncelle.sh"
+DIZIN_INDEKS="$PARDUSM_VERI/indeks"
+TUM_PAKETLER="$DIZIN_INDEKS/tum.txt"
+
+ANAHTAR_DIZINI="$PARDUSM_VERI/anahtar"
+if [ ! -s "$ANAHTAR_DIZINI/pardus.gpg" ]; then
+    rm -rf "$ANAHTAR_DIZINI"; mkdir -p "$ANAHTAR_DIZINI"
+    # awk'ta "exit" kullanma: zcat SIGPIPE alır, pipefail betiği durdurur
+    YOL=$(zcat "$DIZIN_INDEKS/$SURUM-main.gz" | awk '/^Package: pardus-archive-keyring$/{f=1} f&&!y&&/^Filename: /{print $2; y=1}')
+    [ -n "$YOL" ] || { echo "HATA: pardus-archive-keyring depoda bulunamadı"; exit 1; }
+    curl -fsSL "$D_DEPO/$YOL" -o "$ANAHTAR_DIZINI/keyring.deb"
+    dpkg-deb -x "$ANAHTAR_DIZINI/keyring.deb" "$ANAHTAR_DIZINI/x"
+    # Tüm anahtarları tek bir dosyada birleştir
+    find "$ANAHTAR_DIZINI/x" -name '*.gpg' -type f -exec cat {} + > "$ANAHTAR_DIZINI/pardus.gpg"
+    [ -s "$ANAHTAR_DIZINI/pardus.gpg" ] || { echo "HATA: anahtar paketinde .gpg yok"; exit 1; }
+fi
+# Derlemede güvenilen anahtarlar: Pardus + Pardus Mobil deposu
+cat "$ANAHTAR_DIZINI/pardus.gpg" "$PM_ANAHTAR" > "$IS/anahtarlar.gpg"
+
+liste_oku() { grep -hvE '^\s*(#|$)' "$@" | awk '{print $1}'; }
+mapfile -t PAKETLER < <(
+    {
+        liste_oku "$KOK"/config/paketler/*.list
+        # shellcheck disable=SC2086
+        printf '%s\n' $CIHAZ_PAKETLERI
+    } | sort -u
+)
+EKSIK=()
+for p in "${PAKETLER[@]}"; do grep -qxF "$p" "$TUM_PAKETLER" || EKSIK+=("$p"); done
+if [ ${#EKSIK[@]} -gt 0 ]; then
+    echo "HATA: Pardus / Pardus Mobil deposunda olmayan paketler: ${EKSIK[*]}"
+    echo "      Pardus Mobil paketleri için: ./scripts/paket-derle.sh"
+    exit 1
+fi
+echo "Kurulacak: ${PAKETLER[*]}"
+
+# ---------------------------------------------------------------------------
+adim "3/6 Kök dosya sistemi (mmdebstrap) - bu adım uzun sürer"
+# Sistem doğrudan imaj dosyasının içine kurulur (loop bağlama): ayrı bir kök
+# dizin + kopyası olmadığı için en yoğun anda gereken disk alanı yarıya iner.
+# Dosya seyrek (sparse) oluşturulur, sadece yazılan kadar yer kaplar; 'discard'
+# sayesinde silinen dosyaların (ör. .deb önbelleği) yeri de geri verilir.
+bagi_coz
+rm -rf "$ROOTFS" "$KOK_IMAJ"
+mkdir -p "$ROOTFS"
+truncate -s "${PARDUSM_IMAJ_UST_GB:-12}G" "$KOK_IMAJ"
+mkfs.ext4 -q -L "$KOK_ETIKET" "$KOK_IMAJ"
+mount -o loop,discard "$KOK_IMAJ" "$ROOTFS"
+DAHIL=$(IFS=,; echo "${PAKETLER[*]}")
+
+CIHAZ_KANCASI=()
+if [ -f "$CIHAZ_DIZINI/ozellestir.sh" ]; then
+    CIHAZ_KANCASI=(
+        --customize-hook="cp '$CIHAZ_DIZINI/ozellestir.sh' \"\$1/tmp/cihaz-ozellestir.sh\""
+        --customize-hook="chroot \"\$1\" /bin/bash /tmp/cihaz-ozellestir.sh"
+    )
+fi
+OVERLAY=()
+for d in "$KOK/overlay" "$CIHAZ_DIZINI/overlay"; do
+    [ -d "$d" ] && OVERLAY+=(--customize-hook="cp -a '$d/.' \"\$1/\"")
+done
+
+# Pardus 25 (trixie tabanlı) birleşik /usr kullanır; mmdebstrap "yirmibes"
+# adını tanımadığı için merged-usr kancasını açıkça veriyoruz.
+mmdebstrap \
+    --architectures="$MIMARI" \
+    --variant=important \
+    --skip=check/empty \
+    --hook-dir=/usr/share/mmdebstrap/hooks/merged-usr \
+    --keyring="$IS/anahtarlar.gpg" \
+    --include="$DAHIL" \
+    --aptopt='Acquire::Retries "5"' \
+    --dpkgopt='path-exclude=/usr/share/doc/*' \
+    --dpkgopt='path-include=/usr/share/doc/*/copyright' \
+    --customize-hook="chroot \"\$1\" env DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold dist-upgrade" \
+    "${OVERLAY[@]}" \
+    --customize-hook="cp '$KOK/hooks/ozellestir.sh' \"\$1/tmp/ozellestir.sh\"" \
+    --customize-hook="chroot \"\$1\" env KULLANICI='$KULLANICI' PAROLA='$PAROLA' MAKINE_ADI='$MAKINE_ADI' DIL='$DIL' SAAT_DILIMI='$SAAT_DILIMI' KLAVYE='$KLAVYE' KOK_ETIKET='$KOK_ETIKET' CIHAZ='$CIHAZ' /bin/bash /tmp/ozellestir.sh" \
+    "${CIHAZ_KANCASI[@]}" \
+    --hook-dir=/usr/share/mmdebstrap/hooks/file-mirror-automount \
+    "$SURUM-deb" "$ROOTFS" "${DERLEME_KAYNAKLARI[@]}" &
+# Arka planda + wait: betik durdurulursa (TERM/INT) wait hemen döner, EXIT
+# kancası (temizle) mmdebstrap'i durdurup imajı düzgünce ayırır. Ön planda
+# çalışsaydı bash sinyali mmdebstrap bitene kadar erteler, süreçler sahipsiz kalırdı.
+MMDEBSTRAP_PID=$!
+wait "$MMDEBSTRAP_PID"
+MMDEBSTRAP_PID=""
+# Not: mmdebstrap temel (Essential) paketleri yalnızca bu dalda arar. dpkg, libc vb.
+# "yirmibes-deb" dalında; "yirmibes" dalında sadece Pardus'un 9 özel paketi var.
+# Pardus sürümleri (ör. base-files +pardus) yukarıdaki dist-upgrade ile gelir.
+# file-mirror-automount: yerel file:// Pardus Mobil deposunu chroot'a bağlar;
+# kendi kancalarımızdan SONRA gelmeli ki depo onlar çalışırken hâlâ bağlı olsun.
+
+# mmdebstrap kendi listesini yazar; kalıcı depo dosyasını biz koyalım
+printf '%s\n' "${KAYNAKLAR[@]}" > "$ROOTFS/etc/apt/sources.list"
+rm -f "$ROOTFS"/etc/apt/sources.list.d/*.list "$ROOTFS"/etc/apt/sources.list.d/*.sources 2>/dev/null || true
+if [ -n "$PARDUSM_DEPO_URL" ]; then
+    install -Dm644 "$PM_ANAHTAR" "$ROOTFS/usr/share/keyrings/pardusm-depo.gpg"
+fi
+
+# ---------------------------------------------------------------------------
+adim "4/6 Çekirdek, initrd ve önyükleme dosyaları"
+VMLINUZ=$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sort -V | tail -n1)
+INITRD=$(ls -1 "$ROOTFS"/boot/initrd.img-* | sort -V | tail -n1)
+[ -f "$VMLINUZ" ] && [ -f "$INITRD" ] || { echo "HATA: çekirdek/initrd bulunamadı"; exit 1; }
+KVER=${VMLINUZ##*/vmlinuz-}
+echo "Çekirdek: $KVER"
+rm -f "$CIKTI"/*.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img "$CIKTI"/cmdline.txt "$CIKTI"/SHA256SUMS
+case "$CIKTI_TURU" in
+    qemu)
+        cp "$VMLINUZ" "$CIKTI/vmlinuz"
+        cp "$INITRD" "$CIKTI/initrd.img"
+        echo "$CEKIRDEK_KOMUT" > "$CIKTI/cmdline.txt"
+        ;;
+    android)
+        # boot.img'leri, telefondaki güncellemenin de kullandığı pardusm-bootimg
+        # üretir (cihaz paketindeki model tablosu tek doğruluk kaynağı).
+        [ -x "$ROOTFS/usr/sbin/pardusm-bootimg" ] \
+            || { echo "HATA: cihaz paketi pardusm-bootimg içermiyor"; exit 1; }
+        if [ -z "${ANDROID_MODELLER:-}" ]; then
+            ANDROID_MODELLER=$(chroot "$ROOTFS" /usr/sbin/pardusm-bootimg --liste | awk '{print $1}' | tr '\n' ' ')
+        fi
+        for m in $ANDROID_MODELLER; do
+            chroot "$ROOTFS" env PARDUSM_KVER="$KVER" /usr/sbin/pardusm-bootimg --uret "$m" "/tmp/boot-$m.img"
+            mv "$ROOTFS/tmp/boot-$m.img" "$CIKTI/pardusm-$CIHAZ-boot-$m.img"
+            BOYUT=$(stat -c %s "$CIKTI/pardusm-$CIHAZ-boot-$m.img")
+            echo "  boot-$m.img: $((BOYUT / 1024 / 1024)) MB"
+            if [ "$BOYUT" -gt $(( ${ANDROID_BOOT_SINIR_MB:-64} * 1024 * 1024 )) ]; then
+                echo "UYARI: boot-$m.img ${ANDROID_BOOT_SINIR_MB:-64} MB'tan büyük; boot bölümüne sığmayabilir."
+                echo "       initramfs'i küçültün (/etc/initramfs-tools/conf.d, MODULES=list)."
+            fi
+        done
+        ;;
+    *) echo "HATA: bilinmeyen CIKTI_TURU: $CIKTI_TURU"; exit 1 ;;
+esac
+
+# ---------------------------------------------------------------------------
+adim "5/6 ext4 kök imajını küçült"
+KULLANILAN=$(df -h --output=used "$ROOTFS" | tail -n1 | tr -d ' ')
+umount "$ROOTFS"
+e2fsck -fy "$KOK_IMAJ" >/dev/null || [ $? -le 1 ]   # 1 = düzeltildi, hata değil
+resize2fs -M "$KOK_IMAJ" 2>&1 | tail -n1
+# En küçük boyuta ~512 MB pay ekle (cihazda ilk açılışta zaten bölüm boyuna genişler)
+BLOK_SAYISI=$(dumpe2fs -h "$KOK_IMAJ" 2>/dev/null | awk -F: '/^Block count/{gsub(/ /,"",$2); print $2}')
+BLOK_BOYUTU=$(dumpe2fs -h "$KOK_IMAJ" 2>/dev/null | awk -F: '/^Block size/{gsub(/ /,"",$2); print $2}')
+BOYUT_MB=$(( BLOK_SAYISI * BLOK_BOYUTU / 1024 / 1024 + 512 ))
+truncate -s "${BOYUT_MB}M" "$KOK_IMAJ"
+resize2fs "$KOK_IMAJ" >/dev/null 2>&1
+echo "Kök imaj: $KOK_IMAJ (dosya sistemi ${BOYUT_MB} MB, kullanılan $KULLANILAN)"
+
+# ---------------------------------------------------------------------------
+adim "6/6 Cihaza özel çıktı ($CIKTI_TURU)"
+if [ "$CIKTI_TURU" = "android" ]; then
+    command -v img2simg >/dev/null || { echo "HATA: img2simg yok. sudo ./scripts/hazirla.sh"; exit 1; }
+    # fastboot için seyrek (sparse) biçim; ham imaj yer kaplamasın diye silinir
+    img2simg "$KOK_IMAJ" "$CIKTI/pardusm-$CIHAZ-rootfs.simg"
+    rm -f "$KOK_IMAJ"
+fi
+( cd "$CIKTI" && sha256sum -- * > SHA256SUMS.yeni && mv SHA256SUMS.yeni SHA256SUMS )
+
+if [ -n "${SUDO_UID:-}" ]; then chown -R "$SUDO_UID:$SUDO_GID" "$CIKTI"; fi
+adim "Bitti. Çıktılar: $CIKTI"
+ls -lh "$CIKTI"

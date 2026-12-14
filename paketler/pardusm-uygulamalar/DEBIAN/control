@@ -1,0 +1,26 @@
+Package: pardusm-uygulamalar
+Version: 0.2.0
+Architecture: all
+Maintainer: Pardus Mobil <depo@pardusm.invalid>
+Section: metapackages
+Priority: optional
+Depends: pardusm-temel, pardusm-hosgeldin (>= 0.2.0),
+ gnome-calls, chatty, gnome-contacts,
+ epiphany-browser, portfolio-filemanager,
+ gnome-text-editor, gnome-calculator, gnome-weather,
+ gnome-clocks, gnome-calendar, gnome-maps,
+ megapixels | snapshot,
+ loupe, papers, showtime, amberol, gnome-sound-recorder,
+ gnome-console, hunspell-tr,
+ gnome-software, packagekit
+Recommends: geary
+Description: Pardus Mobil varsayılan uygulamaları (üst paket)
+ Telefon (arama), mesajlaşma (SMS/MMS ve Matrix), rehber, mobil uyumlu
+ web tarayıcı, dosya yöneticisi, metin düzenleyici, hesap makinesi,
+ hava durumu, saat ve alarm, takvim, harita, kamera, fotoğraf
+ görüntüleyici, belge (PDF) görüntüleyici, video ve müzik oynatıcı, ses
+ kaydedici, terminal, Türkçe yazım denetimi ve yazılım/güncelleme merkezi
+ (GNOME Yazılım + PackageKit). Tüm uygulamalar telefon ekranına uyumludur.
+ .
+ Not: Önerilen paketler (ör. e-posta için geary) imaj derlemesinde kurulmaz;
+ GNOME Yazılım'dan kurulabilir.

@@ -1,0 +1,12 @@
+Package: pardusm-hosgeldin
+Version: 0.2.0
+Architecture: all
+Maintainer: Pardus Mobil <depo@pardusm.invalid>
+Section: misc
+Priority: optional
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, gnome-control-center,
+ pardusm-ayarlar (>= 0.2.0)
+Description: Pardus Mobil hoş geldin uygulaması
+ İlk girişte bir kez açılan, telefona uyumlu tanıtım ve ilk ayarlar
+ uygulaması: Wi-Fi / mobil ağ, koyu tema, büyük yazı ve varsayılan
+ parolayı değiştirme hatırlatması.

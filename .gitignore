@@ -1,0 +1,16 @@
+# Üretilen çıktılar (derleme verisi /srv/pardusm altında, depo dışında)
+tanitim/cikti/
+*.img
+*.simg
+*.deb
+*.mp4
+*.wav
+__pycache__/
+*.pyc
+# Gizli anahtarlar asla depoya girmez (depo imza anahtarı /srv/pardusm/gpg'de)
+*.key
+*secret*
+*.sec
+
+# Yerel araç dosyaları
+.claude/

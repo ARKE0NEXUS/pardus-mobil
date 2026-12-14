@@ -1,0 +1,3 @@
+# Pardus Mobil boot.img ayarları (pardusm-bootimg okur)
+# Çekirdek komut satırı. Modele özel ekler (ör. seri konsol) tablodan gelir.
+CMDLINE="root=LABEL=pardusm-root rw quiet splash"

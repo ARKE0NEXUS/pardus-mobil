@@ -1,0 +1,23 @@
+Package: pardusm-temel
+Version: 0.1.1
+Architecture: all
+Maintainer: Pardus Mobil <depo@pardusm.invalid>
+Section: metapackages
+Priority: optional
+Depends: pardusm-ayarlar, pardusm-tani,
+ systemd-sysv, systemd-timesyncd, dbus-user-session, sudo, locales, tzdata,
+ console-setup, keyboard-configuration, ca-certificates, initramfs-tools,
+ e2fsprogs, bash-completion, nano, less,
+ network-manager, wpasupplicant, wireless-regdb, bluez, modemmanager,
+ geoclue-2.0, iio-sensor-proxy, feedbackd,
+ pipewire-pulse | pulseaudio, wireplumber | pulseaudio,
+ phosh-full, phosh-plugins, phosh-mobile-settings, squeekboard,
+ pardus-archive-keyring, pardus-backgrounds, pardus-gnome-icon-theme
+Description: Pardus Mobil temel sistemi (üst paket)
+ Pardus Mobil'in sistem katmanı: ağ, modem, ses, sensörler, Phosh mobil
+ arayüzü, ekran klavyesi ve Pardus kimliği. Bu paket yeni bağımlılık
+ kazandığında telefonlar onları "apt upgrade" ile alır.
+ .
+ Ses sistemi varsayılan olarak PipeWire'dır; Halium (Android sürücülü)
+ cihazlarda Android ses modülleri PulseAudio gerektirdiği için onun yerine
+ PulseAudio kurulabilir.

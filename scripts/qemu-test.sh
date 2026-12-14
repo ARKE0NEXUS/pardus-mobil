@@ -1,0 +1,71 @@
+#!/bin/bash
+# Pardus Mobil QEMU imajını ekransız açar ve açılışı otomatik sınar.
+# İmaj değişmez (QEMU snapshot kipi). pardusm-cihaz-qemu paketindeki
+# pardusm-durum servisinin seri konsola yazdığı satırı okur.
+#
+# Kullanım: ./scripts/qemu-test.sh            Çıkış kodu 0 = geçti
+# Ortam:    PARDUSM_TEST_SURE (sn, varsayılan 1200), PARDUSM_RAM (MB, varsayılan 1536)
+set -euo pipefail
+CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/qemu"
+IMAJ="$CIKTI/pardusm-qemu-rootfs.img"
+SURE="${PARDUSM_TEST_SURE:-1200}"
+GUNLUK="$CIKTI/test-seri.log"
+[ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh qemu)"; exit 1; }
+command -v qemu-system-aarch64 >/dev/null || { echo "qemu-system-aarch64 yok: sudo ./scripts/hazirla.sh"; exit 1; }
+
+# İlk açılış genişletmesinin denenebilmesi için imaj dosyasını büyüt (seyrek: yer kaplamaz)
+[ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
+
+HIZLANDIRMA=(-cpu max)
+[ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+
+: > "$GUNLUK"
+qemu-system-aarch64 \
+    -M virt "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
+    -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
+    -append "$(cat "$CIKTI/cmdline.txt")" \
+    -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \
+    -netdev user,id=ag0 -device virtio-net-pci,netdev=ag0 \
+    -device virtio-gpu-pci,xres=720,yres=1440 -display none \
+    -serial file:"$GUNLUK" -monitor none -nodefaults &
+QEMU_PID=$!
+trap 'kill $QEMU_PID 2>/dev/null || true' EXIT
+
+echo "QEMU başladı (pid $QEMU_PID), en fazla ${SURE} sn beklenecek. Seri günlük: $GUNLUK"
+BASLA=$(date +%s)
+SATIR=""
+while :; do
+    if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+        echo "HATA: QEMU beklenmedik şekilde kapandı."; tail -n 30 "$GUNLUK"; exit 1
+    fi
+    SATIR=$(grep -a -m1 'PARDUSM-DURUM' "$GUNLUK" || true)
+    [ -n "$SATIR" ] && break
+    if [ $(( $(date +%s) - BASLA )) -ge "$SURE" ]; then
+        echo "HATA: ${SURE} sn içinde durum satırı gelmedi. Son konsol satırları:"
+        tail -n 40 "$GUNLUK"; exit 1
+    fi
+    sleep 5
+done
+echo "Açılış süresi: $(( $(date +%s) - BASLA )) sn"
+SATIR=${SATIR#*PARDUSM-DURUM }
+SATIR=$(printf '%s' "$SATIR" | tr -d '\r')
+echo "Durum: $SATIR"
+
+deger() { printf '%s\n' "$SATIR" | tr ' ' '\n' | sed -n "s/^$1=//p"; }
+SONUC=0
+kontrol() { # ad beklenen
+    local v; v=$(deger "$1")
+    if [ "$v" = "$2" ]; then printf '  [GEÇTİ] %-12s %s\n' "$1" "$v"
+    else printf '  [KALDI] %-12s %s (beklenen: %s)\n' "$1" "$v" "$2"; SONUC=1; fi
+}
+kontrol phosh active
+kontrol kullanici pardus
+kontrol dil tr_TR.UTF-8
+kontrol phosh_dil tr_TR.UTF-8
+kontrol genislet evet
+kontrol basarisiz yok
+# Uygulama paketleri kurulu imajlarda Hoş Geldin ilk girişte açılmalı
+if [ "$(deger hosgeldin)" != "yok" ]; then kontrol hosgeldin calisiyor; fi
+
+if [ $SONUC -eq 0 ]; then echo "SONUÇ: GEÇTİ"; else echo "SONUÇ: KALDI"; fi
+exit $SONUC

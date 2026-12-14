@@ -1,0 +1,33 @@
+#!/bin/sh
+# Varsayılan parola hâlâ kullanılıyor mu? (root olarak, açılışta ve /etc/shadow
+# her değiştiğinde çalışır.)
+#
+# İmaj derlenirken hooks/ozellestir.sh varsayılan parolanın özetini
+# /var/lib/pardusm/varsayilan-parola dosyasına "kullanıcı:özet" olarak yazar
+# (yalnızca root okur). Kullanıcının şimdiki özeti hâlâ aynıysa parola
+# değiştirilmemiştir: herkesin okuyabildiği /run/pardusm/varsayilan-parola
+# işareti oluşturulur. Hoş Geldin uygulaması bu işarete bakar. Parolanın
+# kendisi ya da özeti hiçbir zaman herkesin okuyabildiği bir yere yazılmaz.
+set -eu
+
+KAYIT=/var/lib/pardusm/varsayilan-parola
+ISARET=/run/pardusm/varsayilan-parola
+
+if [ ! -r "$KAYIT" ]; then
+    rm -f "$ISARET"
+    exit 0
+fi
+
+kullanici=$(cut -d: -f1 "$KAYIT")
+eski_ozet=$(cut -d: -f2- "$KAYIT")
+simdiki_ozet=$(getent shadow "$kullanici" | cut -d: -f2)
+
+if [ -n "$simdiki_ozet" ] && [ "$simdiki_ozet" = "$eski_ozet" ]; then
+    mkdir -p /run/pardusm
+    printf '%s\n' "$kullanici" > "$ISARET.yeni"
+    chmod 0644 "$ISARET.yeni"
+    mv -f "$ISARET.yeni" "$ISARET"
+else
+    # Parola değiştirildi: işareti ve artık gereksiz kaydı kaldır
+    rm -f "$ISARET" "$KAYIT"
+fi

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+BIRIMLER="pardusm-genislet.service pardusm-parola-denetle.service pardusm-parola-denetle.path"
+
+if [ "$1" = "configure" ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+    fi
+    for birim in $BIRIMLER; do
+        deb-systemd-helper unmask "$birim" >/dev/null || true
+        if deb-systemd-helper --quiet was-enabled "$birim"; then
+            deb-systemd-helper enable "$birim" >/dev/null || true
+        elif [ -z "$2" ] || dpkg --compare-versions "$2" lt 0.2.0; then
+            # İlk kurulum ya da bu birimin eklendiği sürümden yükseltme: etkinleştir
+            deb-systemd-helper enable "$birim" >/dev/null || true
+        else
+            deb-systemd-helper update-state "$birim" >/dev/null || true
+        fi
+    done
+    if [ -d /run/systemd/system ]; then
+        systemctl start pardusm-parola-denetle.path >/dev/null 2>&1 || true
+        systemctl start pardusm-parola-denetle.service >/dev/null 2>&1 || true
+    fi
+fi
+
+exit 0

@@ -1,0 +1,76 @@
+#!/bin/bash
+# QEMU sanal telefonu açıp Phosh'tan gerçek ekran görüntüleri alır
+# (tanıtım videosu için: tanitim/ekranlar/NN_Altyazı.png, 720x1440).
+# İmaj değişmez (snapshot kipi). Önce: sudo ./build.sh qemu && ./scripts/qemu-test.sh
+#
+# Kullanım: ./scripts/qemu-ekran.sh [hedef-klasör]
+set -euo pipefail
+KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/qemu"
+IMAJ="$CIKTI/pardusm-qemu-rootfs.img"
+HEDEF="${1:-$KOK/tanitim/ekranlar}"
+SURE="${PARDUSM_TEST_SURE:-1200}"
+PIN="$(sed -n 's/^PAROLA=//p' "$KOK/config/pardusm.conf" | tr -d '"' || true)"
+PIN="${PIN:-147147}"
+[ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh qemu)"; exit 1; }
+
+IS=$(mktemp -d)
+SOKET="$IS/monitor.sock"
+GUNLUK="$IS/seri.log"
+mkdir -p "$HEDEF"
+
+HIZLANDIRMA=(-cpu max)
+[ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+
+qemu-system-aarch64 \
+    -M virt "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
+    -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
+    -append "$(cat "$CIKTI/cmdline.txt")" \
+    -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \
+    -netdev user,id=ag0 -device virtio-net-pci,netdev=ag0 \
+    -device virtio-gpu-pci,xres=720,yres=1440 -display none \
+    -device virtio-keyboard-pci -device virtio-tablet-pci \
+    -serial file:"$GUNLUK" -monitor unix:"$SOKET",server,nowait -nodefaults &
+QEMU_PID=$!
+trap 'kill $QEMU_PID 2>/dev/null || true; rm -rf "$IS"' EXIT
+
+# HMP komutu gönderir (socat gerekmesin diye python)
+hmp() {
+    python3 - "$SOKET" "$*" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+time.sleep(0.2); s.recv(65536)
+s.sendall((sys.argv[2] + "\n").encode())
+time.sleep(0.6)
+s.close()
+PY
+}
+tus() { for t in "$@"; do hmp "sendkey $t"; sleep 0.25; done; }
+cek() { # no altyazı
+    local dosya="$HEDEF/$1_$2.png"
+    hmp "screendump -f png $IS/ekran.png"
+    sleep 1
+    [ -s "$IS/ekran.png" ] || { echo "HATA: ekran görüntüsü alınamadı"; exit 1; }
+    cp "$IS/ekran.png" "$dosya"
+    echo "  $dosya"
+}
+
+echo "QEMU başladı (pid $QEMU_PID); Phosh'un açılması bekleniyor…"
+BASLA=$(date +%s)
+until grep -aq 'PARDUSM-DURUM' "$GUNLUK"; do
+    kill -0 "$QEMU_PID" 2>/dev/null || { echo "HATA: QEMU kapandı"; tail -n 30 "$GUNLUK"; exit 1; }
+    [ $(( $(date +%s) - BASLA )) -lt "$SURE" ] || { echo "HATA: zaman aşımı"; exit 1; }
+    sleep 5
+done
+sleep 25   # arayüzün oturması için (öykünme yavaş)
+
+echo "Ekran görüntüleri:"
+cek 01 "Kilit ekranı"
+tus ret; sleep 4
+for ((i = 0; i < ${#PIN}; i++)); do tus "${PIN:$i:1}"; done
+tus ret; sleep 30
+cek 02 "Hoş Geldin uygulaması"
+tus meta_l; sleep 10
+cek 03 "Uygulamalar"
+echo "Bitti. Videoyu üretmek için: python3 tanitim/video.py"

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Açılış durumunu tek satır olarak konsola yazar. scripts/qemu-test.sh okur.
+# Biçim: PARDUSM-DURUM anahtar=değer ...
+
+# Phosh'un açılması için en fazla 180 sn bekle (QEMU öykünmesi yavaş)
+i=0
+while [ $i -lt 180 ]; do
+    [ "$(systemctl is-active phosh.service)" = "active" ] && break
+    sleep 1; i=$((i + 1))
+done
+
+phosh=$(systemctl is-active phosh.service)
+
+# Hoş Geldin uygulaması ilk girişte autostart ile açılmalı (en fazla 90 sn bekle)
+hosgeldin=yok
+if [ -x /usr/bin/pardusm-hosgeldin ]; then
+    j=0
+    while [ $j -lt 90 ]; do
+        if pgrep -f /usr/bin/pardusm-hosgeldin >/dev/null; then hosgeldin=calisiyor; break; fi
+        sleep 1; j=$((j + 1))
+    done
+    [ "$hosgeldin" = "yok" ] && hosgeldin=acilmadi
+    if journalctl -b --no-pager 2>/dev/null | grep -A3 'pardusm-hosgeldin' | grep -q 'Traceback'; then
+        hosgeldin=hata
+    fi
+fi
+kullanici=$(systemctl show -p User --value phosh.service)
+dil=$(. /etc/default/locale 2>/dev/null; echo "${LANG:-yok}")
+phosh_dil=$(tr '\0' '\n' < /proc/"$(systemctl show -p MainPID --value phosh.service)"/environ 2>/dev/null | sed -n 's/^LANG=//p' | head -n1)
+genislet=$( [ -f /var/lib/pardusm/genisletildi ] && echo evet || echo hayir )
+basarisiz=$(systemctl list-units --state=failed --no-legend --plain | awk '{print $1}' | paste -sd, -)
+ag=$(nmcli -t -f STATE general 2>/dev/null || echo yok)
+surum=$(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo yok)
+
+echo "PARDUSM-DURUM phosh=$phosh kullanici=$kullanici dil=$dil phosh_dil=${phosh_dil:-yok} genislet=$genislet hosgeldin=$hosgeldin ag=$ag pardusm_temel=$surum basarisiz=${basarisiz:-yok} sure=${i}sn"

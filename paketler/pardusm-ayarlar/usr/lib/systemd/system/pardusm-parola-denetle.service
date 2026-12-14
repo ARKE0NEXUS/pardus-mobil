@@ -1,0 +1,11 @@
+[Unit]
+Description=Pardus Mobil: varsayılan parolanın değiştirilip değiştirilmediğini denetle
+ConditionPathExists=/var/lib/pardusm/varsayilan-parola
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/pardusm/parola-denetle
+
+[Install]
+WantedBy=multi-user.target

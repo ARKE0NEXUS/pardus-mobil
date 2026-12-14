@@ -1,0 +1,7 @@
+# Pardus Mobil üst paketleri (paketler/ altında, scripts/paket-derle.sh ile depoya girer).
+# Asıl paket listesi bu üst paketlerin DEBIAN/control dosyalarındadır:
+#   paketler/pardusm-temel        sistem + Phosh arayüzü
+#   paketler/pardusm-uygulamalar  telefon uygulamaları
+# Cihaza özel paket cihazlar/<cihaz>/cihaz.conf içindeki CIHAZ_PAKETLERI'nden gelir.
+pardusm-temel
+pardusm-uygulamalar

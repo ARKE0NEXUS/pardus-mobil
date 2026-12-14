@@ -1,0 +1,11 @@
+[Unit]
+Description=Pardus Mobil: açılış durum raporu (seri konsol)
+After=graphical.target phosh.service pardusm-genislet.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/pardusm/durum-raporu
+StandardOutput=journal+console
+
+[Install]
+WantedBy=graphical.target

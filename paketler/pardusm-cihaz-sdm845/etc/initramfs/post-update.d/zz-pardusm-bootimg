@@ -1,0 +1,4 @@
+#!/bin/sh
+# initramfs yenilenince boot bölümünü yenile. $1 = çekirdek sürümü.
+set -e
+PARDUSM_KVER="$1" exec /usr/sbin/pardusm-bootimg

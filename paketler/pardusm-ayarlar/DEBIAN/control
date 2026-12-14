@@ -1,0 +1,13 @@
+Package: pardusm-ayarlar
+Version: 0.2.0
+Architecture: all
+Maintainer: Pardus Mobil <depo@pardusm.invalid>
+Section: misc
+Priority: optional
+Depends: phosh, pardus-wallpaper-25-0, pardus-gnome-icon-theme, e2fsprogs, util-linux
+Description: Pardus Mobil varsayılan ayarları
+ Phosh oturumunu sistem dilinde (Türkçe) açar, Pardus 25 duvar kâğıdını ve
+ pardus-gnome ikon temasını varsayılan yapar, ilk açılışta kök dosya
+ sistemini bölümün tamamına genişleten servisi kurar. Varsayılan parola
+ değiştirilene kadar Hoş Geldin uygulamasının bunu bilmesini sağlayan
+ denetim servisini içerir.

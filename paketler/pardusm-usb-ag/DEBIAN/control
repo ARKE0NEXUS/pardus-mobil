@@ -1,0 +1,14 @@
+Package: pardusm-usb-ag
+Version: 0.1.0
+Architecture: all
+Maintainer: Pardus Mobil <depo@pardusm.invalid>
+Section: net
+Priority: optional
+Depends: network-manager, dnsmasq-base, kmod
+Suggests: openssh-server
+Description: Pardus Mobil USB ağ bağlantısı
+ Telefon USB kabloyla bilgisayara bağlanınca bir ağ bağlantısı (CDC NCM)
+ açar: telefon 172.16.42.1 adresini alır, bilgisayara DHCP ile adres verilir.
+ Ekranı ya da dokunmatiği henüz çalışmayan cihazlarda hata ayıklamak için
+ kullanılır. Uzaktan giriş için ayrıca openssh-server kurulmalı ve
+ varsayılan parola değiştirilmelidir.

@@ -1,0 +1,54 @@
+#!/bin/sh
+# Pardus Mobil: USB ağ aygıtı (CDC NCM) kurar / kaldırır.
+# Telefon USB ile bilgisayara bağlanınca "usb0" arayüzü oluşur; NetworkManager
+# (pardusm-usb profili) telefona 172.16.42.1 verir ve bilgisayara DHCP ile adres dağıtır.
+#   usb-ag baslat | durdur
+set -eu
+
+G=/sys/kernel/config/usb_gadget/pardusm
+
+baslat() {
+    UDC=$(ls /sys/class/udc 2>/dev/null | head -n1)
+    if [ -z "$UDC" ]; then
+        echo "usb-ag: USB aygıt denetleyicisi (UDC) yok, atlanıyor."
+        exit 0
+    fi
+    modprobe libcomposite 2>/dev/null || true
+    mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+    [ -d "$G" ] && durdur
+
+    mkdir -p "$G"
+    echo 0x1d6b > "$G/idVendor"     # Linux Foundation
+    echo 0x0104 > "$G/idProduct"    # Multifunction Composite Gadget
+    echo 0x0100 > "$G/bcdDevice"
+    echo 0x0200 > "$G/bcdUSB"
+
+    mkdir -p "$G/strings/0x409"
+    echo "Pardus"       > "$G/strings/0x409/manufacturer"
+    echo "Pardus Mobil" > "$G/strings/0x409/product"
+    seri=$(cut -c1-16 /etc/machine-id 2>/dev/null || echo pardusm)
+    echo "$seri"        > "$G/strings/0x409/serialnumber"
+
+    mkdir -p "$G/functions/ncm.usb0"
+    mkdir -p "$G/configs/c.1/strings/0x409"
+    echo "NCM" > "$G/configs/c.1/strings/0x409/configuration"
+    echo 250   > "$G/configs/c.1/MaxPower"
+    ln -s "$G/functions/ncm.usb0" "$G/configs/c.1/"
+
+    echo "$UDC" > "$G/UDC"
+    echo "usb-ag: $UDC üzerinde USB ağ aygıtı etkin (telefon: 172.16.42.1)"
+}
+
+durdur() {
+    [ -d "$G" ] || return 0
+    echo "" > "$G/UDC" 2>/dev/null || true
+    rm -f "$G/configs/c.1/ncm.usb0"
+    rmdir "$G/configs/c.1/strings/0x409" "$G/configs/c.1" \
+          "$G/functions/ncm.usb0" "$G/strings/0x409" "$G" 2>/dev/null || true
+}
+
+case "${1:-}" in
+    baslat) baslat ;;
+    durdur) durdur ;;
+    *) echo "kullanım: usb-ag baslat|durdur" >&2; exit 2 ;;
+esac

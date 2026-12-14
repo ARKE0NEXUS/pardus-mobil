@@ -1,0 +1,4 @@
+/etc/default/pardusm-bootimg
+/etc/initramfs-tools/conf.d/pardusm-sdm845.conf
+/etc/kernel/postinst.d/zz-pardusm-bootimg
+/etc/initramfs/post-update.d/zz-pardusm-bootimg

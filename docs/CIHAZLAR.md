@@ -1,0 +1,71 @@
+# Desteklenen cihazlar ve test süreci
+
+Bir cihaz ancak aşağıdaki test sürecinden geçtikten sonra "destekleniyor"
+sayılır. Durumlar yalnızca gerçekten denenmiş sonuçlara göre güncellenir.
+
+## Durum çizelgesi
+
+Simgeler: ✅ çalışıyor · ⚠️ kısmen / ek ayarla · ❌ çalışmıyor · ⏳ denenmedi
+
+| Cihaz | Aile | İmaj | Açılış + Phosh | Dokunmatik | Wi-Fi | Mobil veri | Arama | SMS | Ses | Kamera | Durum |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| QEMU sanal telefon | qemu | `sudo ./build.sh qemu` | ⏳ | — | — | — | — | — | — | — | Otomatik testte |
+| OnePlus 6 (enchilada) | sdm845 | `sudo ./build.sh sdm845` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | Denenmedi |
+| OnePlus 6T (fajita) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | Denenmedi |
+| Poco F1 (beryllium) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | Denenmedi |
+| Halium cihazları | halium | — | — | — | — | — | — | — | — | — | Kademe 4, tasarım: `docs/KADEME4-HALIUM.md` |
+
+Destek düzeyleri:
+- **Deneysel:** imaj derleniyor, cihaz açılıyor ve Phosh görünüyor.
+- **Günlük kullanım:** ayrıca Wi-Fi, mobil veri, arama, SMS ve ses çalışıyor;
+  tanı aracı hatasız (`pardusm-tani` çıkış kodu 0) ve güncelleme (`apt upgrade`)
+  sonrası cihaz yeniden açılıyor.
+
+## Test süreci
+
+### 1. Otomatik (her derlemede, donanım gerekmez)
+
+```bash
+./tests/hepsi.sh          # paket, boot.img, shellcheck, python denetimleri
+sudo ./build.sh qemu
+./scripts/qemu-test.sh    # sanal telefon açılır; Phosh, dil, kullanıcı, servisler denetlenir
+```
+
+`qemu-test.sh` geçmeden gerçek telefona imaj yazılmaz.
+
+### 2. Gerçek telefonda ilk açılış
+
+1. Kurulum: `cihazlar/<aile>/KURULUM.md` (sdm845: `cihazlar/sdm845/KURULUM.md`).
+2. Ekran açılmazsa: telefonu USB ile bağlayın. `pardusm-usb-ag` telefona
+   `172.16.42.1` adresini verir; bilgisayar DHCP ile adres alır. Uzaktan giriş
+   için telefona `openssh-server` kurulup **varsayılan parola değiştirilmelidir**
+   (imajda güvenlik gereği kurulu gelmez).
+3. Phosh açılınca terminalden tanı aracını çalıştırın:
+   ```bash
+   pardusm-tani --tara --rapor
+   ```
+   Araç modem, SIM, sinyal, mobil veri, SMS desteği, Wi-Fi, ses, Bluetooth,
+   pil, sensörler, GPU ve başarısız servisleri denetler; hiçbir ayarı
+   değiştirmez. Rapor `~/pardusm-tani-<tarih>.txt` dosyasına yazılır.
+
+### 3. Elle denenecekler
+
+- [ ] Arama yapma ve gelen aramayı yanıtlama; iki yönlü ses, hoparlör
+- [ ] SMS gönderme ve alma (Mesajlar)
+- [ ] Wi-Fi kapalıyken mobil veriyle web sayfası açma
+- [ ] Ekran döndürme, parlaklık, ses tuşları
+- [ ] Güç tuşuyla uyku / uyanma; uykudayken gelen arama
+- [ ] Şarj, kulaklık, kamera (varsa)
+- [ ] `sudo apt update && sudo apt upgrade` sonrası yeniden açılış
+  (çekirdek güncellenirse `pardusm-bootimg` boot bölümünü yeniler)
+
+### 4. Sonucu kaydetme
+
+Yukarıdaki çizelgeyi güncelleyin ve tanı raporunu `docs/raporlar/<cihaz>-<tarih>.txt`
+olarak ekleyin. Bilinen sorunlar `cihazlar/<aile>/KURULUM.md` içindeki
+"Bilinen kısıtlar" bölümüne yazılır.
+
+## Yeni cihaz ekleme
+
+- Ana hat çekirdeği olan aileler: `cihazlar/android-sablon/YENI_CIHAZ.md`
+- Yalnızca Android çekirdeği olan telefonlar: Halium yolu, `docs/KADEME4-HALIUM.md`

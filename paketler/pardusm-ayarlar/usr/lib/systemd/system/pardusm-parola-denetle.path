@@ -1,0 +1,10 @@
+[Unit]
+Description=Pardus Mobil: parola değişince varsayılan parola denetimini yenile
+ConditionPathExists=/var/lib/pardusm/varsayilan-parola
+
+[Path]
+PathChanged=/etc/shadow
+Unit=pardusm-parola-denetle.service
+
+[Install]
+WantedBy=paths.target

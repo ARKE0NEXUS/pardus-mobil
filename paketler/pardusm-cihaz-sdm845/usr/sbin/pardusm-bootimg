@@ -1,0 +1,79 @@
+#!/bin/sh
+# Pardus Mobil: Android boot.img üretir / telefonun boot bölümüne yazar.
+#
+#   pardusm-bootimg                     Bu telefon için üret ve boot bölümüne yaz
+#   pardusm-bootimg --uret AD CIKTI     AD modeli için üret, CIKTI dosyasına yaz (derleme)
+#   pardusm-bootimg --liste             Tablodaki modelleri listele
+#
+# Çekirdek sürümü: PARDUSM_KVER, yoksa kurulu en yeni çekirdek.
+# PARDUSM_KOK: dosya yollarının öneki (sadece testler için; varsayılan boş = /)
+set -eu
+
+K_ON="${PARDUSM_KOK:-}"
+TABLO=$(ls "$K_ON"/usr/share/pardusm/cihazlar/*.conf 2>/dev/null | head -n1)
+[ -n "$TABLO" ] || { echo "pardusm-bootimg: model tablosu yok" >&2; exit 1; }
+# shellcheck disable=SC1091
+[ -r "$K_ON/etc/default/pardusm-bootimg" ] && . "$K_ON/etc/default/pardusm-bootimg"
+CMDLINE="${CMDLINE:-root=LABEL=pardusm-root rw quiet splash}"
+MKBOOTIMG_ARG=$(sed -n 's/^#@ *//p' "$TABLO")
+
+kver() {
+    if [ -n "${PARDUSM_KVER:-}" ]; then echo "$PARDUSM_KVER"; return; fi
+    linux-version list | linux-version sort | tail -n1
+}
+
+satir_ad() { awk -v a="$1" '!/^#/ && NF>=4 && $1==a' "$TABLO"; }
+satir_uyumlu() { awk -v u="$1" '!/^#/ && NF>=4 && $2==u' "$TABLO"; }
+
+uret() { # satır çıktı
+    ad=$(echo "$1" | awk '{print $1}')
+    dtb=$(echo "$1" | awk '{print $3}')
+    ek=$(echo "$1" | awk '{print $4}'); [ "$ek" = "-" ] && ek=""
+    K=$(kver)
+    [ -f "$K_ON/boot/vmlinuz-$K" ] || { echo "pardusm-bootimg: /boot/vmlinuz-$K yok" >&2; exit 1; }
+    [ -f "$K_ON/boot/initrd.img-$K" ] || { echo "pardusm-bootimg: /boot/initrd.img-$K yok" >&2; exit 1; }
+    [ -f "$K_ON/usr/lib/linux-image-$K/$dtb" ] || { echo "pardusm-bootimg: DTB yok: $dtb" >&2; exit 1; }
+    gecici=$(mktemp)
+    cat "$K_ON/boot/vmlinuz-$K" "$K_ON/usr/lib/linux-image-$K/$dtb" > "$gecici"
+    # shellcheck disable=SC2086
+    mkbootimg --kernel "$gecici" --ramdisk "$K_ON/boot/initrd.img-$K" \
+        --cmdline "$CMDLINE${ek:+ $ek}" $MKBOOTIMG_ARG -o "$2"
+    rm -f "$gecici"
+    echo "pardusm-bootimg: $ad için boot.img üretildi (çekirdek $K)"
+}
+
+case "${1:-}" in
+    --liste)
+        awk '!/^#/ && NF>=4 {print $1, $2}' "$TABLO"; exit 0 ;;
+    --uret)
+        [ $# -eq 3 ] || { echo "kullanım: pardusm-bootimg --uret AD CIKTI" >&2; exit 2; }
+        s=$(satir_ad "$2"); [ -n "$s" ] || { echo "pardusm-bootimg: model yok: $2" >&2; exit 1; }
+        uret "$s" "$3"; exit 0 ;;
+    "") ;;
+    *) echo "kullanım: pardusm-bootimg [--uret AD CIKTI | --liste]" >&2; exit 2 ;;
+esac
+
+# --- Telefonda: boot bölümünü güncelle ---
+if [ ! -r /proc/device-tree/compatible ]; then
+    echo "pardusm-bootimg: device-tree yok (derleme ortamı?), boot bölümü güncellenmedi."
+    exit 0
+fi
+UYUMLU=$(tr '\0' '\n' < /proc/device-tree/compatible | head -n1)
+s=$(satir_uyumlu "$UYUMLU")
+[ -n "$s" ] || { echo "pardusm-bootimg: bu cihaz ($UYUMLU) tabloda yok, atlanıyor." >&2; exit 0; }
+
+# A/B yuvası: androidboot.slot_suffix=_a / _b; yoksa tek "boot" bölümü
+YUVA=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^androidboot.slot_suffix=//p')
+BOLUM="/dev/disk/by-partlabel/boot${YUVA}"
+[ -b "$BOLUM" ] || { echo "pardusm-bootimg: bölüm yok: $BOLUM" >&2; exit 1; }
+
+YENI=$(mktemp)
+uret "$s" "$YENI"
+if [ "$(stat -c %s "$YENI")" -gt "$(blockdev --getsize64 "$BOLUM")" ]; then
+    echo "pardusm-bootimg: boot.img bölümden büyük, yazılmadı." >&2; rm -f "$YENI"; exit 1
+fi
+mkdir -p /var/lib/pardusm
+dd if="$BOLUM" of=/var/lib/pardusm/boot-yedek.img bs=1M status=none
+dd if="$YENI" of="$BOLUM" bs=1M conv=fsync status=none
+rm -f "$YENI"
+echo "pardusm-bootimg: $BOLUM güncellendi (yedek: /var/lib/pardusm/boot-yedek.img)"

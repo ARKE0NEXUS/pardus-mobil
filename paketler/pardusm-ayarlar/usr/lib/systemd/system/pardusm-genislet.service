@@ -1,0 +1,11 @@
+[Unit]
+Description=Pardus Mobil: kök dosya sistemini bölümün tamamına genişlet (ilk açılış)
+ConditionPathExists=!/var/lib/pardusm/genisletildi
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'resize2fs "$(findmnt -no SOURCE /)" && mkdir -p /var/lib/pardusm && touch /var/lib/pardusm/genisletildi'
+
+[Install]
+WantedBy=multi-user.target

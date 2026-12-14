@@ -1,0 +1,14 @@
+# Pardus Mobil varsayılanları. Kullanıcı ayarları bunları ezer.
+
+[org.gnome.desktop.interface]
+icon-theme='pardus-gnome'
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/pardus25-0_default-light.svg'
+picture-uri-dark='file:///usr/share/backgrounds/pardus25-0_default-dark.svg'
+
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/pardus25-0_default-dark.svg'
+
+[org.gnome.desktop.input-sources]
+sources=[('xkb', 'tr')]

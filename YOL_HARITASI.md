@@ -1,0 +1,70 @@
+# Pardus Mobil - Yol Haritası
+
+Her kademe bir öncekinin üstüne kurulur.
+
+## Kademe 1 - Derleme altyapısı
+- [x] Pardus 25 arm64 deposundan imaj üreten `build.sh`
+- [x] Türkçe, TR klavye, İstanbul saati, Phosh arayüzü
+- [x] Paketlerin depoda olup olmadığını derlemeden önce kontrol
+- [x] Disk koruması: seyrek imaja doğrudan kurulum, C: bekçisi
+- [ ] QEMU sanal telefonda Phosh açılıyor (`scripts/qemu-test.sh` geçiyor)
+
+## Kademe 2 - Pardus Mobil deposu
+Kendi paketlerimiz için ayrı bir apt deposu; Pardus deposunun ÜSTÜNE eklenir.
+- [x] `depo/` : reprepro ile imzalı apt deposu (`yirmibes-mobil` dalı), yerel
+- [x] `pardusm-ayarlar`: dil, Pardus teması, ilk açılışta disk genişletme
+- [x] `pardusm-temel` / `pardusm-uygulamalar` üst paketleri
+- [x] Bağımlılık denetimi (`paket-derle.sh --kontrol`)
+- [x] Dış paket alma: imza + parmak izi + SHA256 doğrulamalı (`dis-paket-al.sh`)
+- [x] `build.sh` imajı Pardus Mobil deposuyla birlikte derler
+- [ ] Depoyu yayınlama (GitHub Pages / kendi sunucu - karar verilecek)
+
+## Kademe 3 - İlk gerçek telefonlar (ana hat çekirdek)
+- [x] Hedef aile: Snapdragon 845 (OnePlus 6/6T, Poco F1) - Mobian'ın test ettiği
+- [x] sdm845 çekirdeği Mobian'dan imza doğrulamalı olarak depoya alındı
+- [x] `pardusm-cihaz-sdm845`: Qualcomm modem/DSP servisleri, droid-juicer, qbootctl, zram
+- [x] `pardusm-bootimg`: model tablosundan boot.img; çekirdek güncellenince boot bölümünü yeniler
+- [x] Kurulum belgesi: `cihazlar/sdm845/KURULUM.md`
+- [ ] `sudo ./build.sh sdm845` ile ilk imaj
+- [x] Tanı aracı `pardusm-tani` + test süreci: `docs/CIHAZLAR.md`
+- [ ] Gerçek telefonda deneme: arama/SMS/mobil veri/Wi-Fi
+
+## Kademe 4 - Geniş Android uyumu (Halium)
+"Bütün Android'ler" tek imajla mümkün değil: her telefonun çekirdeği ve
+sürücüleri farklı, bazı üreticiler (ör. Huawei, bazı Samsung'lar) önyükleyici
+kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
+(Ubuntu Touch ve Droidian böyle çalışır):
+- Telefonun kendi Android çekirdeği ve üretici sürücüleri (kamera, modem, GPU)
+  bir kapsayıcıda çalışır; Pardus bunları libhybris ile kullanır.
+- Project Treble destekli (Android 9 ve sonrası ile çıkmış) telefonların
+  çoğunda tek bir "genel sistem imajı" (GSI benzeri) çalışabilir.
+- [x] Tasarım: `docs/KADEME4-HALIUM.md` (Droidian trixie yığını, 61 paket, uyumsuzluklar)
+- [x] Kapanış hesabı: `scripts/halium-kapanis.py`
+- [x] Ses uyumu: `pardusm-temel` PipeWire veya PulseAudio kabul ediyor
+- [x] `dis-paket-al.sh` doğrulanmamış parmak izli kaynakları reddediyor
+- [ ] Droidian anahtar parmak izini bağımsız kaynaktan doğrulama
+- [ ] Halium paketlerini Pardus Mobil deposuna alma
+- [ ] `pardusm-cihaz-halium-apiNN` üst paketi + ilk Halium cihazı
+- [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
+
+## Uygulamalar ve geliştirici araçları
+- [x] `pardusm-hosgeldin`: ilk giriş tanıtım/ilk ayarlar (GTK4 + libadwaita)
+- [x] GNOME Yazılım + PackageKit (güncellemeler arayüzden)
+- [x] `pardusm-usb-ag`: USB üzerinden ağ (ekransız hata ayıklama)
+- [x] Testler: `tests/hepsi.sh` (bootimg, paketler, shellcheck, python söz dizimi)
+- [x] Tanıtım videosu üretici: `tanitim/video.py` (4K, gerçek QEMU ekranlarıyla)
+
+## Sonraki kademeler (fikir)
+- Güncelleme bildirimi, Pardus Mobil'e özgü ayarlar paneli
+- Pardus Yazılım Merkezi'nin mobil uyumlu hali
+- Yayın: imzalı depo + haftalık imajlar + SHA256SUMS imzası
+
+## Proje ve güvenlik temelleri
+- [x] Git deposu (yerel) ve GPL-3.0-or-later lisansı (`LICENSE`)
+- [x] Varsayılan parola değiştirilene kadar Hoş Geldin ilerlemiyor ve her girişte hatırlatıyor
+      (`pardusm-parola-denetle`, pardusm-ayarlar 0.2.0)
+- [x] Temel uygulamalar: Saat/Alarm, Takvim, Harita, Kamera, Fotoğraf, PDF, Video, Müzik,
+      Ses Kaydedici, Terminal, Türkçe yazım denetimi (pardusm-uygulamalar 0.2.0)
+- [ ] Depoyu ve kaynak kodu yayımlama (yer seçilecek); GPL ikili paketler için kaynak paketler
+- [ ] Disk şifreleme, güvenlik duvarı, otomatik güvenlik güncellemeleri
+- [ ] E-posta (geary) disk yeri açılınca varsayılana alınacak

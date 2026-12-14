@@ -1,0 +1,14 @@
+[Unit]
+Description=Pardus Mobil: USB ağ aygıtı (bilgisayara USB ile bağlantı)
+After=sys-kernel-config.mount
+Before=NetworkManager.service
+ConditionPathIsDirectory=/sys/class/udc
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/pardusm/usb-ag baslat
+ExecStop=/usr/lib/pardusm/usb-ag durdur
+
+[Install]
+WantedBy=multi-user.target

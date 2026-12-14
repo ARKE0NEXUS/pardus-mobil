@@ -1,0 +1,8 @@
+Origin: PardusM
+Label: Pardus Mobil
+Codename: yirmibes-mobil
+Suite: yirmibes-mobil
+Architectures: arm64
+Components: main
+Description: Pardus Mobil paketleri (Pardus 25 yirmibes üstüne eklenir)
+SignWith: yes
