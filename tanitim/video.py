@@ -386,7 +386,7 @@ class Hazir(Sahne):
         self.etiket, self.baslik = ust_baslik("BUGÜNE KADAR", "Neler hazır?")
         maddeler = [
             "Pardus 25 arm64 deposundan telefon imajı üreten derleme sistemi",
-            "İmzalı Pardus Mobil apt deposu ve 8 sistem paketi",
+            "İmzalı Pardus Mobil apt deposu ve 9 sistem paketi",
             "Telefon, Mesajlar, Saat, Takvim, Kamera, Harita dâhil 20 hazır uygulama",
             "İlk girişte açılan Hoş Geldin uygulaması (GTK4 + libadwaita)",
             "Snapdragon 845 cihaz paketi: OnePlus 6/6T, Poco F1",

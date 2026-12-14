@@ -5,7 +5,7 @@ Sistem paketleri resmî Pardus deposundan (`depo.pardus.org.tr`) gelir;
 Pardus Mobil'e özgü paketler onun üstüne eklenen küçük, imzalı bir depoda durur.
 Arayüz Phosh'tur (GNOME'un mobil kabuğu).
 
-Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md)
+Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) · Kullanıcı kılavuzu ve SSS: [docs/KULLANICI.md](docs/KULLANICI.md)
 
 ## Katmanlar
 
@@ -31,6 +31,7 @@ Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md)
 | `pardusm-hosgeldin` | İlk girişte açılan tanıtım/ilk ayarlar uygulaması (GTK4 + libadwaita, Python) |
 | `pardusm-tani` | Donanım tanı aracı: modem, SIM, mobil veri, SMS, Wi-Fi, ses, sensör denetimi (`pardusm-tani --rapor`) |
 | `pardusm-usb-ag` | Telefon USB ile bağlanınca ağ açar (telefon `172.16.42.1`); ekransız hata ayıklama |
+| `pardusm-guvenlik` | Otomatik güvenlik güncellemeleri (yalnızca Pardus güvenlik deposu) ve nftables güvenlik duvarı (gelen bağlantılar varsayılan kapalı) |
 | `pardusm-cihaz-qemu` | Sanal telefon: çekirdek + açılış durum raporu (otomatik test) |
 | `pardusm-cihaz-sdm845` | OnePlus 6/6T, Poco F1: sdm845 çekirdeği, Qualcomm modem/DSP servisleri, firmware çıkarma, `pardusm-bootimg` |
 
