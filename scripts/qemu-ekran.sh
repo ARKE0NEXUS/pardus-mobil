@@ -16,6 +16,9 @@ PIN="${PIN:-147147}"
 
 IS=$(mktemp -d)
 SOKET="$IS/qmp.sock"
+QGA="$IS/qga.sock"      # qemu-guest-agent (pardusm-cihaz-qemu >= 0.1.3)
+KULLANICI="$(sed -n 's/^KULLANICI=//p' "$KOK/config/pardusm.conf" | tr -d '"' || true)"
+KULLANICI="${KULLANICI:-pardus}"
 GUNLUK="$CIKTI/test-seri.log"   # qemu-test.sh --degerlendir okur
 ARA="$CIKTI/ekran-ara"
 mkdir -p "$HEDEF" "$ARA"
@@ -35,6 +38,9 @@ qemu-system-aarch64 \
     -netdev user,id=ag0 -device virtio-net-pci,netdev=ag0 \
     -device virtio-gpu-pci,xres=720,yres=1440 -display none \
     -device virtio-keyboard-pci -device virtio-tablet-pci \
+    -device virtio-serial-pci \
+    -chardev socket,path="$QGA",server=on,wait=off,id=qga0 \
+    -device virtserialport,chardev=qga0,name=org.qemu.guest_agent.0 \
     -serial file:"$GUNLUK" -qmp unix:"$SOKET",server,nowait -nodefaults &
 QEMU_PID=$!
 trap 'kill $QEMU_PID 2>/dev/null || true; rm -rf "$IS"' EXIT
@@ -49,15 +55,133 @@ done
 sleep 10   # Phosh başlangıç arayüzünün çizilmesi için
 
 echo "Ekran görüntüleri (QMP klavye + canlı doğrulama):"
-python3 - "$SOKET" "$IS" "$HEDEF" "$ARA" "$PIN" <<'PY'
+python3 - "$SOKET" "$IS" "$HEDEF" "$ARA" "$PIN" "$QGA" "$KULLANICI" <<'PY'
+import base64
 import json
 import os
+import random
 import socket
 import sys
 import time
 from PIL import Image, ImageChops, ImageStat
 
-soket_yolu, is_dizini, hedef, ara, pin = sys.argv[1:6]
+soket_yolu, is_dizini, hedef, ara, pin, qga_yolu, kullanici = sys.argv[1:8]
+
+
+class Qga:
+    """qemu-guest-agent istemcisi: misafirde komut çalıştırır (guest-exec).
+
+    Ajan geç açılabilir ya da hiç olmayabilir (eski imaj); her hata
+    'ajan yok' sayılır ve çağıran ekran sezgisine geri döner."""
+
+    def __init__(self, yol):
+        self.yol = yol
+        self.s = None
+        self.tampon = b""
+
+    def _kapat(self):
+        if self.s is not None:
+            try:
+                self.s.close()
+            except OSError:
+                pass
+        self.s = None
+        self.tampon = b""
+
+    def _gonder(self, mesaj):
+        self.s.sendall((json.dumps(mesaj) + "\n").encode("utf-8"))
+
+    def _yanit(self, son):
+        """Sonraki JSON yanıtını döndürür (0xFF ayraçlarını ve bozuk satırları atlar)."""
+        while True:
+            while b"\n" not in self.tampon:
+                kalan = son - time.time()
+                if kalan <= 0:
+                    raise TimeoutError("QGA yanıt vermedi")
+                self.s.settimeout(kalan)
+                parca = self.s.recv(65536)
+                if not parca:
+                    raise ConnectionError("QGA bağlantısı kapandı")
+                self.tampon += parca
+            satir, self.tampon = self.tampon.split(b"\n", 1)
+            satir = satir.strip(b"\xff \r\t")
+            if not satir:
+                continue
+            try:
+                return json.loads(satir.decode("utf-8"))
+            except ValueError:
+                continue
+
+    def esitle(self, zaman=5):
+        """guest-sync: eski, yanıtsız kalmış istekleri ayıklar."""
+        if self.s is None:
+            self.s = socket.socket(socket.AF_UNIX)
+            self.s.settimeout(zaman)
+            self.s.connect(self.yol)
+        kimlik = random.randint(1, 2**31 - 1)
+        self._gonder({"execute": "guest-sync", "arguments": {"id": kimlik}})
+        son = time.time() + zaman
+        while self._yanit(son).get("return") != kimlik:
+            pass
+
+    def hazir(self):
+        try:
+            self.esitle()
+            return True
+        except (OSError, TimeoutError, ConnectionError):
+            self._kapat()
+            return False
+
+    def istek(self, ad, arg=None, zaman=10):
+        mesaj = {"execute": ad}
+        if arg is not None:
+            mesaj["arguments"] = arg
+        self._gonder(mesaj)
+        son = time.time() + zaman
+        while True:
+            y = self._yanit(son)
+            if "error" in y:
+                raise RuntimeError(f"QGA {ad}: {y['error']}")
+            if "return" in y:
+                return y["return"]
+
+    def calistir(self, komut, zaman=30):
+        """Komutu misafirde root olarak çalıştırır; (çıkış kodu, stdout) ya da None."""
+        try:
+            if self.s is None:
+                self.esitle()
+            pid = self.istek("guest-exec", {
+                "path": "/bin/sh", "arg": ["-c", komut], "capture-output": True,
+            })["pid"]
+            son = time.time() + zaman
+            while time.time() < son:
+                d = self.istek("guest-exec-status", {"pid": pid})
+                if d.get("exited"):
+                    cikti = base64.b64decode(d.get("out-data", "")).decode("utf-8", "replace")
+                    return d.get("exitcode", -1), cikti
+                time.sleep(0.5)
+        except (OSError, TimeoutError, ConnectionError, RuntimeError, KeyError) as h:
+            print(f"  QGA uyarısı: {h}", flush=True)
+            self._kapat()
+        return None
+
+
+# Phosh kilitlenince logind oturumuna LockedHint=yes yazar, kilit açılınca no.
+KILIT_KOMUTU = (
+    f"s=$(loginctl show-user {kullanici} -p Display --value 2>/dev/null); "
+    f"[ -n \"$s\" ] || s=$(loginctl list-sessions --no-legend | "
+    f"awk '$3==\"{kullanici}\" {{print $1; exit}}'); "
+    "[ -n \"$s\" ] && loginctl show-session \"$s\" -p LockedHint --value"
+)
+
+
+def kilit_durumu(qga):
+    """'yes' / 'no' ya da bilinmiyorsa None."""
+    sonuc = qga.calistir(KILIT_KOMUTU)
+    if not sonuc or sonuc[0] != 0:
+        return None
+    deger = sonuc[1].strip()
+    return deger if deger in ("yes", "no") else None
 
 
 class Qmp:
@@ -147,6 +271,15 @@ def fark(a, b):
 
 
 q = Qmp(soket_yolu)
+qga = Qga(qga_yolu)
+ajan = False
+for _ in range(12):
+    if qga.hazir():
+        ajan = True
+        break
+    time.sleep(5)
+print("  qemu-guest-agent: " + ("hazır" if ajan else "yanıt yok (eski imaj?); ekran sezgisi kullanılacak"),
+      flush=True)
 try:
     # 1. Phosh kilit saat ekranının tamamen çizilmesini bekle (yükleme halkasını atla)
     im1 = None
@@ -164,6 +297,13 @@ try:
     y1 = os.path.join(hedef, "01_Kilit ekranı.png")
     im1.save(y1)
     print(f"  {y1}  (parlaklık={parlaklik(im1):.1f})", flush=True)
+
+    # Kilit durumu logind'den okunabiliyorsa (kilitliyken 'yes') kesin ölçüt odur
+    ilk_kilit = kilit_durumu(qga) if ajan else None
+    ipucu = ilk_kilit == "yes"
+    print(f"  logind LockedHint (kilit ekranında): {ilk_kilit or 'bilinmiyor'} -> "
+          + ("kilit açılışı LockedHint ile doğrulanacak" if ipucu else "ekran sezgisi kullanılacak"),
+          flush=True)
 
     # 2. Return ile PIN tuş takımını aç, PIN gir ve oturumun açılmasını bekle
     def tus_takimi_ac():
@@ -206,8 +346,14 @@ try:
         d_kilit = fark(im_uyg, im1)
         d_tus = fark(im_uyg, im_a1)
         p = parlaklik(im_uyg)
-        print(f"  kilit açılış #{tur + 1}: d_kilit={d_kilit:.2f}, d_tus={d_tus:.2f}, parlaklık={p:.1f}", flush=True)
-        if p >= 14.0 or (d_kilit >= 12.0 and d_tus >= 10.0):
+        kilit = kilit_durumu(qga) if ipucu else None
+        print(f"  kilit açılış #{tur + 1}: d_kilit={d_kilit:.2f}, d_tus={d_tus:.2f}, "
+              f"parlaklık={p:.1f}, LockedHint={kilit or '-'}", flush=True)
+        if ipucu:
+            if kilit == "no":
+                acildi = True
+                break
+        elif p >= 14.0 or (d_kilit >= 12.0 and d_tus >= 10.0):
             acildi = True
             break
         if not yeniden_denendi and tur >= 4 and d_kilit < 2.2 and p < 3.4:
@@ -248,7 +394,17 @@ try:
             if im_pencere is not None:
                 break
 
-    # Ekranları tutarlı sırada kaydet (asla siyah ya da boş ekran olmasın)
+    # Ekranları tutarlı sırada kaydet (asla siyah, boş ya da yanlış adlı ekran olmasın)
+    if not acildi:
+        # Kilit açılmadı: ekranda hâlâ kilit/PIN var; "Uygulamalar" adıyla KAYDETME
+        y2 = os.path.join(hedef, "02_PIN kilit ekranı.png")
+        im_a1.save(y2)
+        print(f"  {y2}  (parlaklık={parlaklik(im_a1):.1f})", flush=True)
+        print("HATA: Phosh kilidi açılamadı"
+              + (" (logind LockedHint hâlâ 'yes')" if ipucu else " (ekran sezgisi)")
+              + f"; son ekran: {os.path.join(ara, 'a3_kilit-acildi.png')}", flush=True)
+        sys.exit(2)
+    print("  kilit açıldı (" + ("logind LockedHint=no" if ipucu else "ekran sezgisi") + ")", flush=True)
     if im_pencere is not None:
         y2 = os.path.join(hedef, "02_Uygulamalar.png")
         im_uyg.save(y2)
@@ -257,7 +413,7 @@ try:
         im_pencere.save(y3)
         print(f"  {y3}  (parlaklık={parlaklik(im_pencere):.1f})", flush=True)
     else:
-        # Pencere açılmadıysa: 01 Kilit ekranı, 02 PIN giriş ekranı, 03 Uygulamalar
+        # Kilit açıldı ama pencere açılmadı: 01 Kilit ekranı, 02 PIN giriş ekranı, 03 Uygulamalar
         y2 = os.path.join(hedef, "02_PIN kilit ekranı.png")
         im_a1.save(y2)
         print(f"  {y2}  (parlaklık={parlaklik(im_a1):.1f})", flush=True)
@@ -266,5 +422,6 @@ try:
         print(f"  {y3}  (parlaklık={parlaklik(im_uyg):.1f})", flush=True)
 finally:
     q.kapat()
+    qga._kapat()
 PY
 echo "Bitti. Videoyu üretmek için: python3 tanitim/video.py"

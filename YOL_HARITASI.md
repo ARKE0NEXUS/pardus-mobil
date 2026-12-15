@@ -25,7 +25,7 @@ Kendi paketlerimiz için ayrı bir apt deposu; Pardus deposunun ÜSTÜNE eklenir
 - [x] `pardusm-cihaz-sdm845`: Qualcomm modem/DSP servisleri, droid-juicer, qbootctl, zram
 - [x] `pardusm-bootimg`: model tablosundan boot.img; çekirdek güncellenince boot bölümünü yeniler
 - [x] Kurulum belgesi: `cihazlar/sdm845/KURULUM.md`
-- [ ] `sudo ./build.sh sdm845` ile ilk imaj
+- [x] `sudo ./build.sh sdm845` ile ilk imaj (GitHub Actions arm64, 2026-12-15)
 - [x] Tanı aracı `pardusm-tani` + test süreci: `docs/CIHAZLAR.md`
 - [ ] Gerçek telefonda deneme: arama/SMS/mobil veri/Wi-Fi
 
@@ -82,7 +82,7 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 ## Çalışma planı (2026-12-15)
 Sırayla; her madde test edilip ayrı commit'lenir. Derlemeler GitHub'ın arm64
 sunucusunda yapılır (yerel diskte yer az).
-1. [ ] sdm845 ilk imajı (İmaj iş akışı, `cihaz=sdm845`): rootfs + model başına boot.img + SHA256SUMS
+1. [x] sdm845 ilk imajı (İmaj iş akışı, `cihaz=sdm845`): rootfs + model başına boot.img + SHA256SUMS
 2. [ ] QEMU denetimini sağlamlaştırma: `qemu-guest-agent` ile misafirde komut çalıştırma;
        kilit açılışı ekran parlaklığından değil logind `LockedHint`'ten doğrulanır;
        kilit açılmazsa ekranlar yanlış adla kaydedilmez (son çalışmada `03_Uygulamalar.png`

@@ -9,10 +9,10 @@ Simgeler: ✅ çalışıyor · ⚠️ kısmen / ek ayarla · ❌ çalışmıyor 
 
 | Cihaz | Aile | İmaj | Açılış + Phosh | Dokunmatik | Wi-Fi | Mobil veri | Arama | SMS | Ses | Kamera | Durum |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| QEMU sanal telefon | qemu | `sudo ./build.sh qemu` | ⏳ | — | — | — | — | — | — | — | Otomatik testte |
-| OnePlus 6 (enchilada) | sdm845 | `sudo ./build.sh sdm845` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | Denenmedi |
-| OnePlus 6T (fajita) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | Denenmedi |
-| Poco F1 (beryllium) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | Denenmedi |
+| QEMU sanal telefon | qemu | `sudo ./build.sh qemu` | ✅ | — | — | — | — | — | — | — | Phosh açılıyor; otomatik testte |
+| OnePlus 6 (enchilada) | sdm845 | `sudo ./build.sh sdm845` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
+| OnePlus 6T (fajita) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
+| Poco F1 (beryllium) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
 | Halium cihazları | halium | — | — | — | — | — | — | — | — | — | Kademe 4, tasarım: `docs/KADEME4-HALIUM.md` |
 
 Destek düzeyleri:
