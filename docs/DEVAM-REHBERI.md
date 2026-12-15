@@ -1,6 +1,6 @@
 # Devam rehberi (başka bir araçla ya da başka bir geliştiriciyle sürdürmek için)
 
-Son güncelleme: 2026-12-15 (ana plan: 477 madde). Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
+Son güncelleme: 2026-12-15 (ana plan: 599 madde, DR5.1–DR5.15 tasarımlarıyla). Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
 zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için gereken her şeyi içerir.
 Önce [`ANA-PLAN.md`](ANA-PLAN.md) (ne yapılacak), [`MIMARI.md`](MIMARI.md) (katmanlar) ve
 [`../YOL_HARITASI.md`](../YOL_HARITASI.md) (kısa durum) okunmalı.
@@ -118,5 +118,4 @@ Pardus 25 arm64 paketi internetsiz derleniyor (Denetim 49605172698, 49606884745)
 
 ## 7. Proje sahibinin karar bekleyen konuları
 
-`ANA-PLAN.md` sonundaki "Bekleyen kararlar": ad/marka, Halium'un açılma zamanı, derleme
-sunucusu, imaj/güncelleme aracı, depo yayın yeri, akıllı tahta işbirliği, cihaza yazma zamanları.
+`ANA-PLAN.md` sonundaki "Bekleyen kararlar" (`(K)` maddeleri): `Y1.01` ad/marka, `H1.04` Halium'un açılma zamanı, `H1.06`/`Ç1.03` derleme sunucusu, `S1.03` imaj/güncelleme aracı, `S2.09` depo yayın yeri, `T1.11` akıllı tahta/ETAP işbirliği, `U1.11` kamera uygulaması, `E11.04` kabuk eklenti politikası ve gerçek cihaza yazma zamanları.

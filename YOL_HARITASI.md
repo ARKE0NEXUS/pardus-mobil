@@ -156,5 +156,5 @@ sunucusunda yapılır (yerel diskte yer az).
 9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)
 10. [~] Özgün kabuk (C++ / Qt Widgets) QEMU'da tam sınama: kilit, ana ekran, uygulama açma,
        hareketle ana ekrana dönüş, yeniden kilit, akıllı tahta düzeni (yukarıdaki "Özgün kabuk")
-11. [~] Kendi sdm845 çekirdeğimizin kaynaktan ilk derlemesi (Çekirdek iş akışı)
+11. [x] Kendi sdm845 çekirdeğimizin kaynaktan ilk derlemesi (Çekirdek iş akışı, CI 49606637932: 6.12.117-pardusm-sdm845)
 12. [ ] OnePlus 6'da ilk açılış (ANA-PLAN A2.04; gerçek cihaz, proje sahibinin onayıyla)

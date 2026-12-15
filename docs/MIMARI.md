@@ -58,13 +58,13 @@ Cihaz tanımı (hedef biçim; bugün `cihaz.conf` + `sdm845.conf` model tablosu)
 | kimlik | `oneplus-enchilada`, aile `sdm845`, katman A | her yer |
 | çekirdek | paket `linux-image-*-pardusm-sdm845`, ek `config/cekirdek/sdm845.ek` | MÇ, açılış |
 | aygıt ağacı | `qcom/sdm845-oneplus-enchilada.dtb` | açılış |
-| açılış | boot.img v1, sayfa 4096, taban/ofsetler, cmdline, A/B, `qbootctl` | `pardusm-bootimg`, `telefona-yaz.sh` |
-| ekran | panel, çözünürlük, ölçek (2.5), yuvarlak köşe ve çentik maskesi, yenileme hızı | compositor, kabuk |
-| dokunmatik | sürücü, eksen dönüşümü, avuç reddi | compositor |
-| ses | ALSA UCM profili, arama yönlendirmesi, mikrofon kazançları | PipeWire/WirePlumber |
-| kamera | libcamera boru hattı, sensör ayarları (IPA), ön/arka | kamera servisi |
-| modem | QRTR/QMI, rmnet, IMS durumu, APN ayarları | ModemManager |
-| güç | şarj akımı sınırları, termal bölgeler, askıya alma tuhaflıkları | MÇ, güç servisi |
+| açılış | boot.img v0 (DTB ekli, `sdm845.conf`), sayfa 4096, taban/ofsetler, cmdline, A/B, `qbootctl` | `pardusm-bootimg`, `telefona-yaz.sh` |
+| ekran | panel türü (OLED/LCD), çözünürlük, ölçek (2.5), yenileme hızı, yuvarlak köşe ve çentik maskesi | compositor, kabuk |
+| dokunmatik | sürücü, eksen dönüşümü, avuç reddi, kenar ölü bölge | compositor |
+| ses ve video | ALSA UCM profili, arama yönlendirmesi, AEC kazançları, V4L2 donanım video çözücü | PipeWire/WirePlumber, oynatıcılar |
+| kamera | libcamera boru hattı, sensör ayarları (IPA/3A), ön/arka | kamera servisi |
+| modem | QRTR/QMI, rmnet, 464XLAT, IMS/VoLTE durumu, SSR kurtarma, APN ayarları | ModemManager |
+| güç ve termal | şarj akımı/sysfs %80 kesme yolu, termal bölge haritası, askıya alma tuhaflıkları | MÇ, güç/termal servisi |
 | firmware | kaynağı (telefonun kendi bölümleri: droid-juicer), asla imajda değil | ilk açılış |
 | sensörler | ivme ekseni dönüşümü, yakınlık eşiği, ışık ölçeği | iio-sensor-proxy |
 | bilinen sorunlar | kamera yok, parmak izi yok … (kullanıcıya dürüst liste) | Merkez, belgeler |
@@ -110,9 +110,10 @@ Bugün: mmdebstrap ile Pardus 25 kök dosya sistemi, imzalı Pardus Mobil deposu
 |---|---|---|
 | Kök dosya sistemi | salt okunur, imzalı (dm-verity), A/B | bozulmaz; güncelleme yarıda kalsa telefon açılır |
 | Veri | ayrı şifreli bölüm (LUKS2, argon2id), fabrika ayarı = silme | kayıp/çalıntıda veri korunur |
-| Açılış | `systemd-repart` (ilk açılışta bölümler), sağlık denetimi, otomatik geri dönüş | ilk açılış ve güncelleme güvenli |
-| Güncelleme | `systemd-sysupdate` ya da RAUC (karar S1.03), delta, imzalı | küçük indirme, ölçülü ağda bekleme |
-| Bellek | zram + `systemd-oomd` (PSI) + uygulama başına cgroup sınırı | düşük RAM'de donma yerine akıllı kapatma |
+| Açılış ve kurtarma | `systemd-repart`, sağlık denetimi, otomatik geri dönüş, 3 hata bootloop koruması ve kurtarma | güncelleme veya arızada telefon kilitlenmez |
+| Güncelleme | `systemd-sysupdate` ya da RAUC (karar `S1.03`), delta, imzalı, yerel LAN/USB OTA | küçük indirme, ölçülü ağda bekleme, okul ağı uyumu |
+| Güç ve termal | `s2idle` derin uyku, Doze zamanlayıcı birleştirme, cgroup freezer, kademeli `thermald` | `< %1/saat` bekleme pili, aşırı ısınma koruması |
+| Bellek ve depolama | `zram` + `systemd-oomd` (PSI) + cgroup sınırı + F2FS/ext4 flaş koruması + `fscrypt` BFU/AFU | donma yok; BFU'da alarm/112 çalışır, veri şifreli |
 | Servisler | systemd yalıtımı (`ProtectSystem`, `PrivateTmp`, `NoNewPrivileges`, seccomp) | servis ele geçirilse bile sınırlı |
 | Ses / görüntü | PipeWire + WirePlumber (arama sesi yönlendirmesi dahil) | tek yığın, düşük gecikme |
 | Ağ | NetworkManager + ModemManager, sıcak nokta, ölçülü bağlantı | standart, belgeli |
@@ -127,18 +128,20 @@ görür (cihaz farkını bilmez).
 
 | Servis | Yığın | Kabuktaki karşılığı |
 |---|---|---|
-| Telefon | ModemManager + gnome-calls (VoLTE durumu cihaza göre) | gelen arama ekranı, kilitliyken acil arama |
-| SMS / MMS | ModemManager + chatty | bildirim, kilit ekranında gizlilik |
-| Mobil veri | ModemManager + NetworkManager, APN veritabanı (Türk operatörleri) | hızlı ayarlar, veri sayacı |
-| Wi-Fi | NetworkManager + wpa_supplicant/iwd, sıcak nokta | hızlı ayarlar |
-| Bluetooth | BlueZ + PipeWire (ses), OBEX (dosya) | hızlı ayarlar, eşleştirme |
-| Kamera | libcamera (A) / gst-droid (B) + PipeWire | kamera kısayolu (kilit ekranından) |
-| Konum | geoclue + portal izni | konum göstergesi |
-| Bildirim | `org.freedesktop.Notifications` (kabuk sunucusu) | çekmece, kilit ekranı |
-| **Pardus Mağaza** | Flatpak + imzalı Pardus Mobil uygulama deposu, yaş/okul profilleri | mağaza uygulaması, güncelleme bildirimi |
-| **OTA** | sistem imajı güncellemesi (S) + istemci servisi + sunucu (imzalı dizin, kanallar) | Merkez'de güncelleme sayfası |
-| Yedekleme | şifreli yedek (USB / bilgisayar / kendi sunucusu) | Merkez |
-| Cihaz güvenliği | kilit, PIN politikası, USB veri kilidi, uzaktan silme (isteğe bağlı) | kilit ekranı, Merkez |
+| Telefon | ModemManager + gnome-calls (VoLTE/VoWiFi durumu cihaza göre, 2G kapatma) | gelen arama ekranı, kilitliyken acil arama |
+| SMS / MMS / AFAD | ModemManager + chatty + Cell Broadcast acil uyarı + UnifiedPush | bildirim, satır içi yanıt, tam ekran afet uyarısı |
+| Mobil veri | ModemManager + NetworkManager + `clatd` (464XLAT IPv6), Türk operatör APN'leri | hızlı ayarlar, veri sayacı |
+| Wi-Fi | NetworkManager + `wpa_supplicant`/`iwd`, WPA3, sıcak nokta, captive portal penceresi | hızlı ayarlar, yalıtılmış giriş |
+| Bluetooth ve paylaşım | BlueZ + PipeWire (A2DP/HFP/LC3), OBEX, yerel hızlı paylaşım (mDNS/HTTPS) | hızlı ayarlar, paylaşım menüsü |
+| Ses odağı | WirePlumber mobil politika kuralları (arama/navigasyon/medya önceliği, akış sesleri) | ses göstergesi, ses çıkışı seçici |
+| Kamera ve ortam | `libcamera` (A) / `gst-droid` (B) + PipeWire + ortam dizinleyici + Çöp Kutusu | kamera kısayolu, galeri, belge/QR tarama |
+| Konum | `geoclue` + portal izni (kesin/yaklaşık, tek seferlik) | konum göstergesi |
+| Bildirim | `org.freedesktop.Notifications` (kabuk sunucusu; kanallar, 24 saat geçmiş) | çekmece, kilit ekranı, odaklanma kipleri |
+| **Pardus Mağaza** | Flatpak + imzalı Pardus Mobil deposu, yaş/okul profilleri, güvenlik iptal listesi | mağaza uygulaması, güncelleme bildirimi |
+| **OTA** | sistem imajı güncellemesi (`S2`) + istemci servisi + sunucu (imzalı dizin, kanallar, LAN/USB) | Ayarlar güncelleme sayfası |
+| Yedekleme ve aktarım | artımlı şifreli yedek + arka plan aktarım yöneticisi + Android geçiş yardımcısı | Ayarlar, Hoş Geldin |
+| Kimlik ve güvenlik | `pardusm-guvenlik-servisi`, `Secret Service`/Passkeys (FIDO2), USBGuard, ince izinler, BFU/AFU | kilit ekranı, güvenlik durumu panosu |
+| Çoklu profil ve MDM | Kişisel / İş / Çocuk / Misafir profilleri + okul QR MDM + niyet yönlendiricisi | profil değiştirici, sınav/sınıf kipi |
 
 ## 5. Kabuk ve deneyim (K)
 
