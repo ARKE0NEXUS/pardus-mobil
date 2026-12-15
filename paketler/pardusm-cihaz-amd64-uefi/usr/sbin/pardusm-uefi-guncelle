@@ -1,0 +1,41 @@
+#!/bin/sh
+# Pardus Mobil: UEFI EFI sistem bölümündeki (/boot/efi/pardusm) çekirdek ve
+# initramfs dosyalarını günceller; önceki sürümü geri dönüş girdisi olarak saklar.
+set -eu
+
+EFI="${PARDUSM_EFI:-/boot/efi}"
+BOOT="${PARDUSM_BOOT:-/boot}"
+if [ -z "${PARDUSM_EFI:-}" ] && ! mountpoint -q "$EFI" 2>/dev/null; then
+    echo "pardusm-uefi-guncelle: $EFI bağlı değil (derleme ortamı?), atlanıyor."
+    exit 0
+fi
+
+kver() {
+    if [ -n "${PARDUSM_KVER:-}" ]; then echo "$PARDUSM_KVER"; return; fi
+    linux-version list | linux-version sort | tail -n1
+}
+
+K=$(kver)
+[ -f "$BOOT/vmlinuz-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/vmlinuz-$K yok" >&2; exit 1; }
+[ -f "$BOOT/initrd.img-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/initrd.img-$K yok" >&2; exit 1; }
+
+mkdir -p "$EFI/pardusm" "$EFI/loader/entries"
+
+# Güncellemeden önceki çalışan çekirdeği yedekle (systemd-boot geri dönüş girdisi)
+if [ -f "$EFI/pardusm/vmlinuz" ] && [ -f "$EFI/pardusm/initrd.img" ]; then
+    cp -f "$EFI/pardusm/vmlinuz" "$EFI/pardusm/vmlinuz.onceki"
+    cp -f "$EFI/pardusm/initrd.img" "$EFI/pardusm/initrd.img.onceki"
+    if [ -f "$EFI/loader/entries/pardusm.conf" ]; then
+        sed -e 's/^title.*/title   Pardus Mobil (onceki cekirdek)/' \
+            -e 's|^linux.*|linux   /pardusm/vmlinuz.onceki|' \
+            -e 's|^initrd.*|initrd  /pardusm/initrd.img.onceki|' \
+            "$EFI/loader/entries/pardusm.conf" > "$EFI/loader/entries/pardusm-onceki.conf"
+    fi
+fi
+
+cp -f "$BOOT/vmlinuz-$K" "$EFI/pardusm/vmlinuz.yeni"
+cp -f "$BOOT/initrd.img-$K" "$EFI/pardusm/initrd.img.yeni"
+mv -f "$EFI/pardusm/vmlinuz.yeni" "$EFI/pardusm/vmlinuz"
+mv -f "$EFI/pardusm/initrd.img.yeni" "$EFI/pardusm/initrd.img"
+sync
+echo "pardusm-uefi-guncelle: $EFI/pardusm güncellendi (çekirdek $K)"

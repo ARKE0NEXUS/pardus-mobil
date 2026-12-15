@@ -6,8 +6,8 @@ set -euo pipefail
 apt-get update
 apt-get install -y --no-install-recommends \
     mmdebstrap qemu-user-static binfmt-support arch-test cryptsetup-bin \
-    qemu-system-arm qemu-efi-aarch64 ipxe-qemu \
-    e2fsprogs dosfstools curl ca-certificates xz-utils gzip \
+    qemu-system-arm qemu-efi-aarch64 qemu-system-x86 ovmf ipxe-qemu \
+    e2fsprogs dosfstools mtools fdisk curl ca-certificates xz-utils gzip \
     mkbootimg android-sdk-libsparse-utils fastboot
 
 # WSL'de binfmt kaydı bazen açılışta yapılmaz; elle tetikle

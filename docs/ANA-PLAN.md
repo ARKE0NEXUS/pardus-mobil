@@ -1,6 +1,6 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-15): 556 etkin ana madde (33 yapıldı, 14 doğrulanıyor, 509 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.15` tasarımlarıyla toplam ≈ 950 etkin iş kalemi.
+**Madde sayısı (2026-12-15): 556 etkin ana madde (33 yapıldı, 16 doğrulanıyor, 507 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.15` tasarımlarıyla toplam ≈ 950 etkin iş kalemi.
 
 Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
@@ -253,7 +253,7 @@ politikası (`droid-juicer`/`linux-firmware`) · kurulum belgesi · `dtbs_check`
 - [ ] A2.24 **Qualcomm `msm8953` / `sdm660`** (Xiaomi Redmi Note 4 `mido`, Redmi Note 5/7 vb.): Türkiye ikinci el pazarında çok yaygın ve ucuz, ana hat çekirdeği olgun.
 - [ ] A2.25 **Qualcomm `sm8150` / `sm8250`** (OnePlus 7/7T/8, Poco F2 Pro / F3 `alioth`, Xiaomi Pad 5 `nabu`): güçlü ana hat GPU/ekran/tablet desteği.
 - [ ] A2.26 **Ana hat tabletler:** Xiaomi Pad 5 (`sm8250`), Lenovo/Samsung Snapdragon (`sc7180`/`sc7280`), MediaTek `mt8183`/`mt8195` Chromebook/okul tabletleri (`T1.10`).
-- [ ] A2.27 **`amd64` UEFI tablet, 2-in-1 ve akıllı tahtalar:** standart Debian/Pardus ana hat çekirdeğiyle aynı imajın `amd64` sürümü (`T1.02`).
+- [~] A2.27 **`amd64` UEFI tablet, 2-in-1 ve akıllı tahtalar:** standart Debian/Pardus ana hat çekirdeğiyle aynı imajın `amd64` sürümü (`cihazlar/qemu-amd64`, `cihazlar/amd64-uefi`, `pardusm-cihaz-amd64-uefi`, `build.sh` GPT+`systemd-boot` 512 MB ESP, `growpart` genişletme, `scripts/qemu-uefi-test.sh`; CI doğrulaması sürüyor; `T1.02`).
 - [ ] A2.28 Aile ekleme şablonu: `cihazlar/<aile>/cihaz.yaml`, `paketler/pardusm-cihaz-<aile>/`, çekirdek config parçası ve üretici entegrasyonu (`CK1.04`).
 - [ ] A2.29 **Qualcomm `sm7125` (`miatoll` ana hat portu: Redmi Note 9S/9 Pro/Poco M2 Pro) ve `sm8350`/`sm8450`:** Türkiye'de çok yaygın modellerin Halium olmadan doğrudan ana hat Linux çekirdeğiyle getirilmesi; gelecek açık RISC-V/ARM64 donanım takibi.
 
@@ -496,7 +496,7 @@ Ayrıntı: `docs/KABUK-TASARIM.md`. Kabuk süreçlerinin hiçbiri `libQt6Qml`/`l
 Aynı kabuk büyük dokunmatik ekranlarda kendini uyarlar (`K1.05`). Bu bölüm onu okul
 tahtaları ve tabletler için tam ürüne dönüştürür (`DR5.15`).
 - [~] T1.01 1920x1080 yatay akıllı tahta düzeni QEMU'da (`scripts/qemu-tahta.sh`; CI 49611241143 sürüyor).
-- [ ] T1.02 `amd64` imaj: x86 akıllı tahta bilgisayarları (UEFI + Secure Boot araştırması), aynı kök dosya sistemi (`A2.27`).
+- [~] T1.02 `amd64` imaj: x86 akıllı tahta bilgisayarları ve tabletler için önyüklenebilir GPT + `systemd-boot` UEFI disk imajı (`cihazlar/amd64-uefi`, `scripts/qemu-uefi-test.sh`) ve hızlı KVM öykünücüsü (`cihazlar/qemu-amd64`), aynı kök dosya sistemi (`A2.27`; CI doğrulaması sürüyor, Secure Boot araştırması ayrı).
 - [ ] T1.03 (C) Tahta dokunmatik çerçeveleri (IR/kapasitif): çoklu dokunma (≥ 10–20 nokta), kalibrasyon aracı (`SY7.04`),
   avuç içi reddi; Türkiye okullarındaki etkileşimli tahta donanım envanteri.
 - [ ] T1.04 Kalem girişi (tablet ve tahta): basınç, eğim, silgi ucu; düşük gecikmeli çizim ve beyaz tahta uygulaması.

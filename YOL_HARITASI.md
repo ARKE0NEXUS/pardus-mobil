@@ -40,7 +40,9 @@ cihaz ailesini çalıştırır; kapalı Android sürücü köprüleri (Halium) k
 - [ ] Çoklu SoC ana hat çekirdek matrisi (`A3.02`), `U-Boot`/`lk2nd` açık önyükleyici (`A3.03`)
 - [ ] Ana hat kamera (`libcamera` SoftISP + GPU debayering: `A3.04`) ve `qcom-venus`/`iris` video
 - [ ] Yeni ana hat aileleri: Fairphone 4/5 (`sm7225`/`qcm6490`), `sm8250` (Poco F3, Xiaomi Pad 5),
-      `sm7125` (`miatoll` ana hat portu), `msm8953`, PinePhone Pro / Librem 5, `amd64` akıllı tahta
+      `sm7125` (`miatoll` ana hat portu), `msm8953`, PinePhone Pro / Librem 5
+- [~] `x86_64` (`amd64`) desteği: hızlı KVM öykünücüsü (`qemu-amd64`) ve tablet/dizüstü/akıllı tahta
+      için önyüklenebilir GPT + `systemd-boot` UEFI disk imajı (`amd64-uefi`, `growpart`, `qemu-uefi-test.sh`; CI doğrulaması sürüyor)
 - [ ] Arşivlenen Halium iskeletinin depodan temizlenmesi (`A3.10`; ön çalışma arşivi: `docs/KADEME4-HALIUM.md`)
 - [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
 

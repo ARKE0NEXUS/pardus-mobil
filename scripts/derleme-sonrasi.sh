@@ -8,8 +8,9 @@
 # Kullanım: sudo ./scripts/derleme-sonrasi.sh [--ekransiz]
 set -uo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/qemu"
-IMAJ="$CIKTI/pardusm-qemu-rootfs.img"
+CIHAZ="${PARDUSM_CIHAZ:-qemu}"
+CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/$CIHAZ"
+IMAJ="$CIKTI/pardusm-$CIHAZ-rootfs.img"
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo $0"; exit 1; }
 [ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ"; exit 1; }
 

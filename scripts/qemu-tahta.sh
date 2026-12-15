@@ -8,8 +8,9 @@
 # Kullanım: ./scripts/qemu-tahta.sh [hedef-klasör]
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/qemu"
-IMAJ="$CIKTI/pardusm-qemu-rootfs.img"
+CIHAZ="${PARDUSM_CIHAZ:-qemu}"
+CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/$CIHAZ"
+IMAJ="$CIKTI/pardusm-$CIHAZ-rootfs.img"
 HEDEF="${1:-$KOK/tanitim/ekranlar}"
 SURE="${PARDUSM_TEST_SURE:-1200}"
 GEN="${PARDUSM_TAHTA_GEN:-1920}"
@@ -30,10 +31,18 @@ mkdir -p "$HEDEF"
 : > "$GUNLUK"
 
 HIZLANDIRMA=(-cpu max)
-[ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+if [ "$CIHAZ" = qemu-amd64 ]; then
+    QEMU_BIN=qemu-system-x86_64
+    MAKINE=(-M q35)
+    [ "$(uname -m)" = "x86_64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+else
+    QEMU_BIN=qemu-system-aarch64
+    MAKINE=(-M virt)
+    [ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+fi
 
-qemu-system-aarch64 \
-    -M virt "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
+"$QEMU_BIN" \
+    "${MAKINE[@]}" "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
     -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
     -append "$(cat "$CIKTI/cmdline.txt")" \
     -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \

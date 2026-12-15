@@ -1,0 +1,12 @@
+Package: pardusm-cihaz-qemu-amd64
+Version: 0.1.0
+Architecture: all
+Maintainer: Pardus Mobil <depo@pardusm.invalid>
+Section: misc
+Priority: optional
+Depends: pardusm-temel, linux-image-amd64, spice-vdagent, qemu-guest-agent, wlrctl, libgl1-mesa-dri
+Conflicts: pardusm-cihaz-qemu, pardusm-cihaz-amd64-uefi
+Description: Pardus Mobil cihaz uyarlaması: QEMU x86_64 (KVM)
+ QEMU x86_64 (q35 + KVM) sanal makinesi için ana hat amd64 çekirdeği, Mesa
+ çizici ve misafir test araçları (qemu-guest-agent, wlrctl, pardusm-durum).
+ 3B hızlandırma olmayan CI ortamında GTK4 uygulamaları Cairo ile çizilir.

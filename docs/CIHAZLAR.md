@@ -9,8 +9,10 @@ Simgeler: ✅ çalışıyor · ⚠️ kısmen / ek ayarla · ❌ çalışmıyor 
 
 | Cihaz | Aile | İmaj | Açılış + Phosh | Dokunmatik | Wi-Fi | Mobil veri | Arama | SMS | Ses | Kamera | Durum |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| QEMU sanal telefon | qemu | `sudo ./build.sh qemu` | ✅ | — | — | — | — | — | — | — | Phosh açılıyor; otomatik testte. Pardus Mobil kabuğu sınamaları (kilit, ana ekran, uygulama açma, hareket) sürüyor |
+| QEMU sanal telefon (`arm64`) | qemu | `sudo ./build.sh qemu` | ✅ | — | — | — | — | — | — | — | Phosh açılıyor; otomatik testte. Pardus Mobil kabuğu sınamaları (kilit, ana ekran, uygulama açma, hareket) sürüyor |
 | QEMU akıllı tahta (1920x1080) | qemu | `scripts/qemu-tahta.sh` | ⏳ | — | — | — | — | — | — | — | Kabuğun yatay büyük ekran düzeni; sınama sürüyor |
+| QEMU sanal cihaz (`x86_64` KVM) | qemu-amd64 | `sudo ./build.sh qemu-amd64` | ⏳ | — | — | — | — | — | — | — | Hızlı geliştirme ve CI öykünücüsü (`PARDUSM_CIHAZ=qemu-amd64`); ilk CI sınaması bekleniyor |
+| x86_64 UEFI tablet / dizüstü / akıllı tahta (ETAP) | amd64-uefi | `sudo ./build.sh amd64-uefi` | ⏳ | ⏳ | ⏳ | — | — | — | ⏳ | ⏳ | GPT + 512 MB FAT32 EFI (`systemd-boot`) + ilk açılışta `growpart` genişletme; OVMF + gerçek donanım sınaması bekleniyor (`cihazlar/amd64-uefi/KURULUM.md`) |
 | OnePlus 6 (enchilada) | sdm845 | `sudo ./build.sh sdm845` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
 | OnePlus 6T (fajita) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
 | Poco F1 (beryllium) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |

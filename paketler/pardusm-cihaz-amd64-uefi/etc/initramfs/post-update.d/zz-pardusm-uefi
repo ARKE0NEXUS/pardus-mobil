@@ -1,0 +1,4 @@
+#!/bin/sh
+# initramfs yenilenince EFI sistem bölümündeki initrd.img dosyasını yenile.
+set -e
+PARDUSM_KVER="$1" exec /usr/sbin/pardusm-uefi-guncelle

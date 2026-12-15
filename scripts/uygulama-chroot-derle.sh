@@ -14,6 +14,7 @@ set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
 source "$KOK/config/pardusm.conf"
+MIMARI="${PARDUSM_MIMARI:-$MIMARI}"
 CIKTI="${1:?çıktı dizini}"; shift
 ADLAR=("$@")
 if [ ${#ADLAR[@]} -eq 0 ]; then
@@ -34,7 +35,7 @@ CIKTI="$(cd "$CIKTI" && pwd)"
 # layer-shell-qt (kabuk). Hepsi Pardus deposundan.
 DERLEME_PAKETLERI="cargo,rustc,gcc,g++,cmake,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev,qt6-base-dev,qt6-wayland-dev,liblayershellqtinterface-dev,libwayland-dev,libpam0g-dev"
 
-bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
+PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
 ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")
 D_DEPO="${DERLEME_AYNASI:+$DERLEME_AYNASI/pardus}"; D_DEPO="${D_DEPO:-$DEPO}"
 
@@ -116,7 +117,7 @@ for AD in "$@"; do
 done
 SH
 
-echo ">> Pardus 25 arm64 derleme chroot'u: ${ADLAR[*]}"
+echo ">> Pardus 25 $MIMARI derleme chroot'u: ${ADLAR[*]}"
 mmdebstrap \
     --architectures="$MIMARI" \
     --variant=apt \

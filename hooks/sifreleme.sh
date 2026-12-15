@@ -61,11 +61,13 @@ for d in *; do
 done
 KANCA
 
-if [ "$CIHAZ" = qemu ]; then
-    for m in virtio_gpu virtio_input evdev; do
-        grep -qx "$m" /etc/initramfs-tools/modules 2>/dev/null || echo "$m" >> /etc/initramfs-tools/modules
-    done
-fi
+case "$CIHAZ" in
+    qemu|qemu-*)
+        for m in virtio_gpu virtio_input evdev; do
+            grep -qx "$m" /etc/initramfs-tools/modules 2>/dev/null || echo "$m" >> /etc/initramfs-tools/modules
+        done
+        ;;
+esac
 
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef \

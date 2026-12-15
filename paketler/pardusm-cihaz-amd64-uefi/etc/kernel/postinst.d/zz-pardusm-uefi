@@ -1,0 +1,5 @@
+#!/bin/sh
+# Çekirdek kurulunca/güncellenince EFI sistem bölümündeki çekirdeği yenile.
+set -e
+[ -f "/boot/initrd.img-$1" ] || exit 0
+PARDUSM_KVER="$1" exec /usr/sbin/pardusm-uefi-guncelle

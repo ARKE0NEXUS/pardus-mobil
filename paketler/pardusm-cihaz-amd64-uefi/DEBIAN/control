@@ -1,0 +1,16 @@
+Package: pardusm-cihaz-amd64-uefi
+Version: 0.1.0
+Architecture: all
+Maintainer: Pardus Mobil <depo@pardusm.invalid>
+Section: misc
+Priority: optional
+Depends: pardusm-temel, linux-image-amd64, linux-base, systemd-boot-efi, dosfstools,
+ cloud-guest-utils, fdisk, firmware-linux, firmware-iwlwifi, firmware-amd-graphics,
+ firmware-intel-graphics, firmware-realtek, mesa-vulkan-drivers, mesa-va-drivers,
+ libgl1-mesa-dri, intel-media-va-driver, systemd-zram-generator
+Conflicts: pardusm-cihaz-qemu, pardusm-cihaz-qemu-amd64
+Description: Pardus Mobil cihaz uyarlaması: x86_64 UEFI tablet, dizüstü ve akıllı tahta
+ Standart UEFI (64-bit) x86_64 tablet, dokunmatik dizüstü ve okul akıllı
+ tahtaları (ETAP) için ana hat amd64 çekirdeği, systemd-boot önyükleyici
+ kancası (önceki çekirdek yedek girdisiyle), Intel/AMD/Wi-Fi firmware'leri,
+ Mesa Vulkan/VA-API donanım hızlandırma, GPT bölüm büyütme ve zram.

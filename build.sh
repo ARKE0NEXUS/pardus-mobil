@@ -118,12 +118,20 @@ if [ "$SIFRELI" = 1 ] && [ "$CIKTI_TURU" = halium ]; then
 fi
 ARACLAR=(mmdebstrap mkfs.ext4 curl dpkg-deb)
 if [ "$SIFRELI" = 1 ]; then ARACLAR+=(cryptsetup); fi
+if [ "$CIKTI_TURU" = uefi ]; then ARACLAR+=(mkfs.vfat mmd mcopy sfdisk); fi
 for arac in "${ARACLAR[@]}"; do
     command -v "$arac" >/dev/null || { echo "HATA: '$arac' yok. Önce: sudo ./scripts/hazirla.sh"; exit 1; }
 done
-if [ "$(dpkg --print-architecture)" != "$MIMARI" ] && [ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]; then
-    echo "HATA: arm64 öykünmesi (binfmt qemu-aarch64) kayıtlı değil. Önce: sudo ./scripts/hazirla.sh"
-    exit 1
+if [ "$(dpkg --print-architecture)" != "$MIMARI" ]; then
+    case "$MIMARI" in
+        arm64) BINFMT=qemu-aarch64 ;;
+        amd64) BINFMT=qemu-x86_64 ;;
+        *) BINFMT="qemu-$MIMARI" ;;
+    esac
+    [ -e "/proc/sys/fs/binfmt_misc/$BINFMT" ] || {
+        echo "HATA: $MIMARI öykünmesi (binfmt $BINFMT) kayıtlı değil. Önce: sudo ./scripts/hazirla.sh"
+        exit 1
+    }
 fi
 
 # ---------------------------------------------------------------------------
@@ -158,8 +166,8 @@ printf '%s\n' "${DERLEME_KAYNAKLARI[@]}"
 
 # ---------------------------------------------------------------------------
 adim "2/6 Pardus imza anahtarı ve paket listesi doğrulama"
-bash "$KOK/scripts/indeks-guncelle.sh"
-DIZIN_INDEKS="$PARDUSM_VERI/indeks"
+PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/indeks-guncelle.sh"
+DIZIN_INDEKS="$PARDUSM_VERI/indeks/$MIMARI"
 TUM_PAKETLER="$DIZIN_INDEKS/tum.txt"
 
 PARDUS_ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")
@@ -289,7 +297,7 @@ fi
 echo "Çekirdek: $KVER"
 # Önceki derlemenin çıktılarını sil. DİKKAT: $KOK_IMAJ de $CIKTI içinde ve şu an
 # bağlı; "*.img" gibi geniş bir desen onu da silerdi (tests/build-test.sh denetler).
-rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/pardusm-"$CIHAZ"-{boot,dtbo,vbmeta}.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \
+rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/pardusm-"$CIHAZ"-{boot,dtbo,vbmeta,disk}.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \
       "$CIKTI"/cmdline.txt "$CIKTI"/SHA256SUMS "$CIKTI"/kaynak-paketler.txt
 # GPL: imaja giren her kaynak paketin adı ve sürümü (docs/KAYNAK-KODU.md)
 chroot "$ROOTFS" dpkg-query -W -f='${source:Package} ${source:Version}\n' | sort -u > "$CIKTI/kaynak-paketler.txt"
@@ -318,6 +326,32 @@ case "$CIKTI_TURU" in
                 echo "       initramfs'i küçültün (/etc/initramfs-tools/conf.d, MODULES=list)."
             fi
         done
+        ;;
+    uefi)
+        # UEFI (systemd-boot): 512 MB FAT32 EFI Sistem Bölümü (ESP) imajı hazırla
+        mkdir -p "$ROOTFS/boot/efi"
+        grep -q 'PARDUSM-EFI' "$ROOTFS/etc/fstab" 2>/dev/null \
+            || printf 'LABEL=PARDUSM-EFI\t/boot/efi\tvfat\tumask=0077,nofail\t0\t2\n' >> "$ROOTFS/etc/fstab"
+        case "$MIMARI" in
+            amd64) EFI_AD=BOOTX64.EFI; SD_EFI="$ROOTFS/usr/lib/systemd/boot/efi/systemd-bootx64.efi" ;;
+            arm64) EFI_AD=BOOTAA64.EFI; SD_EFI="$ROOTFS/usr/lib/systemd/boot/efi/systemd-bootaa64.efi" ;;
+            *) echo "HATA: UEFI için desteklenmeyen mimari: $MIMARI"; exit 1 ;;
+        esac
+        [ -f "$SD_EFI" ] || { echo "HATA: systemd-boot EFI ikilisi yok: $SD_EFI"; exit 1; }
+        ESP_IMAJ="$IS/esp.img"
+        rm -f "$ESP_IMAJ"
+        truncate -s 512M "$ESP_IMAJ"
+        mkfs.vfat -F 32 -n PARDUSM-EFI "$ESP_IMAJ" >/dev/null
+        mmd -i "$ESP_IMAJ" ::/EFI ::/EFI/BOOT ::/EFI/systemd ::/loader ::/loader/entries ::/pardusm
+        mcopy -i "$ESP_IMAJ" "$SD_EFI" "::/EFI/BOOT/$EFI_AD"
+        mcopy -i "$ESP_IMAJ" "$SD_EFI" "::/EFI/systemd/$(basename "$SD_EFI")"
+        mcopy -i "$ESP_IMAJ" "$VMLINUZ" ::/pardusm/vmlinuz
+        mcopy -i "$ESP_IMAJ" "$INITRD" ::/pardusm/initrd.img
+        printf 'default pardusm.conf\ntimeout 3\nconsole-mode max\neditor no\n' > "$IS/loader.conf"
+        printf 'title   Pardus Mobil (%s)\nlinux   /pardusm/vmlinuz\ninitrd  /pardusm/initrd.img\noptions %s\n' \
+            "$KVER" "$CEKIRDEK_KOMUT" > "$IS/pardusm.conf"
+        mcopy -i "$ESP_IMAJ" "$IS/loader.conf" ::/loader/loader.conf
+        mcopy -i "$ESP_IMAJ" "$IS/pardusm.conf" ::/loader/entries/pardusm.conf
         ;;
     halium)
         # Değiştirilmeden: imzalı/doğrulanmış Droidian paketinin imajları
@@ -388,10 +422,45 @@ fi
 
 # ---------------------------------------------------------------------------
 adim "6/6 Cihaza özel çıktı ($CIKTI_TURU)"
-if [ "$CIKTI_TURU" = "android" ]; then
-    command -v img2simg >/dev/null || { echo "HATA: img2simg yok. sudo ./scripts/hazirla.sh"; exit 1; }
-    # fastboot için seyrek (sparse) biçim; ham imaj yer kaplamasın diye silinir
-    img2simg "$KOK_IMAJ" "$CIKTI/pardusm-$CIHAZ-rootfs.simg"
+case "$CIKTI_TURU" in
+    android)
+        command -v img2simg >/dev/null || { echo "HATA: img2simg yok. sudo ./scripts/hazirla.sh"; exit 1; }
+        # fastboot için seyrek (sparse) biçim; ham imaj yer kaplamasın diye silinir
+        img2simg "$KOK_IMAJ" "$CIKTI/pardusm-$CIHAZ-rootfs.simg"
+        ;;
+    uefi)
+        # Önyüklenebilir GPT disk imajı: 1 MiB GPT + 512 MiB FAT32 ESP + ext4 kök + 1 MiB yedek GPT
+        KOK_BAYT=$(stat -c %s "$KOK_IMAJ")
+        KOK_MB=$(( (KOK_BAYT + 1048575) / 1048576 ))
+        ESP_BAS_MB=1
+        ESP_BOY_MB=512
+        KOK_BAS_MB=$((ESP_BAS_MB + ESP_BOY_MB))
+        TOPLAM_MB=$((KOK_BAS_MB + KOK_MB + 1))
+        DISK_IMAJ="$CIKTI/pardusm-$CIHAZ-disk.img"
+        rm -f "$DISK_IMAJ"
+        truncate -s "${TOPLAM_MB}M" "$DISK_IMAJ"
+        dd if="$IS/esp.img" of="$DISK_IMAJ" bs=1M seek="$ESP_BAS_MB" conv=notrunc status=none
+        if [ "$SIFRELI" = 1 ]; then
+            dd if="$KOK_IMAJ" of="$DISK_IMAJ" bs=1M seek="$KOK_BAS_MB" conv=notrunc status=none
+        else
+            dd if="$KOK_IMAJ" of="$DISK_IMAJ" bs=1M seek="$KOK_BAS_MB" conv=notrunc,sparse status=none
+        fi
+        case "$MIMARI" in
+            amd64) KOK_GPT_TUR=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709 ;;
+            arm64) KOK_GPT_TUR=B921B045-1DF0-41C3-AF44-4C6F280D3FAE ;;
+            *) KOK_GPT_TUR=0FC63DAF-8483-4772-8E79-3D69D8477DE4 ;;
+        esac
+        sfdisk --no-reread --no-tell-kernel "$DISK_IMAJ" >/dev/null <<GPT
+label: gpt
+unit: sectors
+first-lba: 2048
+start=$((ESP_BAS_MB * 2048)), size=$((ESP_BOY_MB * 2048)), type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="PARDUSM-EFI"
+start=$((KOK_BAS_MB * 2048)), size=$((KOK_MB * 2048)), type=$KOK_GPT_TUR, name="pardusm-root"
+GPT
+        echo "UEFI disk imajı: $DISK_IMAJ (${TOPLAM_MB} MB: ${ESP_BOY_MB} MB EFI + ${KOK_MB} MB kök)"
+        ;;
+esac
+if [ "$CIKTI_TURU" = android ] || [ "$CIKTI_TURU" = uefi ]; then
     rm -f "$KOK_IMAJ"
 fi
 ( cd "$CIKTI" && sha256sum -- * > SHA256SUMS.yeni && mv SHA256SUMS.yeni SHA256SUMS )

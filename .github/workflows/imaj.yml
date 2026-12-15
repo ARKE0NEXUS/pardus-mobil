@@ -1,8 +1,10 @@
 name: İmaj
 
-# Pardus Mobil imajını GitHub'ın yerel arm64 sunucusunda (öykünmesiz) derler.
-# qemu için ayrıca: tek açılışta QEMU testi + gerçek ekran görüntüleri,
-# Türkçe denetimi ve 4K tanıtım videosu. Elle tetiklenir (Actions → İmaj).
+# Pardus Mobil imajını hedef mimarinin yerel GitHub sunucusunda (arm64 ya da x86_64,
+# öykünmesiz) derler. qemu / qemu-amd64 için: tek açılışta QEMU testi + gerçek ekran
+# görüntüleri, Türkçe denetimi ve isteğe bağlı 4K tanıtım videosu. amd64-uefi için:
+# önyüklenebilir GPT + systemd-boot disk imajı + OVMF UEFI açılış testi.
+# Elle tetiklenir (Actions → İmaj).
 # Not: Depo imza anahtarı her çalışmada geçici üretilir; bu imajlar deneme
 # içindir, dağıtım için değil (docs/DEPO-ANAHTARI.md).
 
@@ -10,27 +12,29 @@ on:
   workflow_dispatch:
     inputs:
       cihaz:
-        description: "Cihaz: qemu, sdm845 ya da halium-miatoll (deneysel)"
+        description: "Cihaz: qemu, qemu-amd64, amd64-uefi, sdm845 ya da halium-miatoll (arşiv)"
         default: qemu
         type: choice
-        options: [qemu, sdm845, halium-miatoll]
+        options: [qemu, qemu-amd64, amd64-uefi, sdm845, halium-miatoll]
       sifreli:
         description: "LUKS disk şifrelemesi (deneysel; PARDUSM_SIFRELI=1)"
         type: boolean
         default: false
       kabuk:
-        description: "Açılışta deneysel Pardus Mobil kabuğu (Phosh yedekte; kilit ekranı yok)"
+        description: "Açılışta Pardus Mobil kabuğu (Phosh yedekte)"
         type: boolean
         default: false
       video:
-        description: "Tanıtım videosu üret (yalnızca qemu)"
+        description: "Tanıtım videosu üret (yalnızca qemu / qemu-amd64)"
         type: boolean
         default: true
 
 jobs:
   uygulamalar:
-    name: Uygulamalar arm64 (Pardus 25 chroot, internetsiz)
-    runs-on: ubuntu-24.04-arm
+    name: Uygulamalar ${{ (inputs.cihaz == 'qemu-amd64' || inputs.cihaz == 'amd64-uefi') && 'amd64' || 'arm64' }} (Pardus 25 chroot, internetsiz)
+    runs-on: ${{ (inputs.cihaz == 'qemu-amd64' || inputs.cihaz == 'amd64-uefi') && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    env:
+      PARDUSM_MIMARI: ${{ (inputs.cihaz == 'qemu-amd64' || inputs.cihaz == 'amd64-uefi') && 'amd64' || 'arm64' }}
     steps:
       - uses: actions/checkout@v5
       - name: Araçlar
@@ -54,7 +58,9 @@ jobs:
   imaj:
     name: İmaj (${{ inputs.cihaz }}${{ inputs.sifreli && ', şifreli' || '' }}${{ inputs.kabuk && ', kabuk' || '' }})
     needs: uygulamalar
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ (inputs.cihaz == 'qemu-amd64' || inputs.cihaz == 'amd64-uefi') && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    env:
+      PARDUSM_MIMARI: ${{ (inputs.cihaz == 'qemu-amd64' || inputs.cihaz == 'amd64-uefi') && 'amd64' || 'arm64' }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
@@ -67,9 +73,14 @@ jobs:
       - name: Araçlar
         run: |
           sudo apt-get update
+          if [ "$PARDUSM_MIMARI" = amd64 ]; then
+            QEMU_PKT="qemu-system-x86 ovmf mtools fdisk"
+          else
+            QEMU_PKT="qemu-system-arm"
+          fi
           sudo apt-get install -y --no-install-recommends \
             mmdebstrap reprepro gnupg curl ca-certificates xz-utils zstd e2fsprogs dosfstools \
-            dpkg-dev android-sdk-libsparse-utils qemu-system-arm cryptsetup-bin \
+            dpkg-dev android-sdk-libsparse-utils $QEMU_PKT cryptsetup-bin \
             ipxe-qemu python3 python3-pil ffmpeg fonts-ubuntu librsvg2-bin
           uname -m; nproc; free -h; df -h / /mnt 2>/dev/null || true
           ls -l /dev/kvm 2>/dev/null || echo "KVM yok: QEMU testi yazılım öykünmesiyle"
@@ -92,13 +103,16 @@ jobs:
       - name: İmajı derle
         run: sudo -E env PARDUSM_GEREKEN_GB=6 PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} PARDUSM_KABUK=${{ inputs.kabuk && 1 || 0 }} bash build.sh "${{ inputs.cihaz }}"
       - name: QEMU testi, ekran görüntüleri, Türkçe denetimi
-        if: inputs.cihaz == 'qemu'
-        run: sudo -E bash scripts/derleme-sonrasi.sh
+        if: inputs.cihaz == 'qemu' || inputs.cihaz == 'qemu-amd64'
+        run: sudo -E env PARDUSM_CIHAZ="${{ inputs.cihaz }}" bash scripts/derleme-sonrasi.sh
+      - name: UEFI (OVMF + systemd-boot + GPT) testi ve Türkçe denetimi
+        if: inputs.cihaz == 'amd64-uefi'
+        run: sudo -E env PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} bash scripts/qemu-uefi-test.sh
       - name: Tanıtım videosu
-        if: always() && inputs.cihaz == 'qemu' && inputs.video
+        if: always() && (inputs.cihaz == 'qemu' || inputs.cihaz == 'qemu-amd64') && inputs.video
         run: |
           # Pardus 25 duvar kâğıdı (renkler ve arka plan) doğrudan Pardus deposundan
-          F=$(zcat /srv/pardusm/indeks/yirmibes-main.gz | awk '$0=="Package: pardus-wallpaper-25-0"{f=1} f&&/^Filename:/{print $2; exit}')
+          F=$(zcat "/srv/pardusm/indeks/${PARDUSM_MIMARI}/yirmibes-main.gz" | awk '$0=="Package: pardus-wallpaper-25-0"{f=1} f&&/^Filename:/{print $2; exit}')
           curl -fsSL "https://depopardus.itu.edu.tr/pardus/$F" -o /tmp/duvar.deb && dpkg-deb -x /tmp/duvar.deb /tmp/duvar
           export PARDUSM_DUVAR=/tmp/duvar/usr/share/backgrounds/pardus25-0_default-dark.svg
           python3 tanitim/video.py
@@ -116,7 +130,7 @@ jobs:
           done
           ls -la video tanitim/cikti/pardusm-tanitim-4k.mp4
       - uses: actions/upload-artifact@v7
-        if: always() && inputs.cihaz == 'qemu' && inputs.video
+        if: always() && (inputs.cihaz == 'qemu' || inputs.cihaz == 'qemu-amd64') && inputs.video
         with:
           name: pardusm-video-1080p
           path: video/
@@ -132,7 +146,10 @@ jobs:
           mkdir -p video4k && cp tanitim/cikti/pardusm-tanitim-4k.mp4 video4k/ 2>/dev/null || true
           if [ "${{ inputs.cihaz }}" = sdm845 ]; then
             sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-sdm845-imajlar.tar.zst *.simg *.img SHA256SUMS" || true
-          elif [ "${{ inputs.cihaz }}" != qemu ]; then
+          elif [ "${{ inputs.cihaz }}" = amd64-uefi ]; then
+            cp cihazlar/amd64-uefi/KURULUM.md sonuc/ 2>/dev/null || true
+            sudo sh -c "cd $C && tar --sparse -c --zstd -f $PWD/sonuc/pardusm-amd64-uefi-imajlar.tar.zst *.img SHA256SUMS" || true
+          elif [ "${{ inputs.cihaz }}" != qemu ] && [ "${{ inputs.cihaz }}" != qemu-amd64 ]; then
             sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-${{ inputs.cihaz }}-imajlar.tar.zst *.img SHA256SUMS" || true
           fi
           sudo chown -R "$(id -un):" sonuc; ls -la sonuc
@@ -143,7 +160,7 @@ jobs:
           path: sonuc/
           retention-days: 14
       - uses: actions/upload-artifact@v7
-        if: always() && inputs.cihaz == 'qemu' && inputs.video
+        if: always() && (inputs.cihaz == 'qemu' || inputs.cihaz == 'qemu-amd64') && inputs.video
         with:
           name: pardusm-video-4k
           path: video4k/

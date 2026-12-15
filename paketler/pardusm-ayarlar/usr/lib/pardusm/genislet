@@ -10,6 +10,27 @@
 set -eu
 
 kaynak=$(findmnt -no SOURCE /)
+bolum="$kaynak"
+case "$kaynak" in
+    /dev/mapper/*)
+        ad=${kaynak#/dev/mapper/}
+        if command -v cryptsetup >/dev/null && cryptsetup status "$ad" 2>/dev/null | grep -q 'type: *LUKS'; then
+            durum=$(cryptsetup status "$ad")
+            aygit=$(printf '%s\n' "$durum" | awk '$1 == "device:" {print $2}')
+            bolum="$aygit"
+        fi
+        ;;
+esac
+
+# GPT disk imajlarında (ör. amd64-uefi USB/SSD): önce kök bölümü diskin sonuna büyüt
+if command -v growpart >/dev/null 2>&1 && [ -b "$bolum" ]; then
+    ust=$(lsblk -no PKNAME "$bolum" 2>/dev/null | head -n1)
+    no=$(lsblk -no PARTN "$bolum" 2>/dev/null | head -n1)
+    if [ -n "$ust" ] && [ -n "$no" ]; then
+        growpart "/dev/$ust" "$no" >/dev/null 2>&1 || [ $? -eq 1 ] || true
+    fi
+fi
+
 case "$kaynak" in
     /dev/mapper/*)
         ad=${kaynak#/dev/mapper/}

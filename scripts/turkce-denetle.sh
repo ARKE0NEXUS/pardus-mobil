@@ -7,21 +7,34 @@ set -uo pipefail
 HEDEF="${1:?kök dizin ya da .img dosyası}"
 BAGLANDI=""
 ESLEME=""
+LOOP=""
+temizle() {
+    [ -z "$BAGLANDI" ] || { umount "$BAGLANDI" 2>/dev/null || true; rmdir "$BAGLANDI" 2>/dev/null || true; }
+    [ -z "$ESLEME" ] || cryptsetup close "$ESLEME" 2>/dev/null || true
+    [ -z "$LOOP" ] || losetup -d "$LOOP" 2>/dev/null || true
+}
 if [ -f "$HEDEF" ]; then
+    trap temizle EXIT
     K=$(mktemp -d)
     AYGIT="$HEDEF"; SECENEK=loop,ro
-    if [ "$(head -c 4 "$HEDEF")" = "LUKS" ]; then
+    if [ "$(blkid -o value -s PTTYPE "$HEDEF" 2>/dev/null || true)" = "gpt" ]; then
+        # GPT disk imajı (ör. amd64-uefi): 2. bölüm kök dosya sistemidir
+        LOOP=$(losetup -fP --show --read-only "$HEDEF") || { echo "HATA: GPT imaj loop'a bağlanamadı"; exit 1; }
+        udevadm settle 2>/dev/null || sleep 1
+        [ -b "${LOOP}p2" ] || { echo "HATA: GPT imajda 2. bölüm (${LOOP}p2) yok"; exit 1; }
+        AYGIT="${LOOP}p2"; SECENEK=ro
+    fi
+    if [ "$(head -c 4 "$AYGIT" | tr -d '\0')" = "LUKS" ]; then
         # Şifreli imaj (PARDUSM_SIFRELI=1): varsayılan parolayla salt okunur aç
         KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
         PAROLA="$(sed -n 's/^PAROLA=//p' "$KOK/config/pardusm.conf" | tr -d '"')"
         ESLEME="pardusm_denetim_$$"
-        printf '%s' "$PAROLA" | cryptsetup open --readonly --key-file=- "$HEDEF" "$ESLEME" \
+        printf '%s' "$PAROLA" | cryptsetup open --readonly --key-file=- "$AYGIT" "$ESLEME" \
             || { echo "HATA: şifreli imaj açılamadı"; exit 1; }
         AYGIT="/dev/mapper/$ESLEME"; SECENEK=ro
     fi
     mount -o "$SECENEK" "$AYGIT" "$K" || { echo "HATA: $HEDEF bağlanamadı"; exit 1; }
     BAGLANDI="$K"
-    trap 'umount "$BAGLANDI"; rmdir "$BAGLANDI"; [ -z "$ESLEME" ] || cryptsetup close "$ESLEME"' EXIT
 else
     K="$HEDEF"
 fi

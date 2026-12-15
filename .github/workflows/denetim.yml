@@ -12,7 +12,7 @@ jobs:
       - name: Araçlar
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: build.sh durağan denetimleri
-        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh && bash tests/yardimci-test.sh
+        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh && bash tests/yardimci-test.sh && bash tests/uefi-test.sh
       - name: shellcheck
         run: shellcheck -S warning -x build.sh hooks/*.sh scripts/*.sh tests/*.sh
       - name: Paket betikleri (sh/bash söz dizimi)
@@ -165,7 +165,7 @@ jobs:
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
           bash scripts/depo-hazirla.sh
-      - name: Bağımlılık denetimi (Pardus 25 arm64 indeksine karşı)
+      - name: Bağımlılık denetimi (Pardus 25 arm64 ve amd64 indekslerine karşı)
         run: bash scripts/paket-derle.sh --kontrol
       - name: Paket testleri
         run: bash tests/paket-test.sh

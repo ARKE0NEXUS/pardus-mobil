@@ -50,7 +50,7 @@ Depo: `ARKE0NEXUS/pardus-mobil`. Araç: `gh` (oturum açık olmalı).
 | İş akışı | Ne zaman | Ne yapar |
 |---|---|---|
 | `denetim.yml` | her gönderimde | shellcheck, paket testleri, Rust uygulamaları, **kabuk (Debian 13)**, arm64 Pardus chroot paketleri |
-| `imaj.yml` | elle | imaj derler; `cihaz=qemu` ise QEMU sınamaları + ekran görüntüleri. Girdiler: `cihaz` (qemu/sdm845/halium-miatoll), `sifreli`, `kabuk`, `video` |
+| `imaj.yml` | elle | hedef mimarinin yerel sunucusunda (`arm64` / `x86_64`) imaj derler; `qemu`/`qemu-amd64` için QEMU sınamaları + ekran görüntüleri, `amd64-uefi` için OVMF UEFI + GPT testi. Girdiler: `cihaz` (`qemu`/`qemu-amd64`/`amd64-uefi`/`sdm845`/`halium-miatoll`), `sifreli`, `kabuk`, `video` |
 | `cekirdek.yml` | elle | kendi sdm845 çekirdeğimizi kaynaktan derler (`scripts/cekirdek-derle.sh`) |
 | `video.yml` | elle | tanıtım videosu |
 
@@ -94,7 +94,8 @@ QEMU sonucu (`pardusm-qemu-sonuc`) içindeki ekranlar **açılıp gözle bakılm
 |---|---|---|
 | Kabuk 0.4.0 QEMU sınaması | İmaj 49605173048: **kilit (yanlış PIN açmaz, doğru açar), ana ekran (25 uygulama), dokunarak uygulama açma GEÇTİ**; durum çubuğu hazır; **gezinme fırlatması karar üretmedi** | gezinmeye basma/bırakma günlüğü eklendi (GL3.04): yeni QEMU çalışmasında `PARDUSM-GEZINME bırakıldı` satırına bak |
 | Kendi sdm845 çekirdeğimiz | Çekirdek 49606637932: **derlendi** (6.12.117-pardusm-sdm845, OnePlus 6 aygıt ağacı var) | telefonda deneme (proje sahibi); imaja seçilebilir çekirdek olarak ekleme (A2.12) |
-| Kabuk 0.5.0 + akıllı tahta + gezinme tanısı | İmaj 49611241143: **kilit, ana ekran (25 uyg.), uygulama açma, `loginctl` yeniden kilit GEÇTİ**; 2 kök neden bulundu: (1) `gezinme` `basıldı` geldi ama `phoc` 22 px şeritten çıkınca `wl_pointer.leave` yolladığından `bırakıldı` gelmedi (`GL3.04`); (2) `qemu-tahta.sh`'de `/usr/share/phosh/phoc.ini` `Virtual-1`'i `720x1440` `scale=2`'ye zorladı | Her iki hata düzeltildi (`gezinme.cpp` `QTouchEvent`+`leaveEvent`, `qemu-tahta.sh` `/etc/phosh/phoc.ini` `1920x1080` `scale=1`); yeni QEMU çalışması doğrulanıyor |
+| Kabuk 0.5.0 + akıllı tahta + gezinme tanısı | İmaj 49611241143: **kilit, ana ekran (25 uyg.), uygulama açma, `loginctl` yeniden kilit GEÇTİ**; 2 kök neden bulundu: (1) `gezinme` `basıldı` geldi ama `phoc` 22 px şeritten çıkınca `wl_pointer.leave` yolladığından `bırakıldı` gelmedi (`GL3.04`); (2) `qemu-tahta.sh`'de `/usr/share/phosh/phoc.ini` `Virtual-1`'i `720x1440` `scale=2`'ye zorladı | Her iki hata düzeltildi (`gezinme.cpp` `QTouchEvent`+`leaveEvent`, `qemu-tahta.sh` `/etc/phosh/phoc.ini` `1920x1080` `scale=1`); İmaj 49621122884 doğrulanıyor |
+| x86_64 (amd64) altyapısı: `qemu-amd64` + `amd64-uefi` | Çoklu mimari depo (`arm64 amd64`), `pardusm-cihaz-qemu-amd64`, `pardusm-cihaz-amd64-uefi`, `build.sh` GPT+`systemd-boot` (512 MB ESP), `growpart` genişletme, `qemu-uefi-test.sh` (OVMF) ve `imaj.yml` x86_64 akışı eklendi | `Denetim` ve `imaj.yml` (`cihaz=qemu-amd64` ve `cihaz=amd64-uefi`) çalıştırılıp doğrulanacak |
 
 Derlemeler (Denetim) yeşil: kabuk 0.4.0 ve 0.5.0 Debian 13'te -Werror + clang-tidy temiz,
 Pardus 25 arm64 paketi internetsiz derleniyor (Denetim 49605172698, 49606884745).

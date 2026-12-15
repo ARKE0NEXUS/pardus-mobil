@@ -7,8 +7,9 @@
 #           ./scripts/qemu-test.sh --degerlendir <seri-günlük>   açmadan değerlendir
 # Ortam:    PARDUSM_TEST_SURE (sn, varsayılan 1200), PARDUSM_RAM (MB, varsayılan 1536)
 set -euo pipefail
-CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/qemu"
-IMAJ="$CIKTI/pardusm-qemu-rootfs.img"
+CIHAZ="${PARDUSM_CIHAZ:-qemu}"
+CIKTI="${PARDUSM_CIKTI:-/srv/pardusm/cikti}/$CIHAZ"
+IMAJ="$CIKTI/pardusm-$CIHAZ-rootfs.img"
 SURE="${PARDUSM_TEST_SURE:-1200}"
 GUNLUK="$CIKTI/test-seri.log"
 DEGERLENDIR=""
@@ -19,23 +20,30 @@ if [ "${1:-}" = "--degerlendir" ]; then
     [ -n "$SATIR" ] || { echo "HATA: $DEGERLENDIR içinde durum satırı yok"; tail -n 40 "$DEGERLENDIR"; exit 1; }
     BASLA=$(date +%s)
 else
-    [ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh qemu)"; exit 1; }
-    if [ "$(head -c 4 "$IMAJ")" = "LUKS" ]; then
+    [ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh $CIHAZ)"; exit 1; }
+    if [ "$(head -c 4 "$IMAJ" | tr -d '\0')" = "LUKS" ]; then
         echo "Şifreli imaj: disk parolası ekranda (unl0kr) girilir; ekransız test yapılamaz."
         echo "Bunun yerine: ./scripts/qemu-ekran.sh  (ya da sudo ./scripts/derleme-sonrasi.sh)"
         exit 1
     fi
-    command -v qemu-system-aarch64 >/dev/null || { echo "qemu-system-aarch64 yok: sudo ./scripts/hazirla.sh"; exit 1; }
+    HIZLANDIRMA=(-cpu max)
+    if [ "$CIHAZ" = qemu-amd64 ]; then
+        QEMU_BIN=qemu-system-x86_64
+        MAKINE=(-M q35)
+        [ "$(uname -m)" = "x86_64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+    else
+        QEMU_BIN=qemu-system-aarch64
+        MAKINE=(-M virt)
+        [ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
+    fi
+    command -v "$QEMU_BIN" >/dev/null || { echo "$QEMU_BIN yok: sudo ./scripts/hazirla.sh"; exit 1; }
 
     # İlk açılış genişletmesinin denenebilmesi için imaj dosyasını büyüt (seyrek: yer kaplamaz)
     [ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
 
-    HIZLANDIRMA=(-cpu max)
-    [ "$(uname -m)" = "aarch64" ] && [ -w /dev/kvm ] && HIZLANDIRMA=(-enable-kvm -cpu host)
-
     : > "$GUNLUK"
-    qemu-system-aarch64 \
-        -M virt "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
+    "$QEMU_BIN" \
+        "${MAKINE[@]}" "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
         -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
         -append "$(cat "$CIKTI/cmdline.txt")" \
         -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \

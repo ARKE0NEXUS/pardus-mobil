@@ -28,28 +28,33 @@ GECICI=$(mktemp -d); trap 'rm -rf "$GECICI"' EXIT
 
 # Bağımlılık kontrolü: Depends/Recommends içindeki her ad Pardus deposunda ya da
 # paketler/ altında olmalı ("a | b" gruplarında en az biri). Sürüm kısıtları atlanır.
-bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
-BILINEN="$GECICI/bilinen.txt"
-{ cat "$PARDUSM_VERI/indeks/tum.txt"
-  find "$KOK/paketler" -mindepth 2 -maxdepth 3 -path '*/DEBIAN/control' -exec sed -n 's/^Package: //p' {} +
+# Çoklu mimari: *-amd64* cihaz paketleri amd64 indeksine, ötekiler arm64 indeksine göre denetlenir.
+ORNEK_YEREL="$GECICI/yerel.txt"
+{ find "$KOK/paketler" -mindepth 2 -maxdepth 3 -path '*/DEBIAN/control' -exec sed -n 's/^Package: //p' {} +
   # Dış depolardan alınan paketler (dis-paket-al.sh ile depoya girer)
   cat "$KOK"/config/dis-paketler*.conf "$KOK"/config/halium/*.conf 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{print $6}'
   # Uygulamalar (uygulamalar/<ad>/, Rust ya da C++): paket adı klasör adıdır
   find "$KOK/uygulamalar" -mindepth 2 -maxdepth 2 \( -name Cargo.toml -o -name CMakeLists.txt \) -printf '%h\n' 2>/dev/null | xargs -r -n1 basename
-} | sort -u > "$BILINEN"
-bagimlilik_kontrol() { # control dosyası
-    local alan grup ad bulundu hata=0
+} | sort -u > "$ORNEK_YEREL"
+
+for m in arm64 amd64; do
+    PARDUSM_MIMARI="$m" bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
+    sort -u "$PARDUSM_VERI/indeks/$m/tum.txt" "$ORNEK_YEREL" > "$GECICI/bilinen-$m.txt"
+done
+
+bagimlilik_kontrol() { # control dosyası, bilinen listesi
+    local control="$1" bilinen="$2" alan grup ad bulundu hata=0
     for alan in Depends Recommends Pre-Depends; do
         # Çok satırlı alanı tek satıra topla
         awk -v a="$alan" 'index($0,a": ")==1{f=1; sub(/^[^:]*: */,""); print; next}
-                          f&&/^ /{print; next} {f=0}' "$1" | tr '\n' ' ' | tr ',' '\n' |
+                          f&&/^ /{print; next} {f=0}' "$control" | tr '\n' ' ' | tr ',' '\n' |
         while IFS= read -r grup; do
             grup=$(printf '%s' "$grup" | sed 's/([^)]*)//g; s/\[[^]]*\]//g')
             [ -z "${grup// /}" ] && continue
             bulundu=0
             for ad in $(printf '%s' "$grup" | tr '|' ' '); do
                 ad=${ad%%:*}
-                grep -qxF "$ad" "$BILINEN" && { bulundu=1; break; }
+                grep -qxF "$ad" "$bilinen" && { bulundu=1; break; }
             done
             [ $bulundu -eq 1 ] || { echo "   HATA: $alan içinde depoda olmayan: $grup" >&2; echo x; }
         done
@@ -58,7 +63,12 @@ bagimlilik_kontrol() { # control dosyası
 }
 for ad in "${PAKETLER[@]}"; do
     [ -f "$KOK/paketler/$ad/DEBIAN/control" ] || { echo "HATA: paketler/$ad/DEBIAN/control yok"; exit 1; }
-    bagimlilik_kontrol "$KOK/paketler/$ad/DEBIAN/control" || { echo "HATA: $ad bağımlılıkları eksik"; exit 1; }
+    case "$ad" in
+        *-amd64|*-amd64-*) hedef_mimari=amd64 ;;
+        *) hedef_mimari=arm64 ;;
+    esac
+    bagimlilik_kontrol "$KOK/paketler/$ad/DEBIAN/control" "$GECICI/bilinen-$hedef_mimari.txt" \
+        || { echo "HATA: $ad bağımlılıkları eksik ($hedef_mimari)"; exit 1; }
 done
 echo ">> Bağımlılıklar doğrulandı (${#PAKETLER[@]} paket)"
 [ $SADECE_KONTROL -eq 1 ] && exit 0

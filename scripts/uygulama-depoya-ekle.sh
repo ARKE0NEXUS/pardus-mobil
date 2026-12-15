@@ -8,6 +8,7 @@ set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
 source "$KOK/config/pardusm.conf"
+MIMARI="${PARDUSM_MIMARI:-$MIMARI}"
 export GNUPGHOME="$PARDUSM_VERI/gpg"
 REPREPRO=(reprepro --confdir "$KOK/depo/conf" --dbdir "$PARDUSM_VERI/depo/db" --outdir "$PARDUSM_VERI/depo/www")
 [ $# -gt 0 ] || { echo "kullanım: $0 <paket.deb> [...]" >&2; exit 2; }
@@ -36,7 +37,7 @@ for deb in "$@"; do
     if awk '{print $2}' <<< "$liste" | grep -vqx 'root/root'; then
         echo "HATA: root:root olmayan dosya var"; exit 1
     fi
-    "${REPREPRO[@]}" remove "$PARDUSM_DEPO_DALI" "$ad" >/dev/null 2>&1 || true
+    "${REPREPRO[@]}" -A "$mimari" remove "$PARDUSM_DEPO_DALI" "$ad" >/dev/null 2>&1 || true
     "${REPREPRO[@]}" includedeb "$PARDUSM_DEPO_DALI" "$deb"
     echo "   $ad $surum depoya eklendi"
 done
