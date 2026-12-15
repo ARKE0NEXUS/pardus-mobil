@@ -16,4 +16,9 @@ FPRS=$(gpg --batch --with-colons --show-keys "$ANAHTAR" 2>/dev/null \
 [ "$FPRS" = "$PARDUS_ANAHTAR_PARMAK" ] \
     || { echo "HATA: $ANAHTAR parmak izi uyuşmuyor (beklenen: $PARDUS_ANAHTAR_PARMAK, bulunan: $FPRS)" >&2; exit 1; }
 
-echo "$ANAHTAR"
+# mmdebstrap / apt (_apt kullanıcısı), /home/runner gibi kısıtlı (0750) depo yollarını
+# okuyamadığından doğrulanmış anahtarı herkesçe okunabilir $PARDUSM_VERI/anahtar altına koy.
+HEDEF_DIZIN="$PARDUSM_VERI/anahtar"
+install -d -m 0755 "$HEDEF_DIZIN"
+install -m 0644 "$ANAHTAR" "$HEDEF_DIZIN/pardus.gpg"
+echo "$HEDEF_DIZIN/pardus.gpg"

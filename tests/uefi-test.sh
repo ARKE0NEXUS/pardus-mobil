@@ -43,5 +43,19 @@ dogrula "geçici .yeni dosyası kalmadı" [ ! -e "$T/efi/pardusm/vmlinuz.yeni" ]
 dogrula "eksik çekirdekte hata verir" \
     bash -c '! env PARDUSM_EFI="$1/efi" PARDUSM_BOOT="$1/boot" PARDUSM_KVER="9.9.9-yok" sh "$2" >/dev/null 2>&1' _ "$T" "$ARAC"
 
+# Ana sistemde başka çekirdek kuruluysa (ör. CI runner linux-version) test etkilenmemeli
+mkdir -p "$T/bin"
+cat > "$T/bin/linux-version" <<'LV'
+#!/bin/sh
+case "$1" in
+    list) echo "6.8.0-100-azure" ;;
+    sort) cat ;;
+    compare) exit 1 ;;
+esac
+LV
+chmod +x "$T/bin/linux-version"
+dogrula "sistemdeki linux-version PARDUSM_BOOT varken engellemez" \
+    bash -c 'env PATH="$1/bin:$PATH" PARDUSM_EFI="$1/efi" PARDUSM_BOOT="$1/boot" PARDUSM_KVER="6.12.2-amd64" sh "$2" >/dev/null' _ "$T" "$ARAC"
+
 echo "SONUÇ: $GECTI geçti, $KALDI kaldı"
 [ "$KALDI" -eq 0 ]

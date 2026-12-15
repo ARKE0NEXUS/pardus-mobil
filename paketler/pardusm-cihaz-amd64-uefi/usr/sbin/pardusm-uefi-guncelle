@@ -16,16 +16,16 @@ kver() {
 }
 
 K=$(kver)
+[ -f "$BOOT/vmlinuz-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/vmlinuz-$K yok" >&2; exit 1; }
+[ -f "$BOOT/initrd.img-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/initrd.img-$K yok" >&2; exit 1; }
 # Birden çok çekirdek kuruluysa eski çekirdeğin kancası yenisini ezmesin
-if [ -n "${PARDUSM_KVER:-}" ] && command -v linux-version >/dev/null 2>&1; then
+if [ -n "${PARDUSM_KVER:-}" ] && [ -z "${PARDUSM_BOOT:-}" ] && command -v linux-version >/dev/null 2>&1; then
     EN_YENI=$(linux-version list 2>/dev/null | linux-version sort | tail -n1 || true)
-    if [ -n "$EN_YENI" ] && [ "$K" != "$EN_YENI" ]; then
+    if [ -n "$EN_YENI" ] && linux-version compare "$K" lt "$EN_YENI" 2>/dev/null; then
         echo "pardusm-uefi-guncelle: $K en yeni çekirdek ($EN_YENI) değil, atlanıyor."
         exit 0
     fi
 fi
-[ -f "$BOOT/vmlinuz-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/vmlinuz-$K yok" >&2; exit 1; }
-[ -f "$BOOT/initrd.img-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/initrd.img-$K yok" >&2; exit 1; }
 
 mkdir -p "$EFI/pardusm" "$EFI/loader/entries"
 
