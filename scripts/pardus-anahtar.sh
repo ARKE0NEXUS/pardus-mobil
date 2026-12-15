@@ -8,8 +8,10 @@ KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
 source "$KOK/config/pardusm.conf"
 
+MIMARI="${PARDUSM_MIMARI:-$MIMARI}"
 D_DEPO="${DERLEME_AYNASI:+$DERLEME_AYNASI/pardus}"; D_DEPO="${D_DEPO:-$DEPO}"
-DIZIN_INDEKS="$PARDUSM_VERI/indeks"
+DIZIN_INDEKS="$PARDUSM_VERI/indeks/$MIMARI"
+[ -f "$DIZIN_INDEKS/$SURUM-main.gz" ] || DIZIN_INDEKS="$PARDUSM_VERI/indeks"
 ANAHTAR_DIZINI="$PARDUSM_VERI/anahtar"
 
 if [ ! -s "$ANAHTAR_DIZINI/pardus.gpg" ]; then

@@ -36,7 +36,7 @@ CIKTI="$(cd "$CIKTI" && pwd)"
 DERLEME_PAKETLERI="cargo,rustc,gcc,g++,cmake,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev,qt6-base-dev,qt6-wayland-dev,liblayershellqtinterface-dev,libwayland-dev,libpam0g-dev"
 
 PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
-ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")
+ANAHTAR=$(PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/pardus-anahtar.sh")
 D_DEPO="${DERLEME_AYNASI:+$DERLEME_AYNASI/pardus}"; D_DEPO="${D_DEPO:-$DEPO}"
 
 IS=$(mktemp -d); trap 'rm -rf "$IS"' EXIT

@@ -170,7 +170,7 @@ PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/indeks-guncelle.sh"
 DIZIN_INDEKS="$PARDUSM_VERI/indeks/$MIMARI"
 TUM_PAKETLER="$DIZIN_INDEKS/tum.txt"
 
-PARDUS_ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")
+PARDUS_ANAHTAR=$(PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/pardus-anahtar.sh")
 # Derlemede güvenilen anahtarlar: Pardus + Pardus Mobil deposu
 cat "$PARDUS_ANAHTAR" "$PM_ANAHTAR" > "$IS/anahtarlar.gpg"
 
