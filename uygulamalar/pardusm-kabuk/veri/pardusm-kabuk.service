@@ -1,0 +1,38 @@
+# Pardus Mobil kabuğu (deneysel): phoc compositor + pardusm-kabuk ana ekranı.
+# Varsayılan olarak etkin değildir; Phosh ile çakışır (aynı anda yalnızca biri).
+# Denemek için:  sudo systemctl start pardusm-kabuk.service
+# Phosh'a dönmek: sudo systemctl start phosh.service
+# Yapı phosh.service'e benzer: tty7 üzerinde, PAM ile tam kullanıcı oturumu.
+[Unit]
+Description=Pardus Mobil kabuğu (deneysel)
+Documentation=https://github.com/ARKE0NEXUS/pardus-mobil/blob/ana/docs/KABUK-TASARIM.md
+Requires=systemd-user-sessions.service
+After=systemd-user-sessions.service dbus.socket phosh.service
+Wants=dbus.socket
+Conflicts=phosh.service
+Before=graphical.target
+ConditionPathExists=/dev/tty0
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/locale
+Environment=XDG_SESSION_TYPE=wayland
+ExecStart=/usr/libexec/pardusm-kabuk-oturum
+# Kullanıcı imajda drop-in ile ayarlanır (hooks/ozellestir.sh)
+User=1000
+WorkingDirectory=~
+PAMName=login
+TTYPath=/dev/tty7
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty7
+UtmpMode=user
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target

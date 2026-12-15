@@ -1,0 +1,23 @@
+#!/bin/sh
+# Pardus Mobil kabuğu oturumu (deneysel). pardusm-kabuk.service çalıştırır.
+#   (argümansız)  compositor'ü (phoc) başlatır; phoc da bu betiği --icinde ile çağırır
+#   --icinde      Wayland oturumu içinde: ortamı kullanıcı servislerine aktarır, ana ekranı açar
+# phoc yalnızca pencere ve girdi yönetir; ana ekran ayrı bir istemcidir (layer-shell).
+# Ana ekran kapanırsa phoc da kapanır; servis yeniden başlatır.
+set -eu
+
+if [ "${1:-}" = "--icinde" ]; then
+    # D-Bus ile başlatılan uygulamalar da bu Wayland ekranını görsün
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP \
+        XDG_SESSION_TYPE XDG_SESSION_DESKTOP ${GSK_RENDERER:+GSK_RENDERER} 2>/dev/null || true
+    exec /usr/bin/pardusm-kabuk
+fi
+
+export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=pardusm XDG_CURRENT_DESKTOP=PardusM:GNOME
+# pam_systemd kullanıcı oturum veriyolunu açar (dbus-user-session)
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+fi
+# Telefon ekranında uygulama pencereleri ekranı kaplasın (Phosh da telefonda böyle açar)
+gsettings set sm.puri.phoc auto-maximize true 2>/dev/null || true
+exec phoc -E "/usr/libexec/pardusm-kabuk-oturum --icinde"

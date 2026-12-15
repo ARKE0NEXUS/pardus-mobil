@@ -1,0 +1,30 @@
+[package]
+name = "pardusm-kabuk"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+resolver = "3"
+license = "GPL-3.0-or-later"
+description = "Pardus Mobil kabuğu: ana ekran (launcher), Wayland layer-shell istemcisi"
+repository = "https://github.com/ARKE0NEXUS/pardus-mobil"
+publish = false
+
+# Sürümler Pardus 25 deposundaki Rust paketleriyle uyumlu seçildi (librust-gtk4-dev 0.9.6,
+# librust-gtk4-layer-shell-dev 0.4.0; GTK 4.18, gtk4-layer-shell 1.0.4): arm64 paketi
+# çevrimdışı, chroot içinde derlenebilsin. Hareket ve yay mantığı (src/lib.rs) bağımlılıksız.
+[lib]
+name = "pardusm_kabuk"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pardusm-kabuk"
+path = "src/main.rs"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
+gtk4-layer-shell = "0.4"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

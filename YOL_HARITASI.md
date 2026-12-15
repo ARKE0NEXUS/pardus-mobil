@@ -60,6 +60,22 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] arm64 paketi Pardus'un Rust paketleriyle chroot içinde internetsiz derleniyor
       (`scripts/uygulama-chroot-derle.sh`: rustc 1.85.1, gtk4 0.9.6, libadwaita 0.7.2)
 
+## Özgün kabuk (Rust; Phosh'un yerine)
+Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; ana ekran, son
+uygulamalar, panel ve kilit ayrı Wayland istemcileri. Hareketler 1:1, yay fizikli.
+- [x] Teknoloji seçimi: Pardus 25 arm64 deposu denetlendi. İstemciler Rust + gtk4 0.9.6 +
+      gtk4-layer-shell 0.4.0 (hepsi Pardus'ta); compositor Smithay 0.6.0 (eksik 5 crate:
+      smithay, calloop 0.14, profiling, libseat, libseat-sys, kendi depomuzda paketlenecek)
+- [x] Tasarım belgesi: süreçler, protokoller, `pardusm-hareket-v1` özel protokolü, geçiş planı
+- [x] `uygulamalar/pardusm-kabuk` 0.1.0: ana ekran (saat, Türkçe arama, uygulama ızgarası,
+      yay fizikli öne geliş), bağımsız çekirdek kütüphane (yay, hareket niyeti, Türkçe metin;
+      18 birim testi), phoc üstünde `pardusm-kabuk.service` (varsayılan kapalı)
+- [ ] QEMU'da ana ekran ve dokunarak uygulama açma (ekran görüntüsüyle; `qemu-ekran.sh` 7. adım)
+- [ ] G1: panel, kilit ekranı, bildirimler, ekran klavyesi denetimi
+- [ ] G2: son uygulamalar (foreign-toplevel + screencopy), ana ekrana dönüş
+- [ ] G3: kendi compositor'ümüz (Smithay) + `pardusm-hareket-v1`; 1:1 hareketler
+- [ ] G4: OnePlus 6'da deneme; ölçütler sağlanınca varsayılan kabuk
+
 ## Sonraki kademeler (fikir)
 - Güncelleme bildirimi; Pardus Mobil Merkezi'ne yeni sayfalar
 - Pardus Yazılım Merkezi'nin mobil uyumlu hali
@@ -92,7 +108,10 @@ sunucusunda yapılır (yerel diskte yer az).
        ekranlarından farklı ekran; pencereler `wlrctl` ile öne alınıp etkinlik + ekran
        değişimiyle doğrulanır; test oturumunda boşta karartma ve tuş tekrarı kapalı.
        01 Kilit, 02 Uygulamalar, 03 Hoş Geldin ekranları gözle doğrulandı (CI 49528942529,
-       49532150529). **Kalan:** Merkez süreci açılıyor ama penceresi görünmüyor (tanı sürüyor).
+       49532150529). Merkez penceresinin görünmemesinin nedeni bulundu (CI 49543239027): GTK4 GL
+       çizicisi llvmpipe'a düşüyor, KVM'siz öykünmede ilk kare dakikalarca çizilemiyor; Cairo ile
+       3 sn'de göründü. Çözüm: `pardusm-cihaz-qemu` 0.1.5 QEMU oturumunda `GSK_RENDERER=cairo`.
+       **Kalan:** çözümün CI'da doğrulanması.
 3. [x] Hoş Geldin penceresinin ve zorunlu parola akışının QEMU'da sınanması: varsayılan
        parola işareti, basit PIN reddi, yeni PIN, kilitleme, yanlış PIN açmaz, yeni PIN açar
        (CI 49532150529, wlrctl + ekran ölçütüyle)
@@ -107,3 +126,4 @@ sunucusunda yapılır (yerel diskte yer az).
        0.4.0; şifreli kökte "Disk Şifrelemesi" adımı: 6 sayfa, şifresizde 5; QEMU ekranında doğrulandı)
 8. [x] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması (`docs/KADEME4-HALIUM.md`)
 9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)
+10. [ ] Özgün kabuğun ilk parçası (ana ekran) QEMU'da: yukarıdaki "Özgün kabuk" bölümü

@@ -107,6 +107,7 @@ for f in "$U"/veri/*; do
         *.desktop) install -Dm644 "$f" "$A/usr/share/applications/${f##*/}" ;;
         *.policy)  install -Dm644 "$f" "$A/usr/share/polkit-1/actions/${f##*/}" ;;
         *.svg)     install -Dm644 "$f" "$A/usr/share/icons/hicolor/scalable/apps/${f##*/}" ;;
+        *.service) install -Dm644 "$f" "$A/usr/lib/systemd/system/${f##*/}" ;;
         *)         install -Dm755 "$f" "$A/usr/libexec/${f##*/}" ;;
     esac
 done

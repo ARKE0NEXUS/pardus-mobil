@@ -57,6 +57,15 @@ EOF
 else
     echo "UYARI: phosh.service bulunamadı" >&2
 fi
+# Deneysel Pardus Mobil kabuğu (pardusm-kabuk.service): aynı kullanıcı; etkin DEĞİL,
+# Phosh ile çakışır, yalnızca elle (ya da QEMU denetiminde) başlatılır.
+if [ -f /usr/lib/systemd/system/pardusm-kabuk.service ]; then
+    mkdir -p /etc/systemd/system/pardusm-kabuk.service.d
+    cat > /etc/systemd/system/pardusm-kabuk.service.d/kullanici.conf <<EOF
+[Service]
+User=$KULLANICI
+EOF
+fi
 systemctl set-default graphical.target
 systemctl enable NetworkManager.service ModemManager.service 2>/dev/null || true
 

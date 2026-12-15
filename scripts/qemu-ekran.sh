@@ -421,9 +421,89 @@ try:
                 sonuc.get("basit_pin_reddi", "evet") != "evet":
             kalan.append("yardimci")
         if kalan:
+            # Kabuk adımı yine de çalışsın; çıkış kodu sonda verilir
             print("HATA: parola akışı sınaması kaldı: " + ", ".join(kalan), flush=True)
-            sys.exit(3)
-        print("  parola akışı sınaması GEÇTİ", flush=True)
+            hatalar.append("parola_akisi")
+        else:
+            print("  parola akışı sınaması GEÇTİ", flush=True)
+
+    # 7. Deneysel Pardus Mobil kabuğu (pardusm-kabuk.service: phoc + ana ekran; Phosh'u
+    #    durdurur, bu yüzden en sonda). Ölçüt: kabuğun günlükteki "hazır" satırı
+    #    layer-shell=evet diyor VE ekran aydınlık, sabit, Phosh ekranlarından farklı.
+    #    Sonra o satırdaki ilk simgeye dokunulur: wlrctl yeni bir pencere görmeli ve
+    #    ekran ana ekrandan farklı olmalı (uygulama dokunuşla açıldı).
+    if ajan:
+        print("Pardus Mobil kabuğu (deneysel):", flush=True)
+        if (qga.calistir("test -f /usr/lib/systemd/system/pardusm-kabuk.service") or (1, ""))[0] != 0:
+            hatalar.append("kabuk_kurulu_degil")
+        else:
+            phosh_ekranlari = [x for x in (im1, im_acik, im_hg, im_merkez) if x is not None]
+            bas = (qga.calistir("date +%s") or (1, "0"))[1].strip()
+            r = qga.calistir("systemctl start pardusm-kabuk.service; systemctl is-active phosh.service", 120)
+            print(f"  kabuk başlatıldı; phosh.service: {r[1].strip() if r else '-'}", flush=True)
+
+            def gunluk(desen):
+                r = qga.calistir(f"journalctl -u pardusm-kabuk.service -o cat --since @{bas} "
+                                 f"| grep -a '{desen}' | tail -n 1")
+                return r[1].strip() if r else ""
+
+            hazir = ""
+            for _ in range(60):
+                time.sleep(5)
+                hazir = gunluk("PARDUSM-KABUK hazır")
+                if hazir:
+                    break
+            print("  " + (hazir or "HATA: kabuğun 'hazır' satırı gelmedi"), flush=True)
+            alanlar = dict(p.split("=", 1) for p in hazir.split() if "=" in p)
+            im_ana = son = None
+            if alanlar.get("layer-shell") == "evet":
+                for tur in range(30):
+                    time.sleep(3)
+                    im = q.cek()
+                    d = min(fark(im, o) for o in phosh_ekranlari)
+                    s = fark(im, son) if son is not None else 99.0
+                    p = parlaklik(im)
+                    print(f"  ana ekran #{tur + 1}: fark={d:.2f}, kararlılık={s:.2f}, parlaklık={p:.1f}",
+                          flush=True)
+                    son = im
+                    if d >= 12.0 and s < 1.0 and p >= 6.0:
+                        im_ana = im
+                        break
+            if im_ana is None:
+                hatalar.append("kabuk_ana_ekrani")
+                r = qga.calistir("journalctl -u pardusm-kabuk.service -o cat -n 40")
+                print("  (tanı) günlük: " + (r[1].strip().replace("\n", " | ") if r else "-"), flush=True)
+                if son is not None:
+                    son.save(os.path.join(ara, "k0_kabuk-son-ekran.png"))
+            else:
+                kaydet(im_ana, "05_Pardus Mobil kabuğu (deneysel)")
+                # İlk simgenin ortası: mantıksal px × ölçek = ekran pikseli; virtio-tablet
+                # mutlak eksenleri 0..32767
+                x, y, w, h = (float(v) for v in alanlar["ilk-simge"].split(","))
+                olcek = float(alanlar.get("ölçek", "1"))
+                gen, yuk = im_ana.size
+                ex, ey = (x + w / 2) * olcek, (y + h / 3) * olcek
+                print(f"  ilk simgeye dokunuluyor: {alanlar.get('ilk')} ({ex:.0f},{ey:.0f})", flush=True)
+                q.tikla(ex * 32767 / gen, ey * 32767 / yuk)
+                im_uyg = None
+                for tur in range(40):
+                    time.sleep(3)
+                    liste = oturumda("wlrctl toplevel list")[1] if wl else ""
+                    im = q.cek()
+                    d = fark(im, im_ana)
+                    p = parlaklik(im)
+                    print(f"  uygulama #{tur + 1}: pencereler=[{liste.replace(chr(10), ' | ')}], "
+                          f"fark={d:.2f}, parlaklık={p:.1f}", flush=True)
+                    if liste and d >= 12.0 and p >= 6.0:
+                        time.sleep(3)
+                        im_uyg = q.cek()
+                        break
+                print("  " + (gunluk("PARDUSM-KABUK açılıyor") or "açılış satırı yok"), flush=True)
+                if im_uyg is None:
+                    hatalar.append("kabuktan_uygulama")
+                else:
+                    kaydet(im_uyg, "06_Kabuktan açılan uygulama")
+                    print("  kabuk sınaması GEÇTİ (ana ekran + dokunarak uygulama açma)", flush=True)
     if hatalar:
         print("HATA: doğrulanamayan ekranlar: " + ", ".join(hatalar), flush=True)
         sys.exit(5)

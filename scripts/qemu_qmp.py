@@ -110,10 +110,15 @@ class Qga:
 
 
 def kullanici_komutu(kullanici, komut):
-    """Komutu kullanıcının oturum D-Bus'ına bağlı olarak (root'tan) çalıştıran kabuk satırı."""
+    """Komutu kullanıcının oturum D-Bus'ına bağlı olarak (root'tan) çalıştıran kabuk satırı.
+
+    Oturumdan açılan uygulamalar compositor'ün (phoc) ortamını devralır; çizici seçimi
+    (GSK_RENDERER, pardusm-cihaz-qemu) de oradan alınır ki komut, kullanıcının
+    dokunarak açtığı uygulamayla aynı koşulda çalışsın."""
     return (
         f"u=$(id -u {kullanici}) && runuser -u {kullanici} -- env "
         "XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus "
+        "$(tr '\\0' '\\n' < /proc/$(pgrep -o -x phoc)/environ 2>/dev/null | grep '^GSK_RENDERER=') "
         f"WAYLAND_DISPLAY=wayland-0 {komut}"
     )
 

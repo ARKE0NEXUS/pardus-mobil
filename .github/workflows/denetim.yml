@@ -69,14 +69,40 @@ jobs:
             if [ -f "$f" ]; then xmllint --noout "$f"; echo "tamam: $f"; fi
           done
           for f in veri/*; do
-            case "$f" in *.desktop|*.policy|*.svg) continue ;; esac
+            case "$f" in *.desktop|*.policy|*.svg|*.service) continue ;; esac
             if [ -f "$f" ]; then sh -n "$f"; echo "tamam: $f"; fi
           done
+
+  # Kabuk gtk4-layer-shell ister; Ubuntu 24.04'te yok. Debian 13 (Pardus 25'in tabanı)
+  # kapsayıcısında, Pardus'takiyle aynı Rust 1.85 ve GTK 4.18 ile denetlenir.
+  kabuk:
+    name: pardusm-kabuk (Rust + GTK4 + layer-shell, Debian 13)
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    defaults:
+      run:
+        working-directory: uygulamalar/pardusm-kabuk
+    steps:
+      - uses: actions/checkout@v5
+      - name: Araçlar
+        working-directory: /
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates cargo rustc rustfmt rust-clippy \
+            gcc libc6-dev pkgconf libgtk-4-dev libgtk4-layer-shell-dev
+      - name: Biçim
+        run: cargo fmt --check
+      - name: Birim testleri
+        run: cargo test --release --locked
+      - name: clippy
+        run: cargo clippy --release --locked --all-targets -- -D warnings
+      - name: Oturum betiği
+        run: sh -n veri/pardusm-kabuk-oturum
 
   uygulamalar-arm64:
     name: Rust uygulamaları arm64 (Pardus 25 chroot, internetsiz crate)
     runs-on: ubuntu-24.04-arm
-    needs: uygulama
+    needs: [uygulama, kabuk]
     steps:
       - uses: actions/checkout@v5
       - name: Araçlar

@@ -1,5 +1,5 @@
 Package: pardusm-cihaz-qemu
-Version: 0.1.4
+Version: 0.1.5
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: misc
@@ -9,4 +9,5 @@ Description: Pardus Mobil cihaz uyarlaması: QEMU sanal telefon
  QEMU "virt" arm64 makinesi için çekirdek ve misafir araçları (wlrctl: öndeki
  pencerenin denetimi için). Her açılışta
  sistemin durumunu seri konsola yazan pardusm-durum servisini içerir;
- scripts/qemu-test.sh bu satırı okuyarak imajı otomatik sınar.
+ scripts/qemu-test.sh bu satırı okuyarak imajı otomatik sınar. 3B hızlandırma
+ olmadığından GTK4 uygulamaları Cairo ile çizilir (GSK_RENDERER=cairo).

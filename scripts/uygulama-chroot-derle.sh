@@ -25,8 +25,8 @@ command -v mmdebstrap >/dev/null || { echo "HATA: mmdebstrap yok"; exit 1; }
 mkdir -p "$CIKTI"
 CIKTI="$(cd "$CIKTI" && pwd)"
 
-# Rust araç zinciri ve gtk-rs / libadwaita-rs crate'leri Pardus deposundan
-DERLEME_PAKETLERI="cargo,rustc,gcc,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev"
+# Rust araç zinciri ve gtk-rs / libadwaita-rs / gtk4-layer-shell crate'leri Pardus deposundan
+DERLEME_PAKETLERI="cargo,rustc,gcc,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev,librust-gtk4-layer-shell-dev,libgtk4-layer-shell-dev"
 
 bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
 ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")
@@ -64,7 +64,7 @@ for AD in "$@"; do
     cargo build --release --offline
     cargo test --release --offline
     printf 'Kullanılan crate sürümleri (Pardus paketleri):'
-    awk -F'"' '/^name = /{ad=$2} /^version = /&&ad~/^(gtk4|libadwaita|glib|gio)$/{printf "  %s %s", ad, $2} END{print ""}' Cargo.lock
+    awk -F'"' '/^name = /{ad=$2} /^version = /&&ad~/^(gtk4|libadwaita|gtk4-layer-shell|glib|gio)$/{printf "  %s %s", ad, $2} END{print ""}' Cargo.lock
     cp "target/release/$AD" /derleme/cikan/
     cp Cargo.lock "/derleme/cikan/$AD-pardus.Cargo.lock"
 
