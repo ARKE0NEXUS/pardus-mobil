@@ -39,7 +39,7 @@ jobs:
           sudo -E bash scripts/uygulama-chroot-derle.sh uygulama
           sudo chown -R "$(id -un):" uygulama
           for d in uygulama/*.deb; do dpkg-deb -I "$d" | sed -n '/Package:/,/Depends:/p'; dpkg-deb -c "$d" | awk '{print "   "$6}'; done
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: uygulama-deb
           path: |
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # paket changelog'ları git geçmişinden üretilir
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: uygulama-deb
           path: uygulama
@@ -102,7 +102,7 @@ jobs:
             ffmpeg -y -loglevel error -ss $sn -i video/pardusm-tanitim-dikey.mp4 -frames:v 1 video/kare-dikey-$sn.png || true
           done
           ls -la video tanitim/cikti/pardusm-tanitim-4k.mp4
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always() && inputs.cihaz == 'qemu' && inputs.video
         with:
           name: pardusm-video-1080p
@@ -121,13 +121,13 @@ jobs:
             sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-sdm845-imajlar.tar.zst *.simg *.img SHA256SUMS" || true
           fi
           sudo chown -R "$(id -un):" sonuc; ls -la sonuc
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pardusm-${{ inputs.cihaz }}-sonuc
           path: sonuc/
           retention-days: 14
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always() && inputs.cihaz == 'qemu' && inputs.video
         with:
           name: pardusm-video-4k

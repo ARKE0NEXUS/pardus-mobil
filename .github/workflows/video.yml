@@ -48,12 +48,12 @@ jobs:
           done
           cp tanitim/cikti/pardusm-tanitim-4k.mp4 video4k/
           ls -lh video/ video4k/
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: pardusm-video-1080p
           path: video/
           retention-days: 30
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: pardusm-video-4k
           path: video4k/
