@@ -109,23 +109,63 @@ class Qga:
         return None
 
 
-def kilit_komutu(kullanici):
-    """Phosh kilitlenince logind oturumuna LockedHint=yes yazar, kilit açılınca no."""
+def kullanici_komutu(kullanici, komut):
+    """Komutu kullanıcının oturum D-Bus'ına bağlı olarak (root'tan) çalıştıran kabuk satırı."""
     return (
-        f"s=$(loginctl show-user {kullanici} -p Display --value 2>/dev/null); "
-        f"[ -n \"$s\" ] || s=$(loginctl list-sessions --no-legend | "
-        f"awk '$3==\"{kullanici}\" {{print $1; exit}}'); "
-        "[ -n \"$s\" ] && loginctl show-session \"$s\" -p LockedHint --value"
+        f"u=$(id -u {kullanici}) && runuser -u {kullanici} -- env "
+        "XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus "
+        f"WAYLAND_DISPLAY=wayland-0 {komut}"
     )
+
+
+def kilit_komutu(kullanici):
+    """Phosh'un org.gnome.ScreenSaver arayüzü (GetActive): kilitliyse 'yes'.
+
+    Phosh logind LockedHint'i güncellemiyor (QEMU'da kilitliyken 'no' okundu);
+    yedek olarak yine de ona bakılır ve kaynağı 'kaynak=' ile yazılır."""
+    ekran_koruyucu = kullanici_komutu(
+        kullanici,
+        "busctl --user call org.gnome.ScreenSaver /org/gnome/ScreenSaver "
+        "org.gnome.ScreenSaver GetActive")
+    return (
+        f"r=$({ekran_koruyucu} 2>/dev/null); "
+        "case \"$r\" in \"b true\") echo 'yes kaynak=ScreenSaver'; exit 0;; "
+        "\"b false\") echo 'no kaynak=ScreenSaver'; exit 0;; esac; "
+        f"s=$(loginctl show-user {kullanici} -p Display --value 2>/dev/null); "
+        "[ -n \"$s\" ] && echo \"$(loginctl show-session \"$s\" -p LockedHint --value) kaynak=LockedHint\""
+    )
+
+
+def kilit_kaynakli(qga, kullanici):
+    """('yes' | 'no' | None, kaynak)"""
+    sonuc = qga.calistir(kilit_komutu(kullanici))
+    if not sonuc or sonuc[0] != 0:
+        return None, "-"
+    parcalar = sonuc[1].split()
+    deger = parcalar[0] if parcalar else ""
+    kaynak = parcalar[1].split("=", 1)[-1] if len(parcalar) > 1 else "-"
+    return (deger if deger in ("yes", "no") else None), kaynak
 
 
 def kilit_durumu(qga, kullanici):
     """'yes' / 'no' ya da bilinmiyorsa None."""
-    sonuc = qga.calistir(kilit_komutu(kullanici))
-    if not sonuc or sonuc[0] != 0:
-        return None
-    deger = sonuc[1].strip()
-    return deger if deger in ("yes", "no") else None
+    return kilit_kaynakli(qga, kullanici)[0]
+
+
+def ekrani_kilitle(qga, kullanici):
+    """Phosh'u kilitler (ScreenSaver.Lock; olmazsa loginctl lock-session)."""
+    kilitle = kullanici_komutu(
+        kullanici,
+        "busctl --user call org.gnome.ScreenSaver /org/gnome/ScreenSaver "
+        "org.gnome.ScreenSaver Lock")
+    return qga.calistir(
+        f"{kilitle} || loginctl lock-session \"$(loginctl show-user {kullanici} -p Display --value)\"")
+
+
+def surec_var_mi(qga, ad):
+    """Misafirde bu programın (ör. pardusm-merkez) süreci var mı? (True / False / None)"""
+    sonuc = qga.calistir(f"pgrep -f '(^|/){ad}( |$)' >/dev/null")
+    return None if sonuc is None else sonuc[0] == 0
 
 
 class Qmp:

@@ -68,7 +68,11 @@ import time
 
 soket_yolu, is_dizini, hedef, ara, pin, qga_yolu, kullanici, betikler = sys.argv[1:9]
 sys.path.insert(0, betikler)
-from qemu_qmp import Qga, Qmp, fark, kilit_durumu as _kilit_durumu, parlaklik  # noqa: E402
+from qemu_qmp import (  # noqa: E402
+    Qga, Qmp, ekrani_kilitle, fark, kilit_durumu as _kilit_durumu, kilit_kaynakli, kullanici_komutu,
+    parlaklik,
+    surec_var_mi,
+)
 
 
 def kilit_durumu(qga):
@@ -103,11 +107,11 @@ try:
     im1.save(y1)
     print(f"  {y1}  (parlaklık={parlaklik(im1):.1f})", flush=True)
 
-    # Kilit durumu logind'den okunabiliyorsa (kilitliyken 'yes') kesin ölçüt odur
-    ilk_kilit = kilit_durumu(qga) if ajan else None
+    # Kilit durumu misafirden okunabiliyorsa (kilitliyken 'yes') kesin ölçüt odur
+    ilk_kilit, kilit_kaynagi = kilit_kaynakli(qga, kullanici) if ajan else (None, "-")
     ipucu = ilk_kilit == "yes"
-    print(f"  logind LockedHint (kilit ekranında): {ilk_kilit or 'bilinmiyor'} -> "
-          + ("kilit açılışı LockedHint ile doğrulanacak" if ipucu else "ekran sezgisi kullanılacak"),
+    print(f"  kilit durumu (kilit ekranında): {ilk_kilit or 'bilinmiyor'} [{kilit_kaynagi}] -> "
+          + (f"kilit açılışı {kilit_kaynagi} ile doğrulanacak" if ipucu else "ekran sezgisi kullanılacak"),
           flush=True)
 
     # 2. Return ile PIN tuş takımını aç, PIN gir ve oturumun açılmasını bekle
@@ -173,31 +177,45 @@ try:
         im_uyg = q.cek()
     im_uyg.save(os.path.join(ara, "a3_kilit-acildi.png"))
 
-    # 3. Uygulama ızgarasından Hoş Geldin (veya Pardus Mobil Merkezi) penceresini aç
+    # 3. Hoş Geldin penceresi: ilk girişte kendiliğinden açılır ve ızgaranın arkasında
+    #    bekler; simgesine dokununca ızgara kapanır ve o pencere öne gelir. (Önceki
+    #    sürüm ikinci simgeye dokunup ekranı "Merkez" diye kaydediyordu; oysa öne gelen
+    #    yine Hoş Geldin'di. Artık pencerenin süreci misafirde doğrulanıyor.)
     im_pencere = None
     pencere_ad = None
+    im_merkez = None
     if acildi:
-        # 720x1440 Phosh ızgarasında ölçülen tam simge merkezleri (0..32767)
-        adaylar = [
-            ("Hoş Geldin uygulaması", 20480, 14900),
-            ("Pardus Mobil Merkezi", 12288, 23800),
-        ]
-        for ad, sx, sy in adaylar:
-            q.tikla(sx, sy)
-            q.tasi(32767, 32767)  # imleci köşeye gizle
-            for tur in range(5):
+        q.tikla(20480, 14900)      # 720x1440 ızgarada "Hoş Geldiniz" simgesi (0..32767)
+        q.tasi(32767, 32767)       # imleci köşeye gizle
+        for tur in range(8):
+            time.sleep(5)
+            den = q.cek()
+            d_u = fark(den, im_uyg)
+            p_u = parlaklik(den)
+            print(f"  Hoş Geldin penceresi #{tur + 1}: fark={d_u:.2f}, parlaklık={p_u:.1f}", flush=True)
+            if d_u >= 12.0 and p_u >= 14.0:
+                time.sleep(4)
+                aday = q.cek()
+                calisiyor = surec_var_mi(qga, "pardusm-hosgeldin") if ajan else None
+                print(f"  pardusm-hosgeldin süreci: {calisiyor}", flush=True)
+                if calisiyor is False:
+                    print("  UYARI: ekran değişti ama Hoş Geldin süreci yok; adlandırılmadı", flush=True)
+                else:
+                    im_pencere, pencere_ad = aday, "Hoş Geldin uygulaması"
+                break
+
+        # Pardus Mobil Merkezi: oturumda başlatılır; süreç ve ekran değişimi doğrulanınca kaydedilir
+        if ajan and im_pencere is not None:
+            qga.calistir(kullanici_komutu(kullanici, "setsid -f pardusm-merkez >/dev/null 2>&1"))
+            for tur in range(12):   # yazılım öykünmesinde GTK uygulaması geç açılır
                 time.sleep(5)
                 den = q.cek()
-                d_u = fark(den, im_uyg)
-                p_u = parlaklik(den)
-                print(f"  uygulama açılışı [{ad}] #{tur + 1}: fark={d_u:.2f}, parlaklık={p_u:.1f}", flush=True)
-                if d_u >= 12.0 and p_u >= 14.0:
+                d_m = fark(den, im_pencere)
+                print(f"  Merkez penceresi #{tur + 1}: fark={d_m:.2f}", flush=True)
+                if d_m >= 12.0 and surec_var_mi(qga, "pardusm-merkez"):
                     time.sleep(4)
-                    im_pencere = q.cek()
-                    pencere_ad = ad
+                    im_merkez = q.cek()
                     break
-            if im_pencere is not None:
-                break
 
     # Ekranları tutarlı sırada kaydet (asla siyah, boş ya da yanlış adlı ekran olmasın)
     if not acildi:
@@ -206,10 +224,10 @@ try:
         im_a1.save(y2)
         print(f"  {y2}  (parlaklık={parlaklik(im_a1):.1f})", flush=True)
         print("HATA: Phosh kilidi açılamadı"
-              + (" (logind LockedHint hâlâ 'yes')" if ipucu else " (ekran sezgisi)")
+              + (f" ({kilit_kaynagi} hâlâ kilitli diyor)" if ipucu else " (ekran sezgisi)")
               + f"; son ekran: {os.path.join(ara, 'a3_kilit-acildi.png')}", flush=True)
         sys.exit(2)
-    print("  kilit açıldı (" + ("logind LockedHint=no" if ipucu else "ekran sezgisi") + ")", flush=True)
+    print("  kilit açıldı (" + (f"{kilit_kaynagi}: açık" if ipucu else "ekran sezgisi") + ")", flush=True)
     if im_pencere is not None:
         y2 = os.path.join(hedef, "02_Uygulamalar.png")
         im_uyg.save(y2)
@@ -217,6 +235,10 @@ try:
         y3 = os.path.join(hedef, f"03_{pencere_ad}.png")
         im_pencere.save(y3)
         print(f"  {y3}  (parlaklık={parlaklik(im_pencere):.1f})", flush=True)
+        if im_merkez is not None:
+            y4 = os.path.join(hedef, "04_Pardus Mobil Merkezi.png")
+            im_merkez.save(y4)
+            print(f"  {y4}  (parlaklık={parlaklik(im_merkez):.1f})", flush=True)
     else:
         # Kilit açıldı ama pencere açılmadı: 01 Kilit ekranı, 02 PIN giriş ekranı, 03 Uygulamalar
         y2 = os.path.join(hedef, "02_PIN kilit ekranı.png")
@@ -226,12 +248,12 @@ try:
         im_uyg.save(y3)
         print(f"  {y3}  (parlaklık={parlaklik(im_uyg):.1f})", flush=True)
 
-    # 4. Zorunlu parola akışı (yalnızca ajan ve LockedHint varsa; imaj snapshot'ta, değişmez):
+    # 4. Zorunlu parola akışı (qemu-guest-agent ile; imaj snapshot'ta, değişmez):
     #    varsayılan parola işareti -> Merkez yardımcısıyla rakamlı PIN -> işaret kalkar ->
-    #    ekran kilitlenir -> yeni PIN klavyeden girilir -> LockedHint=no
-    if ipucu:
+    #    ekran kilitlenir -> yeni PIN klavyeden girilir -> ScreenSaver/LockedHint "açık"
+    if ajan:
         print("Parola akışı sınaması:", flush=True)
-        sonuc = {}
+        sonuc = {"kilit_kaynagi": kilit_kaynagi}
 
         def kabuk(komut, zaman=30):
             r = qga.calistir(komut, zaman)
@@ -262,7 +284,7 @@ try:
         sonuc["hosgeldin"] = "calisiyor" if kabuk(
             "pgrep -f /usr/bin/pardusm-hosgeldin")[0] == 0 else "yok"
 
-        kabuk(f"s=$(loginctl show-user {kullanici} -p Display --value); loginctl lock-session \"$s\"")
+        ekrani_kilitle(qga, kullanici)
         kilitlendi = False
         for _ in range(15):
             time.sleep(2)
