@@ -7,60 +7,64 @@ seçimini, ilk sürümün kapsamını ve Phosh'tan geçişi anlatır.
 
 ## İlkeler
 
-- **Dil Rust**; C++/Qt/QML yok. Arayüz GTK4 (Pardus'un ve GNOME uygulamalarının araç
-  takımı), libadwaita'ya bağlı değil: kabuğun görünümü kendi.
+- **Dil C++17, arayüz Qt 6 Widgets. QML / Qt Quick yok.** Görünüm tamamen kendi
+  çizimimiz (QPainter); Plasma Mobile ve Lomiri (ikisi de QML) bu yüzden elendi. İkili,
+  CI'da `libQt6Qml` / `libQt6Quick`'e bağlanmadığı denetlenerek derlenir.
 - **Compositor ile kabuk ayrı süreçler.** Compositor yalnızca pencere, girdi ve çizim
-  yönetir. Ana ekran, son uygulamalar, panel ve kilit ekranı ayrı Wayland istemcileridir;
-  standart protokollerle konuşur. Biri çökerse ötekiler ayakta kalır, her biri ayrı
-  geliştirilip sınanır.
+  yönetir; içinde arayüz kodu yoktur. Ana ekran, son uygulamalar, panel ve kilit ekranı
+  ayrı Wayland istemcileridir; standart protokollerle konuşur. Biri çökerse ötekiler ayakta
+  kalır, compositor değişince istemcilerin kodu değişmez.
 - **Ana ekran ile son uygulamalar iki ayrı ekran.** (Phosh'ta ikisi aynı yüzeyde; "iyi
   hissettirmiyor".)
 - **Hareketler parmağa 1:1 bağlı, yay fizikli.** Parmak kalkınca değer, parmağın hızını
   taşıyarak hedefe yayla gider; kesik kesik animasyon yok.
+- **Özgün görünüm:** kendi simge çizimlerimiz (vektör), süperelips simge kutuları,
+  prototipin renkleri. Plasma Shell'in ya da Phosh'un kopyası değil.
 - **Davranışın referansı etkileşim prototipidir** (ana ekran + son uygulamalar, dokunmatik
   HTML; proje sahibinin çalışma alanında). Kurallar aşağıdaki "Hareketler" tablosunda ve
-  `src/hareket.rs`'in birim testlerinde sabitlenmiştir.
-- **İnternetsiz, denetlenebilir derleme:** paketler Pardus 25 chroot'unda, Pardus'un
-  `librust-*-dev` paketleriyle derlenir (`scripts/uygulama-chroot-derle.sh`).
+  `src/cekirdek/hareket.cpp`'nin birim testlerinde sabitlenmiştir.
+- **İnternetsiz, denetlenebilir derleme:** paketler Pardus 25 chroot'unda, yalnızca
+  Pardus'un paketleriyle derlenir (`scripts/uygulama-chroot-derle.sh`).
 
 ## Teknoloji seçimi
 
-Pardus 25 arm64 deposu (yirmibes + yirmibes-deb, 2026-12-15 indeksi) denetlendi:
+Pardus 25 arm64 deposu (yirmibes + yirmibes-deb, 2026-12-15 indeksi):
 
-| Crate | Pardus 25 paketi | Not |
+| Ne | Pardus 25 paketi | Kullanım |
 |---|---|---|
-| gtk4 | `librust-gtk4-dev` 0.9.6 (GTK 4.18.6) | Merkez ve Hoş Geldin'de de kullanılıyor |
-| gtk4-layer-shell | `librust-gtk4-layer-shell-dev` 0.4.0, C kütüphanesi 1.0.4 | ana ekran, panel, son uygulamalar |
-| libadwaita | `librust-libadwaita-dev` 0.7.2 | kabukta gerekmiyor |
-| gdk4-wayland | `librust-gdk4-wayland-dev` 0.9.6 | GTK yüzeyinden ham Wayland nesnelerine geçiş |
-| wayland-client / -server | 0.31.8 / 0.31.7 | |
-| wayland-protocols (+ -wlr, -misc) | 0.32.6 (0.3.6) | foreign-toplevel, screencopy, session-lock |
-| wayland-scanner | 0.31.6 | özel protokolümüzün Rust bağlaması |
-| calloop | 0.13.0 (ayrıca 0.10) | **Smithay 0.6 için 0.14 gerekir** |
-| smithay | **yok** | |
-| drm, gbm, input, udev, xkbcommon, pixman | 0.14.1, 0.18.0, 0.9.0, 0.9.1, 0.8.0, 0.2.1 | Smithay'in istediği sürümlerle örtüşüyor |
-| libseat (+ -sys) | **yok** (C kütüphanesi `libseat1` 0.9.1 var) | DRM oturumu için |
-| profiling | **yok** | Smithay'in zorunlu bağımlılığı |
+| Qt 6 Widgets | `qt6-base-dev` 6.8.2 | kabuk istemcilerinin arayüzü |
+| Qt Wayland | `qt6-wayland` / `-dev` 6.8.2 | Wayland platform eklentisi |
+| layer-shell-qt | `liblayershellqtinterface-dev` 6.3.4 (+ `layer-shell-qt`) | ana ekran, panel, son uygulamalar |
+| Qt SVG eklentileri | `qt6-svg-plugins` 6.8.2 | tema simgeleri (SVG) |
+| libwayland | `libwayland-dev` 1.23.1 | foreign-toplevel, özel protokol, destek sorgusu |
+| wlroots | `libwlroots-0.18-dev` 0.18.2 | **kendi compositor'ümüz** |
+| phoc | `phoc` 0.46.0 | compositor hazır olana dek |
+| Derleyici | `g++` 14.2, `cmake` 3.31 | |
+
+Not: `liblayershellqtinterface-dev` derleme sırasında bir QML modülü paketini de kurar
+(paket bağımlılığı); kabuk onu kullanmaz, çalışma zamanı paketine (`liblayershellqtinterface6`)
+QML gelmez.
 
 Sonuç:
 
-1. **Kabuk istemcileri (ana ekran, son uygulamalar, panel, kilit): Rust + gtk4 +
-   gtk4-layer-shell.** Gereken her şey Pardus'ta; hemen başlanabilir. Ham protokoller
-   (foreign-toplevel, özel hareket protokolü) için `gdk4-wayland` + `wayland-client`.
-2. **Compositor: Smithay 0.6.0.** Bağımlılıklarının büyük çoğunluğu Pardus'ta, sürümleri
-   uyumlu. Eksik beş crate (`smithay` 0.6.0, `calloop` 0.14, `profiling`, `libseat`,
-   `libseat-sys`) Debian'ın Rust paketleme biçimiyle (`debcargo`) Pardus Mobil deposunda
-   paketlenecek; kaynakları depoya girer, lisans izi (docs/KAYNAK-KODU.md) aynı kalır.
-   Bu iş, compositor adımının ilk işidir. Smithay 0.7 `rustix` 1.0 ve `thiserror` 2
-   istediği için Pardus 25'e daha uzak; 0.6.0 seçildi.
-3. Compositor hazır olana dek kabuk **phoc** (Phosh'un wlroots compositor'ü, Pardus'ta
-   0.46.0) üstünde çalışır: layer-shell, wlr-foreign-toplevel ve screencopy'yi zaten sunuyor
-   (kilit ekranı için ext-session-lock desteği G1'de denetlenecek).
+1. **Kabuk istemcileri: C++17 + Qt 6 Widgets + layer-shell-qt.** Gereken her şey Pardus'ta.
+   Ham protokoller (foreign-toplevel, özel hareket protokolü) için `libwayland-client` ve
+   `wayland-scanner`.
+2. **Compositor: C++17 + wlroots 0.18** (C API; Qt yok). Pardus'ta paketli, ek paketleme
+   gerekmez; phoc da wlroots tabanlı olduğundan geçiş riski düşük.
+3. Compositor hazır olana dek kabuk **phoc** üstünde çalışır: layer-shell,
+   wlr-foreign-toplevel ve screencopy'yi zaten sunuyor (kilit ekranı için ext-session-lock
+   desteği G1'de denetlenecek).
+
+Eski değerlendirme: ilk sürüm (0.1.0) Rust + gtk4 + gtk4-layer-shell ile yazılmıştı;
+compositor için Smithay 0.6.0 düşünülmüştü (Pardus'ta `smithay`, `calloop` 0.14,
+`profiling`, `libseat`, `libseat-sys` eksikti). Dil kararı 2026-12-15'te C++/Qt Widgets
+olarak değişti; Rust kodu git geçmişinde (d3d1f1e).
 
 ## Mimari
 
 ```
-                 ┌──────────────── pardusm-compositor (Smithay; şimdilik phoc) ─────────────┐
+                 ┌──────────── pardusm-compositor (C++ + wlroots; şimdilik phoc) ───────────┐
   dokunmatik ──▶ │ girdi · pencere yerleşimi · çizim · kenar bölgesi                         │
                  └──┬───────────────┬──────────────────┬────────────────┬──────────────────┘
      layer-shell    │  layer-shell  │  foreign-toplevel│ ext-session-   │  pardusm-hareket-v1
@@ -69,7 +73,7 @@ Sonuç:
                  │ ana     │   │ panel  │   │ son uygulamalar│   │ kilit ekranı│
                  │ ekran   │   │        │   │                │   │             │
                  └─────────┘   └────────┘   └────────────────┘   └─────────────┘
-                   pardusm-kabuk süreçleri (Rust + GTK4); ortak çekirdek: pardusm_kabuk (lib)
+                 kabuk süreçleri (C++ + Qt Widgets); ortak çekirdek: kabuk_cekirdek (std C++)
 ```
 
 | Süreç | Görev | Protokoller |
@@ -80,8 +84,8 @@ Sonuç:
 | panel | saat, pil, ağ, hızlı ayarlar, bildirimler | layer-shell (`top`, ayrılmış bölge) |
 | kilit ekranı | PIN, acil arama | ext-session-lock-v1 |
 
-Hareketlerin kararı ve fiziği tek bir yerde, bağımlılıksız `pardusm_kabuk` kütüphanesinde
-(`src/yay.rs`, `src/hareket.rs`) durur; birim testleri prototiple aynı davranışı sabitler.
+Hareketlerin kararı ve fiziği tek bir yerde, Qt'siz `kabuk_cekirdek` kütüphanesinde
+(`yay`, `hareket`) durur; aynı kod compositor'de de kullanılabilir.
 
 ### Özel protokol: `pardusm-hareket-v1`
 
@@ -127,45 +131,55 @@ Birimler mantıksal piksel ve milisaniye; yay k = 380, z = 0.82 (≈ %1 taşma).
 Sürüklenen uygulamanın ölçeği ekranın %55'i kadar çekişte 1 → 0.58 iner; ana ekran
 geride 0.94 ölçek ve 0.65 karartmayla bekler. Hız, son 90 ms'deki noktalardan ölçülür.
 
-## İlk sürüm (pardusm-kabuk 0.1.0): kapsam
+## İlk sürüm (pardusm-kabuk 0.2.0): kapsam
 
 Yapıldı:
 
-- `pardusm-kabuk`: ana ekran. GTK4 + gtk4-layer-shell; `bottom` katmanında ekranı kaplar,
-  uygulamalar üstünde açılır. Prototipteki görünüm: saat, Türkçe tarih, "Uygulama ara"
-  kutusu, 4 sütunlu uygulama ızgarası. Varsayılan uygulamalar prototipin sırası ve
-  renkleriyle başta, ötekiler Türkçe alfabe sırasıyla; tek renkli simgesi olan
-  uygulamalar renkli zemin üstünde beyaz. Arama Türkçe büyük/küçük harf ve şapkasız
-  yazımı tanır ("isik" → "Işık"); Enter ilk eşleşeni açar. Uygulama kurulup kaldırıldıkça
-  ızgara yenilenir. Ana ekran görünürken yay fiziğiyle öne gelir.
-- `pardusm_kabuk` kütüphanesi: yay, hareket niyeti, Türkçe metin, düzen (18 birim testi).
-- Oturum: `pardusm-kabuk.service` phoc'u ve ana ekranı tty7'de, PAM'li kullanıcı
-  oturumuyla başlatır. **Varsayılan olarak etkin değil**, Phosh ile çakışır.
-- QEMU denetimi (`scripts/qemu-ekran.sh`, 7. adım): Phosh sınamalarından sonra kabuğu
+- **Ana ekran** (`pardusm-kabuk`): Qt 6 Widgets + layer-shell-qt; `bottom` katmanında
+  ekranı kaplar, uygulamalar üstünde açılır. Prototipteki zemin (iki ışıklı degrade), saat
+  ve Türkçe tarih (dokununca Saat / Takvim), "Uygulama ara" kutusu (büyüteç ve temizle
+  çizimleriyle), 4 sütunlu, parmakla kinetik ve yaylı taşmalı kaydırılan ızgara.
+- **Simgeler:** süperelips kutu (degrade, iç parlama, katmanlı yumuşak gölge; önbellekli).
+  Seçim sırası: Pardus Mobil'in kendi vektör çizimi (Telefon, Mesajlar, Web, Merkez, Saat,
+  Dosyalar, Kamera, Harita, Takvim, Müzik, Hesap, Hava) → temanın tek renkli simgesi (beyaza
+  boyanır) → uygulamanın renkli simgesi (buzlu cam zemin) → adın baş harfi. Basınca yayla
+  küçülür; ilk açılışta sırayla yaylı girişle belirir; odak halkasıyla klavyeyle gezilebilir.
+- **Açılış geçişi:** dokunulan simgeden tam ekrana, uygulamanın renginde yaylı büyüme;
+  uygulama penceresi üstünde açılınca söner. Açılamazsa kısa bildirim.
+- **Uygulama listesi:** kendi `.desktop` okuyucumuz (yerelleştirilmiş ad, anahtar sözcükler,
+  OnlyShowIn/NotShowIn, TryExec, Hidden, Exec alan kodları ve tırnaklama, Terminal=true).
+  Uygulama kurulup kaldırıldıkça ızgara yenilenir. Sabit uygulamalar prototip sırasıyla
+  başta, ötekiler Türkçe alfabe sırasıyla.
+- **Arama:** Türkçe büyük/küçük harf (I/İ) ve şapkasız yazım ("isik" → "Işık"); ad, genel
+  ad, açıklama ve anahtar sözcüklerde; Enter ilk eşleşeni açar, Esc temizler; ana ekranda
+  yazmaya başlamak aramayı başlatır.
+- **Çekirdek kütüphane** (Qt'siz): yay, hareket niyeti, Türkçe metin, `.desktop`, SVG yol,
+  düzen; 31 birim testi.
+- **Oturum:** `pardusm-kabuk.service` phoc'u ve ana ekranı tty7'de, PAM'li kullanıcı
+  oturumuyla başlatır; her adımı ve çıkış kodunu günlüğe yazar, ana ekran kapanırsa yeniden
+  başlatır. **Varsayılan olarak etkin değil**, Phosh ile çakışır.
+- **QEMU denetimi** (`scripts/qemu-ekran.sh`, 7. adım): Phosh sınamalarından sonra kabuğu
   başlatır, ana ekranı ekran görüntüsüyle doğrular, ilk simgeye dokunup uygulamanın
-  açıldığını wlrctl ve ekranla doğrular.
+  açıldığını wlrctl ve ekranla doğrular; açılmazsa bütün oturum günlüğünü döker.
 
 Bilinen sınırlar (phoc üstünde, özel protokol yokken):
 
 - Açılan uygulamadan ana ekrana hareketle dönülemez (uygulamayı kapatmak gerekir);
-  son uygulamalar ekranı yok. Bunlar 0.2'de foreign-toplevel ile, 1:1 hareket ise kendi
-  compositor'ümüzle gelir.
+  son uygulamalar ekranı yok. Bunlar G2'de foreign-toplevel ile, 1:1 hareket ise kendi
+  compositor'ümüzle (G3) gelir.
 - Panel, kilit ekranı, bildirimler, ekran klavyesi denetimi yok: Phosh bunları sağlıyor,
   kabuk varsayılan olmadan önce hepsi gerekli (aşağıda).
 
 ## Kendi compositor'ümüz (ayrı adım)
 
-1. Eksik beş crate'i (`smithay` 0.6.0, `calloop` 0.14, `profiling`, `libseat`,
-   `libseat-sys`) Pardus Mobil deposunda paketle; `uygulama-chroot-derle.sh` onları da
-   kursun. Derleme yine internetsiz.
-2. `uygulamalar/pardusm-compositor`: Smithay'in DRM/libinput/libseat arka ucu, xdg-shell,
-   layer-shell, ext-session-lock, foreign-toplevel (ext + wlr), screencopy, input-method.
-   Telefona göre: tek çıktı, pencereler tam ekran, döndürme, ölçek.
-3. `pardusm-hareket-v1` (XML + iki tarafın bağlaması); compositor'de kenar bölgesi ve
-   çift tamponlu sahne durumu.
-4. QEMU'da (virtio-gpu, Pixman ile yazılım çizimi) mevcut CI ile sınama: ekran
-   görüntüsü + hareket senaryoları (QMP dokunmatik ile kenardan fırlatma/sürükleme).
-5. OnePlus 6 (sdm845, freedreno GL) üstünde deneme. Gerçek telefona yazma, proje
+1. `uygulamalar/pardusm-compositor` (C++17 + wlroots 0.18): DRM/libinput/libseat arka ucu,
+   xdg-shell, layer-shell, ext-session-lock, foreign-toplevel (ext + wlr), screencopy,
+   input-method. Telefona göre: tek çıktı, pencereler tam ekran, döndürme, ölçek.
+2. `pardusm-hareket-v1` (XML + `wayland-scanner` ile iki tarafın bağlaması); compositor'de
+   kenar bölgesi ve çift tamponlu sahne durumu; kabukta `kabuk_cekirdek::hareket` ve `yay`.
+3. QEMU'da (virtio-gpu, Pixman ile yazılım çizimi) mevcut CI ile sınama: ekran görüntüsü +
+   hareket senaryoları (QMP dokunmatik ile kenardan fırlatma/sürükleme).
+4. OnePlus 6 (sdm845, freedreno GL) üstünde deneme. Gerçek telefona yazma, proje
    sahibinin onayıyla.
 
 ## Phosh'tan geçiş planı
@@ -191,10 +205,13 @@ günlük kullanımda kilit, arama, SMS, bildirim ve ekran klavyesi sorunsuz.
 
 ## Sınama
 
-- Birim: `cargo test` (Pardus 25 chroot'unda paket derlenirken de çalışır).
-- Denetim iş akışı: `kabuk` işi Debian 13 kapsayıcısında biçim, test ve clippy
-  (Ubuntu 24.04'te gtk4-layer-shell yok); arm64 paketi Pardus 25 chroot'unda.
+- Birim: `ctest` (çekirdek, 31 test; Pardus 25 chroot'unda paket derlenirken de çalışır).
+- Denetim iş akışı, `kabuk` işi (Debian 13 kapsayıcısı; Ubuntu 24.04'te layer-shell-qt 6
+  yok): uyarılar hata sayılarak derleme, ctest, clang-tidy (bugprone, clang-analyzer,
+  performance), QML/Qt Quick bağımlılığı olmadığının denetimi. arm64 paketi Pardus 25
+  chroot'unda aynı ölçütlerle.
 - QEMU (İmaj iş akışı, `cihaz=qemu`): `05_Pardus Mobil kabuğu (deneysel).png`,
   `06_Kabuktan açılan uygulama.png`. QEMU'da 3B hızlandırma olmadığından GTK4
   uygulamaları Cairo ile çizilir (`pardusm-cihaz-qemu` 0.1.5, `GSK_RENDERER=cairo`);
-  gerekçe: CI 49543239027'de Merkez'in ilk karesi llvmpipe ile dakikalarca çizilemedi.
+  gerekçe: CI 49543239027'de Merkez'in ilk karesi llvmpipe ile dakikalarca çizilemedi,
+  CI 49587855075'te bu ayarla ilk denemede göründü.

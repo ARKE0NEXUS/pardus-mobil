@@ -413,7 +413,8 @@ def gun_sayisi():
 
 def paket_sayisi():
     return (len(glob.glob(os.path.join(PROJE, "paketler", "*", "DEBIAN", "control")))
-            + len(glob.glob(os.path.join(PROJE, "uygulamalar", "*", "Cargo.toml"))))
+            + len(glob.glob(os.path.join(PROJE, "uygulamalar", "*", "Cargo.toml")))
+            + len(glob.glob(os.path.join(PROJE, "uygulamalar", "*", "CMakeLists.txt"))))
 
 
 class Sahne:

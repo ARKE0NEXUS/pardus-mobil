@@ -2,15 +2,26 @@
 # Pardus Mobil kabuğu oturumu (deneysel). pardusm-kabuk.service çalıştırır.
 #   (argümansız)  compositor'ü (phoc) başlatır; phoc da bu betiği --icinde ile çağırır
 #   --icinde      Wayland oturumu içinde: ortamı kullanıcı servislerine aktarır, ana ekranı açar
-# phoc yalnızca pencere ve girdi yönetir; ana ekran ayrı bir istemcidir (layer-shell).
-# Ana ekran kapanırsa phoc da kapanır; servis yeniden başlatır.
-set -eu
+# Compositor ile ana ekran AYRI süreçlerdir: phoc yalnızca pencere ve girdi yönetir; ana
+# ekran (pardusm-kabuk, C++/Qt Widgets) layer-shell kullanan sıradan bir istemcidir.
+# Her adım ve çıkış kodu günlüğe yazılır (journalctl -u pardusm-kabuk).
+set -u
+
+gunluk() { echo "pardusm-kabuk-oturum: $*" >&2; }
 
 if [ "${1:-}" = "--icinde" ]; then
+    gunluk "Wayland oturumu hazır (WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-yok})"
     # D-Bus ile başlatılan uygulamalar da bu Wayland ekranını görsün
     dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP \
-        XDG_SESSION_TYPE XDG_SESSION_DESKTOP ${GSK_RENDERER:+GSK_RENDERER} 2>/dev/null || true
-    exec /usr/bin/pardusm-kabuk
+        XDG_SESSION_TYPE XDG_SESSION_DESKTOP ${GSK_RENDERER:+GSK_RENDERER} 2>/dev/null \
+        || gunluk "uyarı: oturum ortamı aktarılamadı"
+    export QT_QPA_PLATFORM=wayland
+    /usr/bin/pardusm-kabuk
+    kod=$?
+    gunluk "ana ekran kapandı (çıkış $kod)"
+    # Ana ekran kendiliğinden kapanmaz: kapandıysa servis yeniden başlatsın
+    [ "$kod" -eq 0 ] && kod=1
+    exit "$kod"
 fi
 
 export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=pardusm XDG_CURRENT_DESKTOP=PardusM:GNOME
@@ -18,6 +29,11 @@ export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=pardusm XDG_CURRENT_DESKTOP=
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 fi
+gunluk "phoc başlıyor (XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-yok}, oturum=${XDG_SESSION_ID:-?}, tty=$(tty 2>/dev/null || echo yok))"
 # Telefon ekranında uygulama pencereleri ekranı kaplasın (Phosh da telefonda böyle açar)
-gsettings set sm.puri.phoc auto-maximize true 2>/dev/null || true
-exec phoc -E "/usr/libexec/pardusm-kabuk-oturum --icinde"
+gsettings set sm.puri.phoc auto-maximize true 2>/dev/null || gunluk "uyarı: phoc auto-maximize ayarlanamadı"
+phoc -E "/usr/libexec/pardusm-kabuk-oturum --icinde"
+kod=$?
+gunluk "phoc kapandı (çıkış $kod)"
+[ "$kod" -eq 0 ] && kod=1
+exit "$kod"

@@ -12,6 +12,9 @@ Wants=dbus.socket
 Conflicts=phosh.service
 Before=graphical.target
 ConditionPathExists=/dev/tty0
+# Ana ekran çökerse yeniden başlar; sürekli çöküyorsa durur
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -31,7 +34,7 @@ StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty7
 UtmpMode=user
-Restart=on-failure
+Restart=always
 RestartSec=2
 
 [Install]

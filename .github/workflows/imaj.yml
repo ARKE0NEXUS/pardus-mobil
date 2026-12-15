@@ -25,7 +25,7 @@ on:
 
 jobs:
   uygulamalar:
-    name: Rust uygulamaları arm64 (Pardus 25 chroot, internetsiz crate)
+    name: Uygulamalar arm64 (Pardus 25 chroot, internetsiz)
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v5

@@ -4,12 +4,12 @@
 #   mimari verilmezse ikilinin ELF başlığından bulunur (arm64 / amd64).
 #   lisans-dizini: uygulama-chroot-derle.sh'nin crate lisans izi (crateler.tsv + lisans
 #   dosyaları); verilirse copyright'a crate bildirimleri, control'e Static-Built-Using.
-# Sürüm Cargo.toml'dan, bağımlılıklar uygulamalar/<ad>/paket.conf'tan okunur.
+# Sürüm Cargo.toml'dan ya da CMakeLists.txt'teki project(VERSION)'dan, bağımlılıklar uygulamalar/<ad>/paket.conf'tan okunur.
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 AD="${1:?uygulama adı}"; IKILI="${2:?derlenmiş ikili}"; CIKTI="${3:?çıktı dizini}"
 U="$KOK/uygulamalar/$AD"
-[ -f "$U/Cargo.toml" ] || { echo "HATA: $U/Cargo.toml yok"; exit 1; }
+[ -f "$U/Cargo.toml" ] || [ -f "$U/CMakeLists.txt" ] || { echo "HATA: $U altında Cargo.toml ya da CMakeLists.txt yok"; exit 1; }
 [ -f "$U/paket.conf" ] || { echo "HATA: $U/paket.conf yok"; exit 1; }
 [ -x "$IKILI" ] || { echo "HATA: $IKILI çalıştırılabilir değil"; exit 1; }
 
@@ -22,8 +22,13 @@ if [ -z "$MIMARI" ]; then
         *) echo "HATA: ikilinin mimarisi anlaşılamadı: $(file -b "$IKILI")"; exit 1 ;;
     esac
 fi
-SURUM=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$U/Cargo.toml" | head -n1)
-[ -n "$SURUM" ] || { echo "HATA: Cargo.toml içinde version yok"; exit 1; }
+if [ -f "$U/Cargo.toml" ]; then
+    SURUM=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$U/Cargo.toml" | head -n1)
+else
+    # project(ad VERSION x.y.z …)
+    SURUM=$(sed -n 's/^project([^)]*VERSION  *\([0-9][0-9.]*\).*/\1/p' "$U/CMakeLists.txt" | head -n1)
+fi
+[ -n "$SURUM" ] || { echo "HATA: $AD için sürüm bulunamadı (Cargo.toml version / CMake project VERSION)"; exit 1; }
 # shellcheck source=/dev/null
 source "$U/paket.conf"   # DEPENDS, ACIKLAMA_KISA, ACIKLAMA_UZUN, SECTION
 

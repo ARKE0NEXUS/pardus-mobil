@@ -1,12 +1,14 @@
 #!/bin/bash
-# uygulamalar/<ad>/ altındaki Rust uygulamalarını Pardus 25 arm64 chroot'unda,
-# yalnızca Pardus deposundaki Rust paketleriyle (librust-*-dev) derler ve .deb yapar.
+# uygulamalar/<ad>/ altındaki uygulamaları Pardus 25 arm64 chroot'unda, yalnızca Pardus
+# deposundaki paketlerle derler, test eder ve .deb yapar:
+#   Rust (Cargo.toml): Pardus'un Rust paketleri (librust-*-dev)
+#   C++  (CMakeLists.txt): Pardus'un geliştirme paketleri (Qt 6, layer-shell-qt …)
 # Crate'ler internetten (crates.io) İNDİRİLMEZ: cargo --offline, kaynak olarak
 # Debian'ın /usr/share/cargo/registry dizinini kullanır. Böylece paketler, dağıttığımız
 # işletim sisteminin kendi kütüphane sürümleriyle ve denetlenebilir kaynaklarla derlenir.
 #
 # Kullanım: sudo ./scripts/uygulama-chroot-derle.sh <çıktı-dizini> [ad ...]
-#   ad verilmezse uygulamalar/ altındaki bütün Cargo projeleri derlenir.
+#   ad verilmezse uygulamalar/ altındaki bütün Cargo ve CMake projeleri derlenir.
 #   (arm64 makinede öykünmesiz; x86'da binfmt qemu-aarch64 ile çalışır ama yavaştır)
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
@@ -15,18 +17,22 @@ source "$KOK/config/pardusm.conf"
 CIKTI="${1:?çıktı dizini}"; shift
 ADLAR=("$@")
 if [ ${#ADLAR[@]} -eq 0 ]; then
-    for c in "$KOK"/uygulamalar/*/Cargo.toml; do ADLAR+=("$(basename "$(dirname "$c")")"); done
+    for c in "$KOK"/uygulamalar/*/Cargo.toml "$KOK"/uygulamalar/*/CMakeLists.txt; do
+        [ -f "$c" ] && ADLAR+=("$(basename "$(dirname "$c")")")
+    done
 fi
 for AD in "${ADLAR[@]}"; do
-    [ -f "$KOK/uygulamalar/$AD/Cargo.toml" ] || { echo "HATA: uygulamalar/$AD/Cargo.toml yok"; exit 1; }
+    [ -f "$KOK/uygulamalar/$AD/Cargo.toml" ] || [ -f "$KOK/uygulamalar/$AD/CMakeLists.txt" ] \
+        || { echo "HATA: uygulamalar/$AD altında Cargo.toml ya da CMakeLists.txt yok"; exit 1; }
 done
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo $0 $CIKTI ${ADLAR[*]}"; exit 1; }
 command -v mmdebstrap >/dev/null || { echo "HATA: mmdebstrap yok"; exit 1; }
 mkdir -p "$CIKTI"
 CIKTI="$(cd "$CIKTI" && pwd)"
 
-# Rust araç zinciri ve gtk-rs / libadwaita-rs / gtk4-layer-shell crate'leri Pardus deposundan
-DERLEME_PAKETLERI="cargo,rustc,gcc,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev,librust-gtk4-layer-shell-dev,libgtk4-layer-shell-dev"
+# Rust araç zinciri ve gtk-rs / libadwaita-rs crate'leri; C++ araç zinciri, Qt 6 Widgets ve
+# layer-shell-qt (kabuk). Hepsi Pardus deposundan.
+DERLEME_PAKETLERI="cargo,rustc,gcc,g++,cmake,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev,qt6-base-dev,qt6-wayland-dev,liblayershellqtinterface-dev,libwayland-dev"
 
 bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
 ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")
@@ -38,7 +44,7 @@ IS=$(mktemp -d); trap 'rm -rf "$IS"' EXIT
 mkdir -p "$IS/kaynak/.cargo" "$IS/cikan"
 for AD in "${ADLAR[@]}"; do
     mkdir -p "$IS/kaynak/$AD"
-    tar -C "$KOK/uygulamalar/$AD" --exclude=./target --exclude=./Cargo.lock -cf - . | tar -C "$IS/kaynak/$AD" -xf -
+    tar -C "$KOK/uygulamalar/$AD" --exclude=./target --exclude=./build --exclude=./Cargo.lock -cf - . | tar -C "$IS/kaynak/$AD" -xf -
 done
 cat > "$IS/kaynak/.cargo/config.toml" <<'TOML'
 # Yalnızca Pardus/Debian paketlerindeki crate'ler (librust-*-dev)
@@ -56,11 +62,25 @@ cat > "$IS/derle.sh" <<'SH'
 #!/bin/sh
 set -eu
 export CARGO_HOME=/derleme/.cargo-ev
-echo "rustc: $(rustc --version)"
+echo "rustc: $(rustc --version); $(g++ --version | head -n1); cmake $(cmake --version | head -n1 | cut -d" " -f3)"
 mkdir -p /derleme/cikan
 for AD in "$@"; do
     echo ">> $AD"
     cd "/derleme/$AD"
+    if [ -f CMakeLists.txt ]; then
+        # C++: uyarılar hata sayılır; birim testleri ctest ile
+        echo "Qt $(dpkg-query -W -f='${Version}' qt6-base-dev), layer-shell-qt $(dpkg-query -W -f='${Version}' liblayershellqtinterface-dev)"
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        cmake --build build -j"$(nproc)"
+        ctest --test-dir build --output-on-failure
+        # QML / Qt Quick kullanılmaz: ikili onlara bağlanmamalı
+        if readelf -d "build/$AD" | grep -E 'libQt6(Qml|Quick)'; then
+            echo "HATA: $AD QML ya da Qt Quick'e bağlı" >&2; exit 1
+        fi
+        readelf -d "build/$AD" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/  bağlı: \1/p'
+        strip -o "/derleme/cikan/$AD" "build/$AD"
+        continue
+    fi
     cargo build --release --offline
     cargo test --release --offline
     printf 'Kullanılan crate sürümleri (Pardus paketleri):'
@@ -112,6 +132,11 @@ mmdebstrap \
 
 for AD in "${ADLAR[@]}"; do
     [ -x "$IS/cikan/$AD" ] || { echo "HATA: $AD için derlenmiş ikili çıkmadı"; exit 1; }
+    if [ -f "$KOK/uygulamalar/$AD/CMakeLists.txt" ]; then
+        # C++: statik bağlı üçüncü taraf kodu yok (Qt ve ötekiler paylaşımlı kütüphane)
+        bash "$KOK/scripts/uygulama-paketle.sh" "$AD" "$IS/cikan/$AD" "$CIKTI"
+        continue
+    fi
     cp "$IS/cikan/$AD-pardus.Cargo.lock" "$CIKTI/"
     [ -s "$IS/cikan/$AD-lisans/crateler.tsv" ] || { echo "HATA: $AD için crate lisans izi çıkmadı"; exit 1; }
     bash "$KOK/scripts/uygulama-paketle.sh" "$AD" "$IS/cikan/$AD" "$CIKTI" "" "$IS/cikan/$AD-lisans"

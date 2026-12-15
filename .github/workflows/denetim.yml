@@ -73,10 +73,10 @@ jobs:
             if [ -f "$f" ]; then sh -n "$f"; echo "tamam: $f"; fi
           done
 
-  # Kabuk gtk4-layer-shell ister; Ubuntu 24.04'te yok. Debian 13 (Pardus 25'in tabanı)
-  # kapsayıcısında, Pardus'takiyle aynı Rust 1.85 ve GTK 4.18 ile denetlenir.
+  # Kabuk (C++ + Qt 6 Widgets, QML yok) layer-shell-qt 6 ister; Ubuntu 24.04'te yok. Debian 13
+  # (Pardus 25'in tabanı) kapsayıcısında, Pardus'takiyle aynı Qt 6.8 ve g++ 14 ile denetlenir.
   kabuk:
-    name: pardusm-kabuk (Rust + GTK4 + layer-shell, Debian 13)
+    name: pardusm-kabuk (C++ + Qt 6 Widgets + layer-shell-qt, Debian 13)
     runs-on: ubuntu-24.04
     container: debian:trixie
     defaults:
@@ -88,19 +88,29 @@ jobs:
         working-directory: /
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates cargo rustc rustfmt rust-clippy \
-            gcc libc6-dev pkgconf libgtk-4-dev libgtk4-layer-shell-dev
-      - name: Biçim
-        run: cargo fmt --check
+          apt-get install -y --no-install-recommends ca-certificates g++ cmake make pkgconf \
+            qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev clang-tidy binutils
+      - name: Derle (uyarılar hata sayılır)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build -j"$(nproc)"
       - name: Birim testleri
-        run: cargo test --release --locked
-      - name: clippy
-        run: cargo clippy --release --locked --all-targets -- -D warnings
+        run: ctest --test-dir build --output-on-failure
+      - name: QML / Qt Quick bağımlılığı yok
+        run: |
+          readelf -d build/pardusm-kabuk | grep NEEDED
+          ! readelf -d build/pardusm-kabuk | grep -E 'libQt6(Qml|Quick)'
+      - name: clang-tidy (hata yakalayıcı denetimler)
+        run: |
+          clang-tidy -p build --quiet --warnings-as-errors='*' \
+            --checks='-*,bugprone-*,-bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,clang-analyzer-*,performance-*,-performance-enum-size' \
+            src/*.cpp src/cekirdek/*.cpp
       - name: Oturum betiği
         run: sh -n veri/pardusm-kabuk-oturum
 
   uygulamalar-arm64:
-    name: Rust uygulamaları arm64 (Pardus 25 chroot, internetsiz crate)
+    name: Uygulamalar arm64 (Pardus 25 chroot, internetsiz)
     runs-on: ubuntu-24.04-arm
     needs: [uygulama, kabuk]
     steps:
@@ -117,9 +127,15 @@ jobs:
           for d in cikti/*.deb; do
             dpkg-deb -I "$d"; dpkg-deb -c "$d"
             [ "$(dpkg-deb -f "$d" Architecture)" = arm64 ]
+            ad=$(dpkg-deb -f "$d" Package)
+            if [ -f "uygulamalar/$ad/CMakeLists.txt" ]; then
+              # C++: statik bağlı üçüncü taraf kodu yok; copyright GPL bildirimini taşır
+              dpkg-deb --fsys-tarfile "$d" | tar -xO "./usr/share/doc/$ad/copyright" | grep -q 'GPL-3.0-or-later'
+              echo "$ad: C++ (statik crate yok)"
+              continue
+            fi
             # Statik bağlı crate'lerin kaynak izi ve lisans bildirimleri (docs/KAYNAK-KODU.md)
             dpkg-deb -f "$d" Static-Built-Using | grep -q 'rust-gtk4 (= '
-            ad=$(dpkg-deb -f "$d" Package)
             dpkg-deb --fsys-tarfile "$d" | tar -xO "./usr/share/doc/$ad/copyright" > kopya.txt
             grep -q '^Files: rust-crate/gtk4-' kopya.txt
             grep -q '^License: MIT$' kopya.txt

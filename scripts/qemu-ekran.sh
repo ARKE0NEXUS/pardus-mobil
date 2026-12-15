@@ -471,8 +471,15 @@ try:
                         break
             if im_ana is None:
                 hatalar.append("kabuk_ana_ekrani")
-                r = qga.calistir("journalctl -u pardusm-kabuk.service -o cat -n 40")
+                r = qga.calistir("journalctl -u pardusm-kabuk.service -o cat -n 40 --no-pager")
                 print("  (tanı) günlük: " + (r[1].strip().replace("\n", " | ") if r else "-"), flush=True)
+                # Kabuğun başlatılmasından sonraki bütün sistem günlüğü (phoc, logind, çökme)
+                r = qga.calistir(f"journalctl -b --since @{bas} -o short-monotonic -n 120 --no-pager "
+                                 "| grep -v -E 'qemu-ga|guest-exec'")
+                print("  (tanı) sistem günlüğü:\n    " + (r[1].strip().replace("\n", "\n    ") if r else "-"), flush=True)
+                r = qga.calistir("systemctl status pardusm-kabuk.service --no-pager -n 0; loginctl list-sessions --no-pager; "
+                                 "ls -l /dev/dri /run/user/*/wayland-* 2>&1")
+                print("  (tanı) durum:\n    " + (r[1].strip().replace("\n", "\n    ") if r else "-"), flush=True)
                 if son is not None:
                     son.save(os.path.join(ara, "k0_kabuk-son-ekran.png"))
             else:
