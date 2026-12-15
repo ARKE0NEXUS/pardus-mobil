@@ -38,7 +38,7 @@ bool destekleniyor()
     return var;
 }
 
-bool kur(QWidget *pencere)
+bool kur(QWidget *pencere, Yuzey yuzey)
 {
     if (QGuiApplication::platformName() != QLatin1String("wayland") || !destekleniyor())
         return false;
@@ -47,12 +47,20 @@ bool kur(QWidget *pencere)
     if (!k)
         return false;
     using W = LayerShellQt::Window;
-    k->setScope(QStringLiteral("pardusm-ana-ekran"));
-    k->setLayer(W::LayerBottom);
-    k->setAnchors(W::Anchors(W::AnchorTop | W::AnchorBottom | W::AnchorLeft | W::AnchorRight));
-    // 0: panellerin ayırdığı bölgelere girmez (ileride üst panel)
-    k->setExclusiveZone(0);
-    k->setKeyboardInteractivity(W::KeyboardInteractivityOnDemand);
+    if (yuzey == Yuzey::AnaEkran) {
+        k->setScope(QStringLiteral("pardusm-ana-ekran"));
+        k->setLayer(W::LayerBottom);
+        k->setAnchors(W::Anchors(W::AnchorTop | W::AnchorBottom | W::AnchorLeft | W::AnchorRight));
+        // 0: panellerin ve gezinme çubuğunun ayırdığı bölgelere girmez
+        k->setExclusiveZone(0);
+        k->setKeyboardInteractivity(W::KeyboardInteractivityOnDemand);
+    } else {
+        k->setScope(QStringLiteral("pardusm-gezinme"));
+        k->setLayer(W::LayerTop);
+        k->setAnchors(W::Anchors(W::AnchorBottom | W::AnchorLeft | W::AnchorRight));
+        k->setExclusiveZone(pencere->height());
+        k->setKeyboardInteractivity(W::KeyboardInteractivityNone);
+    }
     return true;
 }
 

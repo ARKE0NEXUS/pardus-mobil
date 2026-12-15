@@ -76,7 +76,9 @@ uygulamalar, panel ve kilit ayrı Wayland istemcileri. Hareketler 1:1, yay fizik
       CI 49587855075 (Rust 0.1.0): servis başladı ama oturum günlüğe hiçbir şey yazmadan
       kapandı; oturum betiğine adım adım günlük ve geniş tanı eklendi
 - [ ] G1: panel, kilit ekranı, bildirimler, ekran klavyesi denetimi
-- [ ] G2: son uygulamalar (foreign-toplevel + screencopy), ana ekrana dönüş
+- [ ] G2: gezinme çubuğu (ayrı süreç: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir;
+      açık uygulamayı yeniden başlatmak yerine öne getirme) 0.3.0'da yazıldı, QEMU sınaması
+      bekliyor; son uygulamalar (foreign-toplevel + screencopy) kaldı
 - [ ] G3: kendi compositor'ümüz (C++ + wlroots) + `pardusm-hareket-v1`; 1:1 hareketler
 - [ ] G4: OnePlus 6'da deneme; ölçütler sağlanınca varsayılan kabuk
 

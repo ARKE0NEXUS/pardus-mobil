@@ -4,6 +4,7 @@
 #include "hareket.h"
 #include "masaustu.h"
 #include "metin.h"
+#include "pencere_listesi.h"
 #include "yay.h"
 #include "yol.h"
 
@@ -12,6 +13,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -450,6 +452,66 @@ TEST(yol_butun_simge_cizimleri_cozulur_ve_alana_sigar)
     }
     DENETLE(!duzen::cizim("org.gnome.Calls.desktop").empty());
     DENETLE(duzen::cizim("bilinmeyen.desktop").empty());
+}
+
+// ---------------------------------------------------------------- pencere listesi
+
+TEST(pencere_etkin_ve_son_kullanilan)
+{
+    PencereListesi l;
+    l.ekle(1);
+    l.ekle(2);
+    l.guncelle(1, "org.gnome.Calls", "Aramalar", true, false);
+    l.guncelle(2, "org.gnome.Epiphany", "Web", true, false);
+    l.guncelle(1, "org.gnome.Calls", "Aramalar", false, false);
+    ESIT(l.etkin(), std::optional<std::uint32_t>(2));
+    ESIT(l.son_kullanilan(), std::optional<std::uint32_t>(2));
+    ESIT(l.gorunenler(), (std::vector<std::uint32_t>{1, 2}));
+    // Küçültülen pencere etkin sayılmaz ama son kullanılan kalır
+    l.guncelle(2, "org.gnome.Epiphany", "Web", true, true);
+    DENETLE(!l.etkin().has_value());
+    ESIT(l.son_kullanilan(), std::optional<std::uint32_t>(2));
+    ESIT(l.gorunenler(), (std::vector<std::uint32_t>{1}));
+}
+
+TEST(pencere_komsu_acilis_sirasiyla)
+{
+    PencereListesi l;
+    for (std::uint32_t k : {10u, 20u, 30u})
+        l.guncelle(k, "a", "", false, false);
+    l.guncelle(20, "a", "", true, false);
+    ESIT(l.komsu(1), std::optional<std::uint32_t>(30));
+    ESIT(l.komsu(-1), std::optional<std::uint32_t>(10));
+    l.guncelle(20, "a", "", false, false);
+    l.guncelle(30, "a", "", true, false);
+    DENETLE(!l.komsu(1).has_value());  // sonda: sonraki yok
+    // Ana ekrandayken (etkin yok) yan hareket son kullanılana döner
+    l.guncelle(30, "a", "", false, true);
+    ESIT(l.komsu(-1), std::optional<std::uint32_t>(30));
+    l.kaldir(30);
+    ESIT(l.son_kullanilan(), std::optional<std::uint32_t>(20));
+    PencereListesi bos;
+    DENETLE(!bos.komsu(1).has_value() && !bos.son_kullanilan().has_value());
+}
+
+TEST(pencere_masaustu_dosyasiyla_eslesir)
+{
+    PencereListesi l;
+    l.guncelle(1, "org.gnome.Calls", "", false, false);
+    l.guncelle(2, "org.gnome.Calls", "", true, false);  // ikinci pencere, daha yeni
+    l.guncelle(3, "firefox-esr", "", false, false);
+    ESIT(l.uygulamanin("org.gnome.Calls.desktop"), std::optional<std::uint32_t>(2));
+    ESIT(l.uygulamanin("ORG.GNOME.CALLS.desktop"), std::optional<std::uint32_t>(2));
+    ESIT(l.uygulamanin("firefox.desktop", "firefox-esr"), std::optional<std::uint32_t>(3));
+    DENETLE(!l.uygulamanin("org.gnome.Maps.desktop").has_value());
+    DENETLE(!l.uygulamanin("org.gnome.Maps.desktop", "").has_value());
+}
+
+TEST(masaustu_wm_sinifi)
+{
+    const auto u = masaustu::coz("[Desktop Entry]\nType=Application\nName=F\nExec=firefox\nStartupWMClass=firefox-esr\n",
+                                 "firefox.desktop", "/x", test_ortami());
+    DENETLE(u.has_value() && u->wm_sinifi == "firefox-esr");
 }
 
 }  // namespace

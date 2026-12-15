@@ -1,6 +1,7 @@
 # pardusm-kabuk
 
-Pardus Mobil'in kendi mobil kabuğu (deneysel). İlk parça: **ana ekran** (launcher).
+Pardus Mobil'in kendi mobil kabuğu (deneysel): **ana ekran** (launcher) ve **gezinme
+çubuğu**, iki ayrı süreç (`pardusm-kabuk`, `pardusm-kabuk --gezinme`).
 **C++17 + Qt 6 Widgets + layer-shell-qt; QML / Qt Quick yok.** Compositor'den ayrı bir
 süreçtir. Mimari, protokoller ve yol: [`docs/KABUK-TASARIM.md`](../../docs/KABUK-TASARIM.md).
 
@@ -15,12 +16,19 @@ süreçtir. Mimari, protokoller ve yol: [`docs/KABUK-TASARIM.md`](../../docs/KAB
     TryExec, Hidden, Exec alan kodları ve tırnaklama), uygulama dizinlerini tarama
   - `yol`: SVG yol çözücü (M L H V C S Q T A Z; yay → Bézier)
   - `duzen`: ana ekran sırası, simge renkleri, Pardus Mobil simge çizimleri
+  - `pencere_listesi`: açık pencereler (açılış sırası, etkin, son kullanılan, komşu,
+    masaüstü dosyasıyla eşleştirme)
 - `src/`: Qt Widgets arayüzü
   - `anaekran`: saat, tarih, arama, kinetik kaydırmalı ızgara, açılış geçişi, bildirim
   - `simge`: süperelips kutulu simge; çizim > tek renkli tema simgesi > renkli simge >
     baş harf; basınca ve ilk açılışta yay fizikli
   - `katman`: wlr-layer-shell (`bottom` katmanı); desteği ayrı bir Wayland bağlantısıyla sorar
   - `cizim`: süperelips, vektör simge, gölge, boyama
+  - `gezinme`: alt kenarda şerit ve tutamaç; hızlı yukarı fırlatma = ana ekran, yana =
+    yandaki uygulama; tutamaç parmağı izler, yayla döner
+  - `pencereler`: wlr-foreign-toplevel-management istemcisi (kendi Wayland bağlantısı);
+    küçült, öne getir, kapat. Ana ekran açık uygulamayı yeniden başlatmaz, öne getirir
+- `protokoller/`: Pardus'ta paketli olmayan protokol XML'leri (kaynak ve lisans README'de)
 - `veri/`: `pardusm-kabuk.service` ve `pardusm-kabuk-oturum` (phoc üstünde oturum; Phosh
   ile çakışır, varsayılan olarak kapalı)
 

@@ -4,6 +4,7 @@
 #include "duzen.h"
 #include "masaustu.h"
 #include "metin.h"
+#include "pencereler.h"
 #include "simge.h"
 
 #include <QAction>
@@ -129,7 +130,7 @@ void AcilisKatmani::paintEvent(QPaintEvent *)
 
 // ------------------------------------------------------------------ ana ekran
 
-AnaEkran::AnaEkran(QWidget *ebeveyn) : QWidget(ebeveyn)
+AnaEkran::AnaEkran(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn), pencereler_(pencereler)
 {
     setWindowTitle(QStringLiteral("Pardus Mobil"));
     setAttribute(Qt::WA_OpaquePaintEvent);
@@ -329,6 +330,21 @@ void AnaEkran::saati_yaz()
 void AnaEkran::ac(SimgeDugmesi *s)
 {
     const auto &u = s->uygulama();
+    const QRectF k = s->kutu();
+    const QRectF kaynak(s->mapTo(this, k.topLeft()), k.size());
+
+    // Uygulama zaten açıksa (küçültülmüş olabilir) yeni kopya başlatılmaz, öne getirilir
+    if (pencereler_ && pencereler_->hazir()) {
+        if (const auto p = pencereler_->liste().uygulamanin(u.kimlik, u.wm_sinifi)) {
+            acilis_->baslat(kaynak, s->renk(), s->yuz(devicePixelRatioF()));
+            pencereler_->one_getir(*p);
+            gunluk(QStringLiteral("PARDUSM-KABUK öne getiriliyor: %1").arg(QString::fromStdString(u.kimlik)));
+            arama_->clear();
+            arama_->clearFocus();
+            return;
+        }
+    }
+
     std::vector<std::string> komut = kabuk::masaustu::komut(u);
     if (komut.empty()) {
         gunluk(QStringLiteral("PARDUSM-KABUK HATA: %1 komutu çözülemedi").arg(QString::fromStdString(u.kimlik)));
@@ -342,8 +358,7 @@ void AnaEkran::ac(SimgeDugmesi *s)
         argumanlar << QString::fromStdString(komut[i]);
     const QString dizin = u.calisma_dizini.empty() ? QDir::homePath() : QString::fromStdString(u.calisma_dizini);
 
-    const QRectF k = s->kutu();
-    acilis_->baslat(QRectF(s->mapTo(this, k.topLeft()), k.size()), s->renk(), s->yuz(devicePixelRatioF()));
+    acilis_->baslat(kaynak, s->renk(), s->yuz(devicePixelRatioF()));
 
     qint64 pid = 0;
     const bool tamam = QProcess::startDetached(QString::fromStdString(komut[0]), argumanlar, dizin, &pid);

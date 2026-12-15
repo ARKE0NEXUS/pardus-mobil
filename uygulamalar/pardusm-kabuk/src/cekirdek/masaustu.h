@@ -19,6 +19,7 @@ struct Uygulama {
     std::string simge;           // Icon (tema adı ya da mutlak yol)
     std::string exec;            // Exec (genel kaçışları çözülmüş)
     std::string calisma_dizini;  // Path
+    std::string wm_sinifi;       // StartupWMClass (pencerenin app_id'si dosya adından farklıysa)
     std::vector<std::string> anahtar_sozcukler;  // Keywords
     bool terminal = false;
 

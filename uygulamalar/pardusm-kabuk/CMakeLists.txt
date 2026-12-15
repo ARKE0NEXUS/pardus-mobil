@@ -3,7 +3,7 @@
 #   cmake g++ qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev
 # Yalnızca Qt'siz çekirdek ve testleri: cmake -DKABUK_YALNIZ_CEKIRDEK=ON
 cmake_minimum_required(VERSION 3.25)
-project(pardusm-kabuk VERSION 0.2.0 LANGUAGES CXX)
+project(pardusm-kabuk VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,7 +22,8 @@ add_library(kabuk_cekirdek STATIC
     src/cekirdek/metin.cpp
     src/cekirdek/duzen.cpp
     src/cekirdek/masaustu.cpp
-    src/cekirdek/yol.cpp)
+    src/cekirdek/yol.cpp
+    src/cekirdek/pencere_listesi.cpp)
 target_include_directories(kabuk_cekirdek PUBLIC src/cekirdek)
 
 enable_testing()
@@ -37,12 +38,29 @@ if(NOT KABUK_YALNIZ_CEKIRDEK)
     pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
     set(CMAKE_AUTOMOC ON)
 
+    # Wayland protokolleri: istemci kodu wayland-scanner ile üretilir (protokoller/)
+    find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+    set(PROTOKOL wlr-foreign-toplevel-management-unstable-v1)
+    set(PROTOKOL_XML ${CMAKE_CURRENT_SOURCE_DIR}/protokoller/${PROTOKOL}.xml)
+    add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c
+        COMMAND ${WAYLAND_SCANNER} client-header ${PROTOKOL_XML} ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h
+        COMMAND ${WAYLAND_SCANNER} private-code ${PROTOKOL_XML} ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c
+        DEPENDS ${PROTOKOL_XML}
+        COMMENT "wayland-scanner: ${PROTOKOL}")
+    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c PROPERTIES COMPILE_OPTIONS "-w")
+
     add_executable(pardusm-kabuk
         src/main.cpp
         src/anaekran.cpp
         src/simge.cpp
         src/katman.cpp
-        src/cizim.cpp)
+        src/cizim.cpp
+        src/pencereler.cpp
+        src/gezinme.cpp
+        ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h
+        ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c)
+    target_include_directories(pardusm-kabuk PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(pardusm-kabuk PRIVATE
         kabuk_cekirdek Qt6::Widgets LayerShellQt::Interface PkgConfig::WAYLAND)
     target_compile_definitions(pardusm-kabuk PRIVATE

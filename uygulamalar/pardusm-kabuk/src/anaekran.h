@@ -17,6 +17,7 @@ class QLabel;
 class QLineEdit;
 class QScrollArea;
 class QVBoxLayout;
+class Pencereler;
 class SimgeDugmesi;
 
 // Uygulama açılırken simgeden tam ekrana büyüyen, uygulamanın renginde geçiş.
@@ -50,7 +51,7 @@ class AnaEkran : public QWidget
     Q_OBJECT
 
 public:
-    explicit AnaEkran(QWidget *ebeveyn = nullptr);
+    explicit AnaEkran(Pencereler *pencereler, QWidget *ebeveyn = nullptr);
     // Layer-shell kullanılıyor mu (yalnızca durum satırı için)
     void katmanli(bool k) { katmanli_ = k; }
 
@@ -70,6 +71,7 @@ private:
     void bildir(const QString &metin);
     void durum_satiri();
 
+    Pencereler *pencereler_ = nullptr;
     QVBoxLayout *dikey_ = nullptr;
     QLabel *saat_ = nullptr;
     QLabel *tarih_ = nullptr;

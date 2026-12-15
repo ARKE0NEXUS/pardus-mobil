@@ -131,7 +131,7 @@ Birimler mantıksal piksel ve milisaniye; yay k = 380, z = 0.82 (≈ %1 taşma).
 Sürüklenen uygulamanın ölçeği ekranın %55'i kadar çekişte 1 → 0.58 iner; ana ekran
 geride 0.94 ölçek ve 0.65 karartmayla bekler. Hız, son 90 ms'deki noktalardan ölçülür.
 
-## İlk sürüm (pardusm-kabuk 0.2.0): kapsam
+## İlk sürüm (pardusm-kabuk 0.3.0): kapsam
 
 Yapıldı:
 
@@ -146,6 +146,13 @@ Yapıldı:
   küçülür; ilk açılışta sırayla yaylı girişle belirir; odak halkasıyla klavyeyle gezilebilir.
 - **Açılış geçişi:** dokunulan simgeden tam ekrana, uygulamanın renginde yaylı büyüme;
   uygulama penceresi üstünde açılınca söner. Açılamazsa kısa bildirim.
+- **Gezinme çubuğu** (ayrı süreç, `pardusm-kabuk --gezinme`): alt kenarda, `top` katmanında,
+  yüksekliği kadar yer ayıran şerit ve tutamaç. Alt kenardan hızlı yukarı fırlatma = ana
+  ekran (açık pencereler wlr-foreign-toplevel ile küçültülür), yana kaydırma = açılış
+  sırasındaki yandaki uygulama, ana ekrandayken yana = son kullanılan uygulama. Tutamaç
+  parmağı izler, bırakınca yayla döner; karar çekirdekteki `hareket::Iz`'den.
+- **Açık uygulamayı öne getirme:** ana ekranda zaten açık (küçültülmüş) bir uygulamaya
+  dokunulunca yeni kopya başlatılmaz, penceresi öne getirilir (app_id ya da StartupWMClass).
 - **Uygulama listesi:** kendi `.desktop` okuyucumuz (yerelleştirilmiş ad, anahtar sözcükler,
   OnlyShowIn/NotShowIn, TryExec, Hidden, Exec alan kodları ve tırnaklama, Terminal=true).
   Uygulama kurulup kaldırıldıkça ızgara yenilenir. Sabit uygulamalar prototip sırasıyla
@@ -154,19 +161,20 @@ Yapıldı:
   ad, açıklama ve anahtar sözcüklerde; Enter ilk eşleşeni açar, Esc temizler; ana ekranda
   yazmaya başlamak aramayı başlatır.
 - **Çekirdek kütüphane** (Qt'siz): yay, hareket niyeti, Türkçe metin, `.desktop`, SVG yol,
-  düzen; 31 birim testi.
+  düzen, pencere listesi; 35 birim testi.
 - **Oturum:** `pardusm-kabuk.service` phoc'u ve ana ekranı tty7'de, PAM'li kullanıcı
   oturumuyla başlatır; her adımı ve çıkış kodunu günlüğe yazar, ana ekran kapanırsa yeniden
   başlatır. **Varsayılan olarak etkin değil**, Phosh ile çakışır.
 - **QEMU denetimi** (`scripts/qemu-ekran.sh`, 7. adım): Phosh sınamalarından sonra kabuğu
   başlatır, ana ekranı ekran görüntüsüyle doğrular, ilk simgeye dokunup uygulamanın
-  açıldığını wlrctl ve ekranla doğrular; açılmazsa bütün oturum günlüğünü döker.
+  açıldığını wlrctl ve ekranla doğrular, sonra gezinme çubuğunda fırlatma hareketiyle ana
+  ekrana dönüşü doğrular; açılmazsa bütün oturum günlüğünü döker.
 
 Bilinen sınırlar (phoc üstünde, özel protokol yokken):
 
-- Açılan uygulamadan ana ekrana hareketle dönülemez (uygulamayı kapatmak gerekir);
-  son uygulamalar ekranı yok. Bunlar G2'de foreign-toplevel ile, 1:1 hareket ise kendi
-  compositor'ümüzle (G3) gelir.
+- Son uygulamalar ekranı yok (sürükle-bırak şimdilik ana ekrana döner); G2'de screencopy
+  kartlarıyla gelir. Hareket sırasında uygulama penceresi parmağa 1:1 bağlı küçülmez: bunun
+  için kendi compositor'ümüz ve `pardusm-hareket-v1` gerekir (G3).
 - Panel, kilit ekranı, bildirimler, ekran klavyesi denetimi yok: Phosh bunları sağlıyor,
   kabuk varsayılan olmadan önce hepsi gerekli (aşağıda).
 
@@ -188,7 +196,7 @@ Bilinen sınırlar (phoc üstünde, özel protokol yokken):
 |---|---|---|
 | G0 (bu sürüm) | ana ekran phoc üstünde, elle başlatılır | Phosh |
 | G1 | panel (saat, pil, ağ, ses, hızlı ayarlar), kilit ekranı (ext-session-lock, PIN, acil arama), bildirim sunucusu, polkit aracısı, ekran klavyesi (squeekboard) denetimi, güç düğmesi ve ekran karartma | Phosh |
-| G2 | son uygulamalar (foreign-toplevel + screencopy kartları), alt kenar çubuğu ile ana ekrana dönüş | Phosh |
+| G2 | alt kenar çubuğu ile ana ekrana dönüş ve uygulama değiştirme (0.3.0 yazıldı, QEMU sınaması bekliyor), son uygulamalar (foreign-toplevel + screencopy kartları) | Phosh |
 | G3 | pardusm-compositor + pardusm-hareket-v1: prototipteki 1:1 hareketler | Phosh |
 | G4 | OnePlus 6'da günlük kullanım denemesi; ölçütler sağlanınca varsayılan değişir | **pardusm-kabuk** |
 
@@ -205,13 +213,13 @@ günlük kullanımda kilit, arama, SMS, bildirim ve ekran klavyesi sorunsuz.
 
 ## Sınama
 
-- Birim: `ctest` (çekirdek, 31 test; Pardus 25 chroot'unda paket derlenirken de çalışır).
+- Birim: `ctest` (çekirdek, 35 test; Pardus 25 chroot'unda paket derlenirken de çalışır).
 - Denetim iş akışı, `kabuk` işi (Debian 13 kapsayıcısı; Ubuntu 24.04'te layer-shell-qt 6
   yok): uyarılar hata sayılarak derleme, ctest, clang-tidy (bugprone, clang-analyzer,
   performance), QML/Qt Quick bağımlılığı olmadığının denetimi. arm64 paketi Pardus 25
   chroot'unda aynı ölçütlerle.
 - QEMU (İmaj iş akışı, `cihaz=qemu`): `05_Pardus Mobil kabuğu (deneysel).png`,
-  `06_Kabuktan açılan uygulama.png`. QEMU'da 3B hızlandırma olmadığından GTK4
+  `06_Kabuktan açılan uygulama.png`, `07_Hareketle ana ekrana dönüş.png`. QEMU'da 3B hızlandırma olmadığından GTK4
   uygulamaları Cairo ile çizilir (`pardusm-cihaz-qemu` 0.1.5, `GSK_RENDERER=cairo`);
   gerekçe: CI 49543239027'de Merkez'in ilk karesi llvmpipe ile dakikalarca çizilemedi,
   CI 49587855075'te bu ayarla ilk denemede göründü.

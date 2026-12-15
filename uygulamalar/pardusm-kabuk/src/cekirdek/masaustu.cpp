@@ -209,6 +209,7 @@ std::optional<Uygulama> coz(const std::string &metin, const std::string &kimlik,
     u.simge = kacis_coz(yerel("Icon"));
     u.exec = kacis_coz(deger("Exec"));
     u.calisma_dizini = kacis_coz(deger("Path"));
+    u.wm_sinifi = kacis_coz(deger("StartupWMClass"));
     u.anahtar_sozcukler = liste(yerel("Keywords"));
     u.terminal = dogru(deger("Terminal"));
     if (u.ad.empty() || u.exec.empty())

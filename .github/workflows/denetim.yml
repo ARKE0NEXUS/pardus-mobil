@@ -89,7 +89,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates g++ cmake make pkgconf \
-            qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev clang-tidy binutils
+            gcc qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev clang-tidy binutils
       - name: Derle (uyarılar hata sayılır)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \

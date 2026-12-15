@@ -511,6 +511,44 @@ try:
                 else:
                     kaydet(im_uyg, "06_Kabuktan açılan uygulama")
                     print("  kabuk sınaması GEÇTİ (ana ekran + dokunarak uygulama açma)", flush=True)
+
+                    # 8. Gezinme çubuğu (ayrı süreç): alt kenardan hızlı yukarı fırlatma ana
+                    #    ekrana döndürür. Ölçüt: pencere küçültüldü (wlrctl ya da çubuğun
+                    #    günlüğü) VE ekran yeniden ana ekran.
+                    gez = gunluk("PARDUSM-GEZINME hazır")
+                    print("  " + (gez or "HATA: gezinme çubuğunun 'hazır' satırı gelmedi"), flush=True)
+                    if "pencere-yönetimi=evet" not in gez:
+                        hatalar.append("gezinme_cubugu")
+                    else:
+                        cx = gen / 2
+                        y0 = yuk - 11 * olcek  # çubuk 22 mantıksal px
+                        q.tasi(cx * 32767 / gen, y0 * 32767 / yuk)
+                        time.sleep(0.3)
+                        q.dugme(True)
+                        time.sleep(0.05)
+                        for adim in range(1, 9):
+                            q.tasi(cx * 32767 / gen, max(0.0, y0 - adim * 40 * olcek) * 32767 / yuk)
+                            time.sleep(0.015)
+                        q.dugme(False)
+                        im_don = None
+                        for tur in range(20):
+                            time.sleep(3)
+                            im = q.cek()
+                            d = fark(im, im_ana)
+                            kucuk = oturumda("wlrctl toplevel find state:minimized")[0] == 0 if wl else False
+                            eylem = gunluk("PARDUSM-GEZINME ana ekran")
+                            kucultuldu = kucuk or any(f" {n} pencere" in eylem for n in range(1, 10))
+                            print(f"  ana ekrana dönüş #{tur + 1}: küçültüldü={kucultuldu}, ana ekrandan fark={d:.2f}",
+                                  flush=True)
+                            if kucultuldu and d < 6.0:
+                                im_don = im
+                                break
+                        print("  " + (gunluk("PARDUSM-GEZINME") or "gezinme günlüğü yok"), flush=True)
+                        if im_don is None:
+                            hatalar.append("gezinme_ana_ekran")
+                        else:
+                            kaydet(im_don, "07_Hareketle ana ekrana dönüş")
+                            print("  gezinme sınaması GEÇTİ (fırlatma hareketiyle ana ekran)", flush=True)
     if hatalar:
         print("HATA: doğrulanamayan ekranlar: " + ", ".join(hatalar), flush=True)
         sys.exit(5)

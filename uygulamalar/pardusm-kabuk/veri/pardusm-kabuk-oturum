@@ -3,7 +3,7 @@
 #   (argümansız)  compositor'ü (phoc) başlatır; phoc da bu betiği --icinde ile çağırır
 #   --icinde      Wayland oturumu içinde: ortamı kullanıcı servislerine aktarır, ana ekranı açar
 # Compositor ile ana ekran AYRI süreçlerdir: phoc yalnızca pencere ve girdi yönetir; ana
-# ekran (pardusm-kabuk, C++/Qt Widgets) layer-shell kullanan sıradan bir istemcidir.
+# ekran ve gezinme çubuğu (pardusm-kabuk, C++/Qt Widgets) layer-shell kullanan ayrı istemcilerdir.
 # Her adım ve çıkış kodu günlüğe yazılır (journalctl -u pardusm-kabuk).
 set -u
 
@@ -16,6 +16,14 @@ if [ "${1:-}" = "--icinde" ]; then
         XDG_SESSION_TYPE XDG_SESSION_DESKTOP ${GSK_RENDERER:+GSK_RENDERER} 2>/dev/null \
         || gunluk "uyarı: oturum ortamı aktarılamadı"
     export QT_QPA_PLATFORM=wayland
+    # Gezinme çubuğu: ana ekrandan ayrı süreç; kapanırsa yeniden başlar
+    (
+        while :; do
+            /usr/bin/pardusm-kabuk --gezinme
+            gunluk "gezinme çubuğu kapandı (çıkış $?)"
+            sleep 1
+        done
+    ) &
     /usr/bin/pardusm-kabuk
     kod=$?
     gunluk "ana ekran kapandı (çıkış $kod)"
