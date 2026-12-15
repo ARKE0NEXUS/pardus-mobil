@@ -99,7 +99,7 @@ Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit 
 - [x] Kaynaktan derleme hattı: `scripts/cekirdek-derle.sh`, Çekirdek iş akışı. Mobian'ın
       sdm845-mainline yamalı kaynak paketi (imza + SHA256 doğrulamalı), telefonda çalışan
       yapılandırma + `config/cekirdek/sdm845.ek` (MGLRU, PSI, BBR), Pardus 25 araç zinciri
-- [ ] İlk derleme (CI 49606637932) ve paket denetimi
+- [x] İlk derleme (CI 49606637932): 6.12.117-pardusm-sdm845, 539 sn, OnePlus 6 aygıt ağacı pakette
 - [ ] OnePlus 6'da deneme (proje sahibi); açılırsa imajda seçilebilir çekirdek
 
 ## Sonraki kademeler

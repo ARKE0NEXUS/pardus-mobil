@@ -1,5 +1,8 @@
 # Pardus Mobil ana planı
 
+**Madde sayısı (2026-12-15): 258 ana madde: 24 yapıldı, 7 doğrulanıyor, 227 yapılacak.** Cihaz aileleri,
+Halium paketleri ve Halium cihazları için tanımlı alt madde şablonlarıyla toplam ≈ 650 iş kalemi.
+
 Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
 (`KABUK-TASARIM.md`, `KADEME4-HALIUM.md`, `ORTA-VADE.md`, `SIFRELEME.md`, `CIHAZLAR.md`);
@@ -71,6 +74,83 @@ belgenin her yerinde korunur: üst katmanlar hangi katmanda çalıştıklarını
 
 ---
 
+## Katmanlı mimari (özet)
+
+Ayrıntı: [`MIMARI.md`](MIMARI.md). Altı katman, alttan üste: **1. Cihaz katmanı (CK)** her
+cihaza ayrı · **2. Mobil çekirdek (MÇ)** ana hat ya da Halium · **3. Pardus Mobil Temel (S)**
+Debian 13 / Pardus 25, imaj tabanlı · **4. Mobil servisler (MS)** telefon, SMS, Wi-Fi,
+Bluetooth, kamera, mağaza, OTA · **5. Kabuk (K)** · **6. Uygulamalar (U)**. Cihaz farkı
+yalnızca 1-2. katmanlardadır; 3-6. katmanlar her cihazda aynı ikililerdir. systemd (açılış ve
+servisler) ile Wayland (ekran) birbirinin yerine geçmez; ikisi de kalır.
+
+---
+
+## CK. Cihaz katmanı (her cihaza ayrı)
+
+- [x] CK1.01 Cihaz paketi düzeni: `paketler/pardusm-cihaz-<aile>` (qemu, sdm845, halium-miatoll).
+- [x] CK1.02 sdm845 model tablosu (`sdm845.conf`) ve `pardusm-bootimg` (model başına boot.img).
+- [ ] CK1.03 Tek cihaz tanımı biçimi `cihazlar/<kod>/cihaz.yaml` (MIMARI.md 1. bölümdeki alanlar)
+  ve şema doğrulayıcı (CI adımı).
+- [ ] CK1.04 Tanımdan üretici: boot.img parametreleri, hwdb kuralları (dokunmatik/sensör eksen
+  dönüşümü), WirePlumber/UCM ayarları, compositor ekran ayarı (ölçek, köşe maskesi), modem ayarı.
+- [ ] CK1.05 Ekran: panel çözünürlüğü, ölçek, yuvarlak köşe ve çentik maskesi kabuğa iletilir
+  (durum çubuğu çentiğe göre yerleşir).
+- [ ] CK1.06 Dokunmatik: eksen/dönüş kalibrasyonu, avuç reddi, kenar ölü bölge (gezinme çubuğu için).
+- [ ] CK1.07 Ses: cihaz başına ALSA UCM profili; arama sırasında kulaklık/hoparlör/ahize geçişi.
+- [ ] CK1.08 Kamera: libcamera IPA ayar dosyaları; ön/arka sensör tanımı.
+- [ ] CK1.09 Modem: QMI/QRTR ayarları, IMS/VoLTE durumu, cihaz özel tuhaflıklar.
+- [ ] CK1.10 Güç: şarj akımı ve sıcaklık sınırları, askıya alma tuhaflıkları, uyanma kaynakları.
+- [ ] CK1.11 Firmware politikası: yalnızca telefonun kendi bölümlerinden (droid-juicer); imajda yok.
+- [ ] CK1.12 Bilinen sorunlar listesi tanımdan Merkez'e ve belgelere (kullanıcıya dürüst liste).
+- [ ] CK1.13 Cihaz katmanı testleri: tanım → üretilen dosyaların birim testleri; QEMU tanımı da aynı biçimde.
+
+## MÇ. Mobil çekirdek alt sistemleri
+
+Her alt sistem iki yolda ayrı doğrulanır: **A** (ana hat, önce OnePlus 6) ve **B** (Halium,
+önce `miatoll`). Madde başına ölçüt: sürücü yükleniyor · üst katman arayüzü görüyor · (C)
+gerçek işlev çalışıyor · güç tüketimi ölçüldü.
+- [x] MÇ1.01 Kendi ana hat çekirdeğimiz kaynaktan derlendi (A2.03, CI 49606637932); PSI ve MGLRU açık.
+- [ ] MÇ1.02 Güç yönetimi: cpuidle, cpufreq/EAS, devfreq, termal bölgeler; `s2idle` askıya alma ve
+  uyanma (modem, güç düğmesi, şarj); hedef: ekran kapalıyken saatte < %1 pil.
+- [ ] MÇ1.03 Pil ve şarj: yüzde, sıcaklık, şarj durumu UPower'da doğru; aşırı ısınmada şarj kesme.
+- [ ] MÇ1.04 Modem ve mobil veri: QRTR/QMI, rmnet; ModemManager'da SIM, sinyal, veri bağlantısı.
+- [ ] MÇ1.05 Ekran: DRM/KMS, panel açma/kapama (DPMS), parlaklık (backlight), yenileme hızı.
+- [ ] MÇ1.06 GPU: Mesa freedreno/turnip (A), libhybris EGL (B); compositor'de GL çizim.
+- [ ] MÇ1.07 Dokunmatik: çoklu dokunma, gecikme ölçümü (< 50 ms hedef).
+- [ ] MÇ1.08 Ses ve mikrofon: hoparlör, kulaklık, ahize, mikrofonlar, arama sesi (A: q6dsp; B: AudioHAL).
+- [ ] MÇ1.09 Kamera: V4L2/CAMSS + libcamera (A, sınırlı), gst-droid (B).
+- [ ] MÇ1.10 Sensörler: ivme, ışık, yakınlık (aramada ekran kapatma), pusula.
+- [ ] MÇ1.11 Wi-Fi ve Bluetooth: ath10k/hci_qca firmware ile; Bluetooth ses (A2DP, HFP).
+- [ ] MÇ1.12 Konum: QMI LOC / GNSS HAL → geoclue.
+- [ ] MÇ1.13 Titreşim, LED, bildirim ışığı: feedbackd.
+- [ ] MÇ1.14 USB: gadget (USB ağı var), USB-C rolleri, harici ekran (DisplayPort alt kipi, araştırma).
+- [ ] MÇ1.15 Güvenlik: lockdown, Landlock, AppArmor profilleri, KSPP sertleştirme eki (cihazda doğrulanarak).
+- [ ] MÇ1.16 Çekirdek güncelleme otomasyonu: yeni yukarı akış sürümünde CI derler, QEMU'da duman testi,
+  cihaz laboratuvarında açılış testi, sonra depoya.
+
+## MS. Mobil servisler
+
+- [ ] MS1.01 Telefon: gelen/giden arama, bekletme, konferans, DTMF, arama kaydı yok (yasal); kilitliyken
+  gelen arama ekranı (K2.04) ve acil arama (K2.05).
+- [ ] MS1.02 SMS/MMS: gönder/al, teslim raporu, MMS (operatör ayarı); bildirimde yanıtla.
+- [ ] MS1.03 Mobil veri: APN veritabanı (Türk operatörleri: Turkcell, Vodafone, Türk Telekom; doğrulanmış
+  değerlerle), dolaşım uyarısı, veri sayacı ve sınırı.
+- [ ] MS1.04 VoLTE/IMS: cihaz ve operatöre göre durum araştırması; 2G/3G kapatılırken arama için kritik.
+- [ ] MS1.05 Wi-Fi: bağlanma, gizli ağ, kurumsal (eduroam: üniversiteler), sıcak nokta (paylaşım).
+- [ ] MS1.06 Bluetooth: eşleştirme, kulaklık/hoparlör (PipeWire), dosya gönderme (OBEX), araç kiti (HFP).
+- [ ] MS1.07 Kamera servisi: fotoğraf/video, QR okuma (Wi-Fi ve e-Devlet kodları), kilit ekranından hızlı açılış.
+- [ ] MS1.08 Konum servisi: geoclue + portal izinleri; konum kullanımında durum çubuğu göstergesi.
+- [ ] MS1.09 Bildirim servisi (K2.01) ve rahatsız etme kipi; uygulama başına bildirim izinleri.
+- [ ] MS1.10 **Pardus Mağaza:** Flatpak + imzalı Pardus Mobil uygulama deposu; kategori, arama, puan
+  yerine "Pardus onaylı" etiketi, yaş/okul profilleri, otomatik güncelleme, mobil uyumluluk etiketi.
+- [ ] MS1.11 **OTA servisi:** istemci (S2) + sunucu: imzalı dizin, kanallar (kararlı/deneme/gece), aşamalı
+  dağıtım (yüzde yüzde), geri çekme, ölçülü ağda bekleme, pil eşiği, sürüm notları.
+- [ ] MS1.12 Yedekleme ve geri yükleme: şifreli; USB, bilgisayar ya da kendi sunucusu; yeni telefona taşıma.
+- [ ] MS1.13 Cihaz güvenliği servisi: PIN politikası, USB veri kilidi (kilitliyken), uzaktan silme (isteğe bağlı).
+- [ ] MS1.14 Saat ve zaman dilimi (NITZ + NTP), alarm uyandırma (askıya alınmışken RTC ile).
+- [ ] MS1.15 Hesap ve eşitleme: CalDAV/CardDAV (GNOME Çevrimiçi Hesaplar); kişilerin SIM'den içe aktarımı.
+- [ ] MS1.16 Erişilebilirlik servisleri: ekran okuyucu, büyüteç, altyazı (K5 ile).
+
 ## Y. Yönetişim, ad ve hukuk
 
 ### Y1. Ad ve marka
@@ -111,7 +191,7 @@ belgenin her yerinde korunur: üst katmanlar hangi katmanda çalıştıklarını
 ### A1. sdm845 ailesi (OnePlus 6/6T, Poco F1)
 - [x] A2.01 sdm845 imajı derleniyor (rootfs + model başına boot.img + SHA256SUMS).
 - [x] A2.02 Kurulum belgesi ve `telefona-yaz.sh` (kilit, model, A/B, onay denetimli; 18 test).
-- [~] A2.03 Kendi çekirdeğimiz kaynaktan (Mobian kaynak paketi + Pardus 25 gcc + ek
+- [x] A2.03 (CI 49606637932: 6.12.117-pardusm-sdm845, 539 sn, OnePlus 6 aygıt ağacı pakette; telefonda denenmedi) Kendi çekirdeğimiz kaynaktan (Mobian kaynak paketi + Pardus 25 gcc + ek
   yapılandırma: MGLRU, PSI, BBR): `scripts/cekirdek-derle.sh`, Çekirdek iş akışı.
 - [ ] **A2.04 (C)** OnePlus 6'da ilk açılış: ekran, dokunmatik, USB ağı, kabuk.
 - [ ] A2.05 (C) Wi-Fi (ath10k + firmware droid-juicer ile), Bluetooth.
@@ -280,6 +360,13 @@ Her cihaz için alt maddeler: uyumluluk raporu · çekirdek derlemesi · cihaz p
 - [ ] S1.05 Ayrı şifreli veri bölümü (`/home`, `/var/lib`): fabrika ayarı = veri bölümünü silmek.
 - [ ] S1.06 Bölüm düzeni: telefonda A/B yuvalar (OnePlus 6 gibi), A-only cihazlarda yedek imaj.
 - [ ] S1.07 İlk açılış: bölüm büyütme (var: `pardusm-genislet`), anahtar üretimi, makine kimliği.
+- [ ] S1.08 Bellek: zram + `systemd-oomd` (PSI; kendi çekirdeğimizde açık) + uygulama başına cgroup
+  sınırı (`app-*.scope`); düşük RAM'de donma yerine öndeki uygulamayı koruyarak arka planı kapatma.
+- [ ] S1.09 Servis yalıtımı: bütün Pardus Mobil servislerinde `ProtectSystem=strict`, `PrivateTmp`,
+  `NoNewPrivileges`, `SystemCallFilter`; `systemd-analyze security` puanı CI'da izlenir.
+- [ ] S1.10 `systemd-repart` ile ilk açılışta bölüm kurulumu (veri bölümü, şifreleme anahtarı).
+- [ ] S1.11 Açılış süresi bütçesi (`systemd-analyze`): hedef < 15 sn kilit ekranına; QEMU'da ölçülür.
+- [ ] S1.12 Uygulamaların arka planda askıya alınması (cgroup freezer): görünmeyen uygulama pil yemez.
 
 ### S2. Güncelleme
 - [ ] S2.01 İmzalı güncelleme paketi (tüm sistem) ve delta (zchunk / casync / RAUC delta).
@@ -305,7 +392,7 @@ Her cihaz için alt maddeler: uyumluluk raporu · çekirdek derlemesi · cihaz p
 Ayrıntı: `docs/KABUK-TASARIM.md`.
 
 ### K1. Yapılanlar (0.5.0)
-- [~] K1.01 Ana ekran: Türkçe arama, kinetik ızgara, yaylı giriş ve açılış geçişi, Pardus Mobil
+- [~] K1.01 (CI derleme + clang-tidy + Pardus arm64 paketi yeşil: Denetim 49606884745) Ana ekran: Türkçe arama, kinetik ızgara, yaylı giriş ve açılış geçişi, Pardus Mobil
   vektör simgeleri, süperelips kutular, kendi `.desktop` okuyucusu, açık uygulamayı öne getirme.
 - [~] K1.02 Gezinme çubuğu: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir.
 - [~] K1.03 Kilit ekranı: PIN/PAM, harfli parola, logind Lock, katlanan bekleme, çökmede kilitli dönüş.

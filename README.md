@@ -8,7 +8,7 @@ Varsayılan arayüz Phosh'tur (GNOME'un mobil kabuğu). Kendi kabuğumuz **Pardu
 telefon, tablet ve akıllı tahtaya uyarlanır) deneysel olarak imajdadır; uygulama ızgarasından
 geçilir ve geri dönülür.
 
-Ana plan: [docs/ANA-PLAN.md](docs/ANA-PLAN.md) · Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) ·
+Ana plan: [docs/ANA-PLAN.md](docs/ANA-PLAN.md) · Mimari: [docs/MIMARI.md](docs/MIMARI.md) · Devam rehberi: [docs/DEVAM-REHBERI.md](docs/DEVAM-REHBERI.md) · Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) ·
 Kabuk: [docs/KABUK-TASARIM.md](docs/KABUK-TASARIM.md) · Kullanıcı kılavuzu ve SSS: [docs/KULLANICI.md](docs/KULLANICI.md)
 
 ## Katmanlar
