@@ -17,10 +17,18 @@ for deb in "$@"; do
     surum=$(dpkg-deb -f "$deb" Version)
     mimari=$(dpkg-deb -f "$deb" Architecture)
     echo ">> $ad $surum ($mimari)"
-    [ -f "$KOK/uygulamalar/$ad/Cargo.toml" ] || { echo "HATA: $ad uygulamalar/ altında yok"; exit 1; }
     [ "$mimari" = "$MIMARI" ] || { echo "HATA: mimari $mimari, beklenen $MIMARI"; exit 1; }
-    beklenen=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$KOK/uygulamalar/$ad/Cargo.toml" | head -n1)
-    [ "$surum" = "$beklenen" ] || { echo "HATA: paket sürümü $surum, Cargo.toml $beklenen"; exit 1; }
+    # Sürüm kaynağı: Rust için Cargo.toml, C++ için CMakeLists.txt'teki project(VERSION)
+    if [ -f "$KOK/uygulamalar/$ad/Cargo.toml" ]; then
+        kaynak=Cargo.toml
+        beklenen=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$KOK/uygulamalar/$ad/Cargo.toml" | head -n1)
+    elif [ -f "$KOK/uygulamalar/$ad/CMakeLists.txt" ]; then
+        kaynak=CMakeLists.txt
+        beklenen=$(sed -n 's/^project([^)]*VERSION  *\([0-9][0-9.]*\).*/\1/p' "$KOK/uygulamalar/$ad/CMakeLists.txt" | head -n1)
+    else
+        echo "HATA: $ad uygulamalar/ altında yok"; exit 1
+    fi
+    [ "$surum" = "$beklenen" ] || { echo "HATA: paket sürümü $surum, $kaynak $beklenen"; exit 1; }
     # Liste önce değişkene alınır: pipefail altında "dpkg-deb | grep -q" erken
     # çıkan grep yüzünden SIGPIPE ile başarısız sayılır.
     liste=$(dpkg-deb -c "$deb")
