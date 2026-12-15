@@ -50,13 +50,9 @@ telefonlarda tek depo (Pardus + Pardus Mobil) kalır.
 
 1. ~~**Güven:** Droidian arşiv anahtarını bağımsız kaynaktan doğrula,
    `depo/dis-anahtarlar/droidian.gpg` olarak koy, parmak izini yaz.~~ Yapıldı (aşağıda).
-2. **Paket listesi:**
-   ```bash
-   DROIDIAN_PARMAK=<doğrulanmış-parmak-izi> ./scripts/halium-kapanis.py --conf \
-       adaptation-hybris-api33-phone adaptation-hybris-phosh adaptation-android-generic \
-       > config/dis-paketler-halium.conf
-   ```
-   (`dis-paket-al.sh` bu dosyayı da okuyacak şekilde genişletilmeli.)
+2. ~~**Paket listesi**~~ Yapıldı (miatoll): `config/halium/miatoll.conf`, 63 paket.
+   Cihaz listeleri genel `config/dis-paketler*.conf` deseninin dışındadır ve yalnızca
+   açıkça verilince okunur: `./scripts/dis-paket-al.sh config/halium/miatoll.conf`.
 3. **`pardusm-cihaz-halium-apiNN`** üst paketi: Droidian uyarlama paketleri +
    `pulseaudio` + `pardusm-temel`.
 4. **İlk cihaz:** Xiaomi `miatoll` seçildi; yedek Google Pixel 3a `sargo`.
@@ -102,8 +98,9 @@ bir engel çıkarsa (ör. kilit açma) ikinci aday budur.
 
 Uygulama sırası (her adım ayrı commit, gerçek telefona yazmadan önce kullanıcı onayı):
 
-1. `config/dis-paketler-halium.conf`: yukarıdaki yedi paketin kapanışı
-   (`halium-kapanis.py --conf`); `dis-paket-al.sh` bu dosyayı da okuyacak.
+1. ~~`config/halium/miatoll.conf`~~ Yapıldı (2026-12-15): yedi paketin kapanışı, 63
+   paket; `dis-paket-al.sh` liste dosyasını argüman olarak alır. Gerçek indirme
+   (63 ikili + kaynak paketleri) henüz denenmedi: CI'da Halium derlemesiyle denenecek.
 2. `paketler/pardusm-cihaz-halium-miatoll`: yukarıdaki bağımlılıklar; PipeWire
    yerine PulseAudio (`pulseaudio-modules-droid-*`), sensör köprüsü
    `hadess-sensorfw-proxy`.

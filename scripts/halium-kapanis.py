@@ -3,12 +3,12 @@
 
 Verilen başlangıç paketlerinden Depends/Pre-Depends ağacını dolaşır; Pardus'ta
 bulunan paketlerde durur (onlar Pardus'tan gelir), sadece Droidian'da olanları
-listeler. Çıktı config/dis-paketler-halium.conf biçimindedir.
+listeler. Çıktı dis-paket-al.sh liste biçimindedir (ör. config/halium/miatoll.conf).
 
 Kullanım:
   ./scripts/halium-kapanis.py [--conf] <paket> ...
   ./scripts/halium-kapanis.py --conf adaptation-hybris-api33-phone \\
-      adaptation-hybris-phosh adaptation-android-generic > config/dis-paketler-halium.conf
+      adaptation-hybris-phosh adaptation-android-generic > config/halium/<cihaz>.conf
 """
 import collections
 import gzip

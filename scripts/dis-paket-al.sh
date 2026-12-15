@@ -1,7 +1,10 @@
 #!/bin/bash
-# config/dis-paketler*.conf içindeki paketleri, kaynağın imzasını ve SHA256
-# sağlamasını doğrulayarak indirir ve Pardus Mobil deposuna ekler.
-# Kullanım: ./scripts/dis-paket-al.sh
+# Dış depo listelerindeki paketleri, kaynağın imzasını ve SHA256 sağlamasını
+# doğrulayarak indirir ve Pardus Mobil deposuna ekler.
+# Kullanım: ./scripts/dis-paket-al.sh [liste.conf ...]
+#   Liste verilmezse config/dis-paketler*.conf (bütün imajlar için ortak).
+#   Cihaza özel listeler (ör. config/halium/miatoll.conf) yalnızca açıkça verilince
+#   okunur; böylece qemu/sdm845 derlemeleri Halium yığınını indirmez.
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
@@ -49,8 +52,10 @@ kaynak_al() { # dizin url dal bilesen kaynak-ad surum
     echo "   kaynak $ad $sv depoya eklendi (imza + SHA256 doğrulandı)"
 }
 
-# Bütün listeler: config/dis-paketler.conf, config/dis-paketler-halium.conf ...
-cat "$KOK"/config/dis-paketler*.conf | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILESEN PARMAK PAKET; do
+LISTELER=("$@")
+[ ${#LISTELER[@]} -gt 0 ] || LISTELER=("$KOK"/config/dis-paketler*.conf)
+for l in "${LISTELER[@]}"; do [ -f "$l" ] || { echo "HATA: liste yok: $l"; exit 1; }; done
+cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILESEN PARMAK PAKET; do
     echo ">> $PAKET  ($KAYNAK $DAL/$BILESEN)"
     if ! [[ "$PARMAK" =~ ^[0-9A-F]{40}$ ]]; then
         echo "HATA: $KAYNAK için geçerli bir anahtar parmak izi yok ('$PARMAK')."
