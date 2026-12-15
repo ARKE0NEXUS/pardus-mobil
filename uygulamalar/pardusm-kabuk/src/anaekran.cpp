@@ -1,6 +1,7 @@
 #include "anaekran.h"
 
 #include "cizim.h"
+#include "gunluk.h"
 #include "duzen.h"
 #include "masaustu.h"
 #include "metin.h"
@@ -31,13 +32,6 @@
 #include <cstdio>
 
 namespace {
-
-// Tek satırlık durum (günlüğe; systemd journal'a düşer)
-void gunluk(const QString &s)
-{
-    std::fprintf(stderr, "%s\n", s.toUtf8().constData());
-    std::fflush(stderr);
-}
 
 // Bir çizimin 1×, 2× ve 3× resimlerinden simge: her ekran ölçeğinde keskin
 QIcon glif_simgesi(const char *d, int boy, const QColor &renk)

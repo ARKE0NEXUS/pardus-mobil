@@ -449,7 +449,9 @@ try:
             print(f"  kabuk başlatıldı; phosh.service: {r[1].strip() if r else '-'}", flush=True)
 
             def gunluk(desen):
-                r = qga.calistir(f"journalctl -u pardusm-kabuk.service -o cat --since @{bas} "
+                # Kabuk süreçleri syslog'a "pardusm-kabuk" kimliğiyle yazar (oturum kendi
+                # kapsamına taşındığından birim adıyla süzülemez)
+                r = qga.calistir(f"journalctl -b --since @{bas} -o cat -t pardusm-kabuk "
                                  f"| grep -a '{desen}' | tail -n 1")
                 return r[1].strip() if r else ""
 
@@ -469,7 +471,7 @@ try:
                 q.tus("ret")
 
             def sayi(desen):
-                r = qga.calistir(f"journalctl -u pardusm-kabuk.service -o cat --since @{bas} | grep -ac '{desen}'")
+                r = qga.calistir(f"journalctl -b --since @{bas} -o cat -t pardusm-kabuk | grep -ac '{desen}'")
                 return int(r[1].strip() or 0) if r else 0
 
             # 7a. Kilit ekranı (ayrı süreç) açılışta KİLİTLİ gelir. Ölçüt: yanlış PIN açmaz
@@ -521,17 +523,20 @@ try:
                         break
             if im_ana is None:
                 hatalar.append("kabuk_ana_ekrani")
-                r = qga.calistir("journalctl -u pardusm-kabuk.service -o cat -n 40 --no-pager")
+                r = qga.calistir("journalctl -b -o cat -n 30 --no-pager -u pardusm-kabuk.service; "
+                                 "journalctl -b -o cat -n 60 --no-pager -t pardusm-kabuk")
                 print("  (tanı) günlük: " + (r[1].strip().replace("\n", " | ") if r else "-"), flush=True)
                 # Kabuğun başlatılmasından sonraki bütün sistem günlüğü (phoc, logind, çökme)
                 r = qga.calistir(f"journalctl -b --since @{bas} -o short-monotonic -n 120 --no-pager "
                                  "| grep -v -E 'qemu-ga|guest-exec'")
                 print("  (tanı) sistem günlüğü:\n    " + (r[1].strip().replace("\n", "\n    ") if r else "-"), flush=True)
                 r = qga.calistir("systemctl status pardusm-kabuk.service --no-pager -n 0; loginctl list-sessions --no-pager; "
-                                 "ls -l /dev/dri /run/user/*/wayland-* 2>&1")
+                                 "ls -l /dev/dri /run/user/*/wayland-* 2>&1; ps -eo pid,ppid,stat,etime,cmd | "
+                                 "grep -E 'phoc|pardusm|squeek' | grep -v grep; "
+                                 "tail -n 60 /run/user/*/pardusm-kabuk.log 2>&1")
                 print("  (tanı) durum:\n    " + (r[1].strip().replace("\n", "\n    ") if r else "-"), flush=True)
-                if son is not None:
-                    son.save(os.path.join(ara, "k0_kabuk-son-ekran.png"))
+                # O anki ekran her durumda kaydedilir (hazır satırı gelmese de)
+                (son if son is not None else q.cek()).save(os.path.join(ara, "k0_kabuk-son-ekran.png"))
             else:
                 kaydet(im_ana, "06_Kabuk ana ekranı")
                 # İlk simgenin ortası: mantıksal px × ölçek = ekran pikseli; virtio-tablet

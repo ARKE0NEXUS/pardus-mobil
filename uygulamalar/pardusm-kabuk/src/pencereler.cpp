@@ -1,5 +1,7 @@
 #include "pencereler.h"
 
+#include "gunluk.h"
+
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 
 #include <QSocketNotifier>
@@ -31,7 +33,7 @@ Pencereler::Pencereler(QObject *ebeveyn) : QObject(ebeveyn)
 {
     ekran_ = wl_display_connect(nullptr);
     if (!ekran_) {
-        std::fprintf(stderr, "PARDUSM-PENCERELER uyarı: Wayland ekranına bağlanılamadı\n");
+        gunluk(QStringLiteral("PARDUSM-PENCERELER uyarı: Wayland ekranına bağlanılamadı"));
         return;
     }
     kayit_ = wl_display_get_registry(ekran_);
@@ -64,7 +66,7 @@ Pencereler::~Pencereler()
 void Pencereler::oku()
 {
     if (wl_display_dispatch(ekran_) == -1) {
-        std::fprintf(stderr, "PARDUSM-PENCERELER uyarı: Wayland bağlantısı koptu\n");
+        gunluk(QStringLiteral("PARDUSM-PENCERELER uyarı: Wayland bağlantısı koptu"));
         bildirici_->setEnabled(false);
     }
 }

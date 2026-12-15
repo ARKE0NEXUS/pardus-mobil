@@ -8,7 +8,11 @@
 # Her adım ve çıkış kodu günlüğe yazılır (journalctl -u pardusm-kabuk).
 set -u
 
-gunluk() { echo "pardusm-kabuk-oturum: $*" >&2; }
+# stderr günlüğe ulaşmayabilir (oturum tty7'ye bağlı): syslog'a da yazılır (-t pardusm-kabuk)
+gunluk() {
+    echo "pardusm-kabuk-oturum: $*" >&2
+    logger -t pardusm-kabuk -- "pardusm-kabuk-oturum: $*" 2>/dev/null || :
+}
 
 if [ "${1:-}" = "--icinde" ]; then
     gunluk "Wayland oturumu hazır (WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-yok})"
@@ -52,6 +56,10 @@ if [ "${1:-}" = "--icinde" ]; then
     exit "$kod"
 fi
 
+# Oturumun bütün stderr çıktısı (phoc ve alt süreçler) bir dosyaya da gitsin: tanı için
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then
+    exec 2>>"$XDG_RUNTIME_DIR/pardusm-kabuk.log"
+fi
 # Kayıtlı olmayan masaüstü adları belirtime göre X- ile başlar (OnlyShowIn=X-PardusM)
 export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=pardusm XDG_CURRENT_DESKTOP=X-PardusM:GNOME
 # pam_systemd kullanıcı oturum veriyolunu açar (dbus-user-session)

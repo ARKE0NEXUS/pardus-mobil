@@ -13,6 +13,7 @@
 
 #include "anaekran.h"
 #include "gezinme.h"
+#include "gunluk.h"
 #include "katman.h"
 #include "kilit.h"
 #include "panel.h"
@@ -55,7 +56,7 @@ int main(int argc, char **argv)
         kilit.katmanli(katmanli);
         if (!katmanli) {
             // Katman olmadan kilit güvenli olamaz (uygulamalar üstüne çıkabilir)
-            std::fprintf(stderr, "PARDUSM-KILIT HATA: compositor wlr-layer-shell sunmuyor\n");
+            gunluk(QStringLiteral("PARDUSM-KILIT HATA: compositor wlr-layer-shell sunmuyor"));
             return 1;
         }
         kilit.kilitle();  // açılışta kilitli
@@ -67,7 +68,7 @@ int main(int argc, char **argv)
         const bool katmanli = katman::kur(&panel, katman::Yuzey::Panel);
         panel.katmanli(katmanli);
         if (!katmanli) {
-            std::fprintf(stderr, "PARDUSM-PANEL HATA: compositor wlr-layer-shell sunmuyor\n");
+            gunluk(QStringLiteral("PARDUSM-PANEL HATA: compositor wlr-layer-shell sunmuyor"));
             return 1;
         }
         panel.show();
@@ -81,7 +82,7 @@ int main(int argc, char **argv)
         const bool katmanli = katman::kur(&cubuk, katman::Yuzey::Gezinme);
         cubuk.katmanli(katmanli);
         if (!katmanli) {
-            std::fprintf(stderr, "PARDUSM-GEZINME HATA: compositor wlr-layer-shell sunmuyor\n");
+            gunluk(QStringLiteral("PARDUSM-GEZINME HATA: compositor wlr-layer-shell sunmuyor"));
             return 1;
         }
         cubuk.show();
@@ -100,7 +101,7 @@ int main(int argc, char **argv)
     if (katmanli) {
         ekran.show();
     } else {
-        std::fprintf(stderr, "PARDUSM-KABUK uyarı: compositor wlr-layer-shell sunmuyor; tam ekran pencere\n");
+        gunluk(QStringLiteral("PARDUSM-KABUK uyarı: compositor wlr-layer-shell sunmuyor; tam ekran pencere"));
         ekran.showFullScreen();
     }
     return QApplication::exec();

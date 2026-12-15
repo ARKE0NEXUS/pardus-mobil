@@ -1,6 +1,7 @@
 #include "gezinme.h"
 
 #include "cizim.h"
+#include "gunluk.h"
 #include "pencereler.h"
 
 #include <QMouseEvent>
@@ -9,16 +10,6 @@
 
 #include <algorithm>
 #include <cstdio>
-
-namespace {
-
-void gunluk(const QString &s)
-{
-    std::fprintf(stderr, "%s\n", s.toUtf8().constData());
-    std::fflush(stderr);
-}
-
-}  // namespace
 
 GezinmeCubugu::GezinmeCubugu(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn), pencereler_(pencereler)
 {
