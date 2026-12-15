@@ -73,9 +73,10 @@ jobs:
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
           bash scripts/depo-hazirla.sh
-          case "${{ inputs.cihaz }}" in
+          CIHAZ="${{ inputs.cihaz }}"
+          case "$CIHAZ" in
             sdm845) bash scripts/dis-paket-al.sh ;;
-            halium-*) bash scripts/dis-paket-al.sh "config/halium/${{ inputs.cihaz }}.conf" ;;
+            halium-*) bash scripts/dis-paket-al.sh "config/halium/${CIHAZ#halium-}.conf" ;;
           esac
           bash scripts/paket-derle.sh
           bash scripts/uygulama-depoya-ekle.sh uygulama/*.deb
