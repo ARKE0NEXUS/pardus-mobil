@@ -59,7 +59,8 @@ fi
 echo "== Çeviriler (tr .mo dosyaları)"
 for alan in phosh gnome-control-center-2.0 calls purism-chatty gnome-contacts epiphany \
             gnome-software gnome-clocks gnome-weather gnome-calculator gnome-text-editor \
-            gnome-maps gnome-calendar loupe papers; do
+            gnome-maps gnome-calendar loupe papers \
+            geary portfolio clapper amberol SoundRecorder kgx snapshot; do
     if ls "$K/usr/share/locale/tr/LC_MESSAGES/$alan.mo" >/dev/null 2>&1; then
         gec "çeviri: $alan"
     # Bazı uygulamaların çeviri alanı uygulama kimliğidir (ör. org.gnome.Weather)
