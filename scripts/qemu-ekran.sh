@@ -286,6 +286,19 @@ try:
                              "ls /proc/$p/task | wc -l; done; tail -n 20 /tmp/pardusm-merkez.log")
             print("  (tanı) toplevel: " + oturumda("wlrctl toplevel list")[1].replace("\n", " | "), flush=True)
             print("  (tanı) Merkez: " + (r[1].strip().replace("\n", " | ") if r else "-"), flush=True)
+            # İş parçacığı başına ad ve CPU (utime+stime, tık): çizim mi, ana döngü mü?
+            r = qga.calistir("for p in $(pgrep pardusm-merkez); do for t in /proc/$p/task/*; do "
+                             "echo \"$(cat $t/comm) $(awk '{print $14+$15}' $t/stat)\"; done; done")
+            print("  (tanı) iş parçacıkları: " + (r[1].strip().replace("\n", ", ") if r else "-"), flush=True)
+            # GL çizimi suçlu mu? Cairo çiziciyle yeniden dene (yalnızca tanı)
+            qga.calistir("pkill -f /usr/bin/pardusm-merkez; sleep 2")
+            oturumda("setsid -f sh -c 'GSK_RENDERER=cairo pardusm-merkez >/tmp/pardusm-merkez-cairo.log 2>&1'")
+            im_cairo = pencere_bekle(MERKEZ, kilit_ekranlari + [x for x in (im_hg, im_acik) if x is not None],
+                                     90, "Merkez (GSK_RENDERER=cairo)")
+            print("  (tanı) cairo çiziciyle Merkez penceresi: " + ("GÖRÜNDÜ" if im_cairo is not None else "yok"),
+                  flush=True)
+            if im_cairo is not None:
+                im_cairo.save(os.path.join(ara, "m1_merkez-cairo.png"))
     else:
         hatalar.append("wlrctl")
 
