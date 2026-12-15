@@ -147,19 +147,22 @@ def kaydet(im, ad):
 
 
 try:
-    # 1. Phosh kilit saat ekranının tamamen çizilmesini bekle (yükleme halkasını atla)
+    # 1. Phosh kilit saat ekranının tamamen çizilmesini bekle: aydınlık VE iki ardışık
+    #    çekimde sabit (CI 49525826757'de ilk aydınlık kare yarım çizilmişti: üst panel
+    #    açık, saat yok; sonraki tuşlar o panele gitti).
     im1 = None
-    for tur in range(18):
+    onceki = None
+    for tur in range(30):
         if tur % 3 == 0:
             q.tus("shift")
         time.sleep(4)
         im1 = q.cek()
         p = parlaklik(im1)
-        print(f"  kilit ekranı bekleme #{tur + 1}: parlaklık={p:.1f}", flush=True)
-        if p >= 1.8:
-            time.sleep(2)
-            im1 = q.cek()
+        s = fark(im1, onceki) if onceki is not None else 99.0
+        print(f"  kilit ekranı bekleme #{tur + 1}: parlaklık={p:.1f}, kararlılık={s:.2f}", flush=True)
+        if 1.8 <= p < 6.0 and s < 0.3:
             break
+        onceki = im1
     kaydet(im1, "01_Kilit ekranı")
     if ajan:
         print(f"  (tanı) ScreenSaver.GetActive kilit ekranında: {kilit_durumu(qga, kullanici)}", flush=True)
@@ -197,38 +200,43 @@ try:
         q.tus("ret")
         return im_pin
 
-    im_a1 = tus_takimi_ac()
-    im_a1.save(os.path.join(ara, "a1_tus-takimi.png"))
-    im_a2 = pin_gir_ve_onayla(im_a1, pin, "a2_pin-yazildi")
-    kilit_ekranlari = [im1, im_a1, im_a2]
-
     # 3. Kilit açılışı: ilk aydınlık, kilit ekranlarından farklı ve sabit ekran
-    #    (Phosh açılıştan sonra uygulama ızgarasını gösterir). Saat ekranına
-    #    dönüldüyse PIN bir kez daha girilir.
-    im_acik = None
-    son = None
-    yeniden = False
-    bas = time.time()
-    tur = 0
-    while time.time() - bas < 150:
-        time.sleep(4)
-        tur += 1
-        im = q.cek()
-        d = min(fark(im, o) for o in kilit_ekranlari)
-        s = fark(im, son) if son is not None else 99.0
-        p = parlaklik(im)
-        print(f"  kilit açılış #{tur}: fark={d:.2f}, kararlılık={s:.2f}, parlaklık={p:.1f}", flush=True)
-        son = im
-        if d >= 12.0 and s < 1.0 and p >= 14.0:
-            im_acik = im
+    #    (Phosh açılıştan sonra uygulama ızgarasını gösterir). Açılmazsa (tuş takımı
+    #    açılmadı, PIN saat ekranına yazıldı, Phosh saat ekranına döndü) Esc ile açık
+    #    paneller kapatılır ve baştan denenir.
+    kilit_ekranlari = [im1]
+
+    def acik_ekran_bekle(sure):
+        son = None
+        bas = time.time()
+        tur = 0
+        while time.time() - bas < sure:
+            time.sleep(4)
+            tur += 1
+            im = q.cek()
+            d = min(fark(im, o) for o in kilit_ekranlari)
+            s = fark(im, son) if son is not None else 99.0
+            p = parlaklik(im)
+            print(f"    açılış #{tur}: fark={d:.2f}, kararlılık={s:.2f}, parlaklık={p:.1f}", flush=True)
+            if d >= 12.0 and s < 1.0 and p >= 14.0:
+                return im, im
+            son = im
+        return None, son
+
+    im_acik = son = None
+    for deneme in range(4):
+        print(f"  kilit açma denemesi {deneme + 1}", flush=True)
+        im_t = tus_takimi_ac()
+        im_t.save(os.path.join(ara, f"a1_tus-takimi-{deneme + 1}.png"))
+        im_p = pin_gir_ve_onayla(im_t, pin, f"a2_pin-yazildi-{deneme + 1}")
+        kilit_ekranlari += [im_t, im_p]
+        im_acik, son = acik_ekran_bekle(45 if deneme < 3 else 90)
+        if im_acik is not None:
             break
-        if not yeniden and tur >= 6 and fark(im, im1) < 2.2 and p < 3.4:
-            yeniden = True
-            print("  saat ekranına döndü; PIN girişi yeniden deneniyor…", flush=True)
-            im_a1 = tus_takimi_ac()
-            im_a2 = pin_gir_ve_onayla(im_a1, pin, "a2_pin-yazildi-2")
-            kilit_ekranlari += [im_a1, im_a2]
-            son = None
+        q.tus("esc")
+        time.sleep(1)
+        q.tus("shift")
+        time.sleep(2)
     (im_acik if im_acik is not None else son).save(os.path.join(ara, "a3_kilit-acildi.png"))
     if im_acik is None:
         print("HATA: Phosh kilidi açılamadı (aydınlık, sabit ve kilit ekranından farklı bir ekran "
@@ -318,13 +326,17 @@ try:
         sonuc["yanlis_pin_acmadi"] = "-"
         sonuc["yeni_pin_acti"] = "hayir"
         if kilitlendi and wl:
-            kilitli = [im1, im_a1, im_a2, im_k]
+            kilitli = kilit_ekranlari + [im_k]
             # Yanlış PIN: 30 sn içinde pencere görünmemeli
             im_t = tus_takimi_ac()
             kilitli.append(im_t)
-            kilitli.append(pin_gir_ve_onayla(im_t, "369258", "p1_yanlis-pin"))
+            im_y = pin_gir_ve_onayla(im_t, "369258", "p1_yanlis-pin")
+            kilitli.append(im_y)
+            # PIN gerçekten tuş takımına yazılmış olmalı (yoksa sınama boşuna geçer)
+            yazildi = parlaklik(im_y) >= 3.3
             acti = pencere_bekle(HOSGELDIN, kilitli, 30, "yanlış PIN sonrası")
-            sonuc["yanlis_pin_acmadi"] = "evet" if acti is None else "hayir"
+            sonuc["yanlis_pin_acmadi"] = ("hayir" if acti is not None
+                                          else "evet" if yazildi else "tus-takimi-yok")
             time.sleep(6)   # Phosh yanlış denemeden sonra kısa süre bekletir
             for deneme in range(2):
                 im_t = tus_takimi_ac()
@@ -334,6 +346,10 @@ try:
                     sonuc["yeni_pin_acti"] = "evet"
                     break
                 print("  yeni PIN ile açılmadı; yeniden deneniyor…", flush=True)
+                q.tus("esc")
+                time.sleep(1)
+                q.tus("shift")
+                time.sleep(2)
         sonuc["ekran_koruyucu"] = kilit_durumu(qga, kullanici) or "-"   # yalnızca tanı
 
         # 6. Şifreli imaj: Merkez yardımcısıyla birim anahtarını yenile (sistem açıkken
