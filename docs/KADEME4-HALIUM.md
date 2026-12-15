@@ -59,13 +59,62 @@ telefonlarda tek depo (Pardus + Pardus Mobil) kalır.
    (`dis-paket-al.sh` bu dosyayı da okuyacak şekilde genişletilmeli.)
 3. **`pardusm-cihaz-halium-apiNN`** üst paketi: Droidian uyarlama paketleri +
    `pulseaudio` + `pardusm-temel`.
-4. **İlk cihaz:** Droidian'ın resmî desteklediği ve Halium çekirdek paketi
-   depoda olan bir telefon (deponun `adaptation-droidian-*` /
-   `adaptation-<cihaz>` paketleri: ör. Google Pixel 3a `sargo`, Xiaomi
-   Redmi Note 9 Pro / 9S `miatoll`, Sony Xperia 5 `bahamut`, F(x)tec Pro1).
+4. **İlk cihaz:** Xiaomi `miatoll` seçildi; yedek Google Pixel 3a `sargo`.
+   Gerekçe ve plan aşağıda, "İlk cihaz planı" bölümünde.
 5. **`cihazlar/halium-<cihaz>/`** tanımı ve `KURULUM.md`.
 6. **Doğrulama:** Phosh açılışı, GPU (libhybris), arama/SMS (ofono2mm),
    ses, kamera, sensörler.
+
+## İlk cihaz planı (2026-12-15)
+
+Veri: Droidian `trixie` deposu (`InRelease` tarihi 2026-12-03), arm64
+`Packages.gz`; kapanış `scripts/halium-kapanis.py` ile hesaplandı.
+
+| | Xiaomi `miatoll` (Redmi Note 9S / 9 Pro / Poco M2 Pro) | Google Pixel 3a `sargo` | Sony Xperia 5 `bahamut` |
+|---|---|---|---|
+| Uyarlama paketi (son) | `adaptation-xiaomi-miatoll` 102.3, 2026-08 | `adaptation-google-sargo` 29, 2024-05 | `adaptation-sony-bahamut` 17, 2025-08 |
+| Halium çekirdeği | 4.14.336 (`linux-bootimage-xiaomi-miatoll`, 2025-12) | 4.9.124 (2023-12) | 4.14.190 (2024-06) |
+| Android API | 29 (`adaptation-hybris-api29-phone`) | 28 (`api28-phone`) | (kumano ortak paketi) |
+| Android sistem kabı | telefondaki vendor bölümü | `android-system-google-sargo` paketi | — |
+| Pardus'ta olmayan paket (kapanış) | 63 | 65 | hesaplanmadı |
+
+**Seçim: `miatoll`.** Droidian'da etkin olarak bakılıyor (çekirdek ve uyarlama
+2025-2026'da güncellenmiş), Türkiye'de çok satılmış ve ikinci elde ucuz bir aile.
+Droidian'ın `adaptation-xiaomi-miatoll` meta paketi Lomiri uygulamalarını
+(`lomiri-camera-app`, `lomiri-gallery-app`, `droidian-quirks-*`) da çektiği için
+**doğrudan kullanılmaz**; Pardus Mobil kendi cihaz paketinde yalnızca donanım
+parçalarını seçer:
+
+```
+pardusm-cihaz-halium-miatoll
+  Depends: pardusm-temel, pulseaudio,
+           linux-bootimage-xiaomi-miatoll, adaptation-hybris-api29-phone,
+           adaptation-miatoll-configs, adaptation-miatoll-android,
+           ofono-binder-plugin, ofono-configs-binder-common, adaptation-hybris-phosh
+```
+
+Kapanış (bu yedi paket): Droidian'dan **63 paket**, hepsi depoda bulunuyor.
+
+**Yedek: `sargo`.** Önyükleyici kilidi üretici hesabı gerektirmeden
+`fastboot flashing unlock` ile açılır ve Android sistem kabı paket olarak gelir.
+Ama cihaz bakımı 2024'te durmuş, çekirdek 2023 tarihli. `miatoll`'da aşılamayan
+bir engel çıkarsa (ör. kilit açma) ikinci aday budur.
+
+Uygulama sırası (her adım ayrı commit, gerçek telefona yazmadan önce kullanıcı onayı):
+
+1. `config/dis-paketler-halium.conf`: yukarıdaki yedi paketin kapanışı
+   (`halium-kapanis.py --conf`); `dis-paket-al.sh` bu dosyayı da okuyacak.
+2. `paketler/pardusm-cihaz-halium-miatoll`: yukarıdaki bağımlılıklar; PipeWire
+   yerine PulseAudio (`pulseaudio-modules-droid-*`), sensör köprüsü
+   `hadess-sensorfw-proxy`.
+3. `cihazlar/halium-miatoll/`: `build.sh` için cihaz tanımı (rootfs imajı;
+   `boot.img` Droidian'ın `linux-bootimage` paketinden) ve `KURULUM.md`.
+4. CI: İmaj iş akışına `cihaz=halium-miatoll` (yalnızca derleme; Halium
+   imajı QEMU'da açılamaz).
+5. Gerçek cihazda deneme: **kullanıcı onayı ve cihaz gerekir.** Kurulumdan önce
+   Droidian'ın miatoll için istediği Android/vendor yazılım sürümü cihaz
+   sayfasından denetlenmeli. Xiaomi önyükleyici kilidi Mi Unlock ile ve hesap
+   bekleme süresinden sonra açılır.
 
 ## Sınırlar (dürüst değerlendirme)
 

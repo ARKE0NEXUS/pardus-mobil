@@ -44,7 +44,8 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] `dis-paket-al.sh` doğrulanmamış parmak izli kaynakları reddediyor
 - [x] Droidian anahtar parmak izi doğrulandı (GitHub + InRelease; 2027-01-06'da sona eriyor)
 - [ ] Halium paketlerini Pardus Mobil deposuna alma
-- [ ] `pardusm-cihaz-halium-apiNN` üst paketi + ilk Halium cihazı
+- [x] İlk Halium cihazı seçildi: Xiaomi `miatoll` (yedek: Pixel 3a `sargo`), plan `docs/KADEME4-HALIUM.md`
+- [ ] `pardusm-cihaz-halium-miatoll` paketi ve `cihazlar/halium-miatoll` (derleme)
 - [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
 
 ## Uygulamalar ve geliştirici araçları
