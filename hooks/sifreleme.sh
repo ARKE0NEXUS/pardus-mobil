@@ -41,6 +41,26 @@ default=breezy-dark
 alternate=breezy-light
 EOF
 
+# unl0kr'nin kancası XKB verisini kopyalamıyor: koşul ters ("test ! -d
+# /usr/share/X11/xkb" — sistemde dizin VARKEN atlıyor). Veri olmadan xkbcommon
+# bağlam kuramaz ve unl0kr ilk klavye olayında çöker (CI 49520357575:
+# "could not create new XKB context", "Segmentation fault"). Kendi kancamız
+# kopyalar; geometry/ ekran klavyesi için gereksiz.
+install -Dm755 /dev/stdin /etc/initramfs-tools/hooks/pardusm-xkb <<'KANCA'
+#!/bin/sh
+# Pardus Mobil: unl0kr için XKB klavye verisi (hooks/sifreleme.sh yazar)
+set -e
+case "$1" in prereqs) echo "unl0kr"; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+[ -e "$DESTDIR/usr/share/X11/xkb/rules/evdev" ] && exit 0
+mkdir -p "$DESTDIR/usr/share/X11/xkb"
+cd /usr/share/X11/xkb/
+for d in *; do
+    [ "$d" = geometry ] && continue
+    cp -rL "$d" "$DESTDIR/usr/share/X11/xkb/"
+done
+KANCA
+
 if [ "$CIHAZ" = qemu ]; then
     for m in virtio_gpu virtio_input evdev; do
         grep -qx "$m" /etc/initramfs-tools/modules 2>/dev/null || echo "$m" >> /etc/initramfs-tools/modules
@@ -56,7 +76,7 @@ update-initramfs -u -k all
 # Doğrulama: initramfs gerçekten cryptsetup, unl0kr ve crypttab içermeli
 INITRD=$(ls -1 /boot/initrd.img-* | sort -V | tail -n1)
 ICERIK=$(lsinitramfs "$INITRD")
-for gerekli in sbin/cryptsetup bin/unl0kr cryptroot/crypttab; do
+for gerekli in sbin/cryptsetup bin/unl0kr cryptroot/crypttab usr/share/X11/xkb/rules/evdev usr/share/X11/xkb/symbols/us; do
     grep -qE "(^|/)$gerekli\$" <<<"$ICERIK" || { echo "HATA: initramfs'te $gerekli yok" >&2; exit 1; }
 done
 echo "sifreleme: crypttab + initramfs (cryptsetup, unl0kr) hazır"
