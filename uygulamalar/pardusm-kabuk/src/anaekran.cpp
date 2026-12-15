@@ -3,8 +3,10 @@
 #include "cizim.h"
 #include "gunluk.h"
 #include "duzen.h"
+#include "katman.h"
 #include "masaustu.h"
 #include "metin.h"
+#include "panel.h"
 #include "pencereler.h"
 #include "simge.h"
 
@@ -264,6 +266,9 @@ AnaEkran::AnaEkran(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn),
     connect(&saat_zamani_, &QTimer::timeout, this, &AnaEkran::saati_yaz);
     saat_zamani_.start();
 
+    if (pencereler_)
+        connect(pencereler_, &Pencereler::degisti, this, &AnaEkran::katmani_guncelle);
+
     yukle(false);
 }
 
@@ -407,7 +412,12 @@ void AnaEkran::durum_satiri()
     QString konum = QStringLiteral("-"), kimlik = QStringLiteral("-");
     if (ilk) {
         const QPoint sol_ust = ilk->mapTo(window(), QPoint(0, 0));
-        konum = QStringLiteral("%1,%2,%3,%4").arg(sol_ust.x()).arg(sol_ust.y()).arg(ilk->width()).arg(ilk->height());
+        const int ust_kayma = katmanli_ ? Panel::YUKSEKLIK : 0;
+        konum = QStringLiteral("%1,%2,%3,%4")
+                    .arg(sol_ust.x())
+                    .arg(sol_ust.y() + ust_kayma)
+                    .arg(ilk->width())
+                    .arg(ilk->height());
         kimlik = QString::fromStdString(ilk->uygulama().kimlik);
     }
     const qreal olcek = windowHandle() ? windowHandle()->devicePixelRatio() : devicePixelRatioF();
@@ -540,4 +550,20 @@ void AnaEkran::uyarla()
     for (SimgeDugmesi *s : simgeler_)
         s->olcekle(olcek_);
     yerlestir();
+}
+
+void AnaEkran::katmani_guncelle()
+{
+    if (!katmanli_ || !pencereler_)
+        return;
+    // phoc gibi küçültülen pencereleri gizlemeyen compositor'lerde bütün pencereler
+    // küçültülünce ana ekran üst katmana (LayerTop, exclusiveZone=0) çıkar; yeni bir
+    // pencere açılınca ya da öne getirilince yeniden LayerBottom'a iner.
+    const auto &liste = pencereler_->liste();
+    const bool ustte = !liste.hepsi().empty() && liste.gorunenler().empty();
+    if (ustte == ustte_)
+        return;
+    ustte_ = ustte;
+    katman::one_al(this, ustte_);
+    gunluk(QStringLiteral("PARDUSM-KABUK katman: %1").arg(ustte_ ? QStringLiteral("üst") : QStringLiteral("alt")));
 }

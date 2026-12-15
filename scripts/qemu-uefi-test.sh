@@ -166,26 +166,27 @@ try:
         "for i in $(seq 1 30); do [ -f /var/lib/pardusm/genisletildi ] && break; sleep 2; done; "
         "for i in $(seq 1 20); do systemctl is-active -q phosh.service pardusm-kabuk.service && break; sleep 2; done; "
         f"echo '{pin}' | sudo -S /usr/sbin/pardusm-uefi-guncelle >/tmp/uefi-gunc.log 2>&1; GUNC_KOD=$?; "
-        "echo UEFI-RAPOR "
-        "mimari=$(uname -m) "
-        "efi=$(test -d /sys/firmware/efi && echo evet || echo hayir) "
-        "esp=$(findmnt -no FSTYPE /boot/efi 2>/dev/null || echo yok) "
-        "genislet=$(test -f /var/lib/pardusm/genisletildi && echo evet || echo hayir) "
-        "kok_gb=$(df -BG --output=size / | tail -n1 | tr -dc 0-9) "
-        "cihaz=$(sed -n 's/^PARDUSM_CIHAZ=//p' /etc/pardusm-release 2>/dev/null || echo yok) "
-        "duvar=$(systemctl is-active nftables.service 2>/dev/null || echo yok) "
-        "ag=$(systemctl is-active NetworkManager.service 2>/dev/null || echo yok) "
-        "oturum=$(systemctl is-active phosh.service pardusm-kabuk.service 2>/dev/null | grep -m1 '^active$' || echo yok) "
-        "gunc=$GUNC_KOD "
-        "onceki=$(test -f /boot/efi/loader/entries/pardusm-onceki.conf && test -f /boot/efi/pardusm/vmlinuz.onceki && echo evet || echo hayir) "
-        "UEFI-RAPOR-SON\n"
+        "printf '%s-%s ' UEFI RAPOR; "
+        "printf 'mimari=%s ' \"$(uname -m)\"; "
+        "printf 'efi=%s ' \"$(test -d /sys/firmware/efi && echo evet || echo hayir)\"; "
+        "printf 'esp=%s ' \"$(findmnt -no FSTYPE /boot/efi 2>/dev/null || echo yok)\"; "
+        "printf 'genislet=%s ' \"$(test -f /var/lib/pardusm/genisletildi && echo evet || echo hayir)\"; "
+        "printf 'kok_gb=%s ' \"$(df -BG --output=size / | tail -n1 | tr -dc 0-9)\"; "
+        "printf 'cihaz=%s ' \"$(sed -n 's/^PARDUSM_CIHAZ=//p' /etc/pardusm-release 2>/dev/null || echo yok)\"; "
+        "printf 'duvar=%s ' \"$(systemctl is-active nftables.service 2>/dev/null || echo yok)\"; "
+        "printf 'ag=%s ' \"$(systemctl is-active NetworkManager.service 2>/dev/null || echo yok)\"; "
+        "printf 'oturum=%s ' \"$(systemctl is-active phosh.service pardusm-kabuk.service 2>/dev/null | grep -m1 '^active$' || echo yok)\"; "
+        "printf 'gunc=%s ' \"$GUNC_KOD\"; "
+        "printf 'onceki=%s ' \"$(test -f /boot/efi/loader/entries/pardusm-onceki.conf && test -f /boot/efi/pardusm/vmlinuz.onceki && echo evet || echo hayir)\"; "
+        "printf '%s-%s\\n' UEFI RAPOR-SON\n"
     )
     gonder(denetim)
-    if not bekle(r"UEFI-RAPOR .* UEFI-RAPOR-SON", 150):
+    if not bekle(r"UEFI-RAPOR .*? UEFI-RAPOR-SON", 150):
         raise RuntimeError("UEFI-RAPOR satırı gelmedi")
 
     m = re.search(r"UEFI-RAPOR (.*?) UEFI-RAPOR-SON", tampon, re.S)
-    satir = " ".join(m.group(1).split())
+    temiz = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", m.group(1)).replace("\r", " ")
+    satir = " ".join(temiz.split())
     print("  Durum:", satir, flush=True)
     alanlar = dict(p.split("=", 1) for p in satir.split() if "=" in p)
 

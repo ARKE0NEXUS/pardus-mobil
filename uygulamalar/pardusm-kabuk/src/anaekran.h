@@ -71,6 +71,7 @@ private:
     void bildir(const QString &metin);
     void durum_satiri();
     void uyarla();
+    void katmani_guncelle();
 
     Pencereler *pencereler_ = nullptr;
     QVBoxLayout *dikey_ = nullptr;
@@ -89,6 +90,7 @@ private:
     QFileSystemWatcher izleyici_;
     QTimer yenile_, saat_zamani_, bildirim_zamani_;
     bool katmanli_ = false;
+    bool ustte_ = false;
     bool ilk_gosterim_ = true;
     // Uyarlanır düzen: telefon / tablet / akıllı tahta
     double olcek_ = 1.0;

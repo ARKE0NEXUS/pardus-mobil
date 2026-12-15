@@ -106,7 +106,15 @@ try:
         print("HATA: qemu-guest-agent yanıt vermiyor", flush=True)
         sys.exit(2)
     # Varsayılan parola değişsin (yoksa kabuk oturumu Hoş Geldin'i açar)
-    kabuk(f"printf '%s:%s\\n' {kullanici} {PIN} | chpasswd")
+    pkod, _ = kabuk(f"printf '%s:%s\\n' {kullanici} {PIN} | chpasswd")
+    print(f"  parola ayarı: kod={pkod}", flush=True)
+    # KVM'siz yavaş öykünmede tuş tekrarı rakamları çiftleyebilir; kapat
+    kabuk(
+        f"su - {kullanici} -c '"
+        "export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; "
+        "gsettings set org.gnome.desktop.peripherals.keyboard repeat false; "
+        "gsettings set org.gnome.desktop.session idle-delay 0'"
+    )
     for _ in range(15):
         if kabuk("test -e /run/pardusm/varsayilan-parola")[0] != 0:
             break
@@ -138,6 +146,9 @@ try:
     acildi = bekle("PARDUSM-KILIT açıldı", bas, 60)
     print("  " + (acildi or "HATA: kilit açılmadı"), flush=True)
     if not acildi:
+        tani = kabuk(f"journalctl -b --since @{bas} -o cat -t pardusm-kabuk | tail -n 20")[1]
+        if tani:
+            print("  (tanı) kilit günlüğü:\n    " + tani.replace("\n", "\n    "), flush=True)
         sys.exit(4)
 
     duzen = bekle("PARDUSM-KABUK düzen", bas, 120)

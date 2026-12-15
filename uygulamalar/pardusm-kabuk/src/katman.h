@@ -27,4 +27,8 @@ bool destekleniyor();
 // masaüstünde geliştirme) false döner.
 bool kur(QWidget *pencere, Yuzey yuzey);
 
+// Ana ekran yüzeyini uygulama pencerelerinin üstüne (LayerTop) ya da altına (LayerBottom)
+// alır. phoc gibi küçültülen pencereleri gizlemeyen compositor'lerde ana ekrana dönüş için.
+void one_al(QWidget *pencere, bool ustte);
+
 }  // namespace katman

@@ -53,8 +53,9 @@ bool kur(QWidget *pencere, Yuzey yuzey)
         k->setScope(QStringLiteral("pardusm-ana-ekran"));
         k->setLayer(W::LayerBottom);
         k->setAnchors(hepsi);
-        // -1: yarı saydam durum çubuğunun altına da uzanır, zemin orada da görünür
-        k->setExclusiveZone(-1);
+        // 0: durum ve gezinme çubuğunun ayırdığı alanların arasında kalır; LayerTop'a
+        // çıkıldığında çubukları örtmez ve pencere boyutu değişmez
+        k->setExclusiveZone(0);
         k->setKeyboardInteractivity(W::KeyboardInteractivityOnDemand);
         break;
     case Yuzey::Gezinme:
@@ -80,6 +81,21 @@ bool kur(QWidget *pencere, Yuzey yuzey)
         break;
     }
     return true;
+}
+
+void one_al(QWidget *pencere, bool ustte)
+{
+    if (!pencere || !pencere->windowHandle())
+        return;
+    auto *k = LayerShellQt::Window::get(pencere->windowHandle());
+    if (!k)
+        return;
+    using W = LayerShellQt::Window;
+    const W::Layer hedef = ustte ? W::LayerTop : W::LayerBottom;
+    if (k->layer() == hedef)
+        return;
+    k->setLayer(hedef);
+    pencere->update();
 }
 
 }  // namespace katman
