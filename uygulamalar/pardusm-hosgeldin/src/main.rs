@@ -21,7 +21,10 @@ const ARAYUZ_SEMASI: &str = "org.gnome.desktop.interface";
 /// değiştirilmediği sürece bu dosyayı tutar.
 const VARSAYILAN_PAROLA: &str = "/run/pardusm/varsayilan-parola";
 const MERKEZ: &str = "/usr/bin/pardusm-merkez";
-/// Sayfa sırası: 0 hoş geldin, 1 bağlantı, 2 görünüm, 3 güvenlik, 4 bitti
+/// Merkez'in "Birim anahtarını yenile" işlemi bitince yazılır.
+const ANAHTAR_YENILENDI: &str = "/var/lib/pardusm/disk-anahtari-yenilendi";
+/// Sayfa sırası: 0 hoş geldin, 1 bağlantı, 2 görünüm, 3 güvenlik,
+/// [4 disk şifrelemesi: yalnızca şifreli kökte], son: bitti
 const GUVENLIK_SIRASI: u32 = 3;
 
 fn main() -> glib::ExitCode {
@@ -84,10 +87,46 @@ fn surum_metni_olustur(surum: Option<&str>) -> String {
     }
 }
 
+/// device-mapper UUID'si LUKS kabını mı gösteriyor? ("CRYPT-LUKS2-...")
+fn luks_uuid_mu(uuid: &str) -> bool {
+    uuid.trim().starts_with("CRYPT-LUKS")
+}
+
+/// Disk sayfasındaki durum: (metin, kaldırılacak sınıf, eklenecek sınıf).
+fn disk_durum_metni(yenilendi: bool) -> (&'static str, &'static str, &'static str) {
+    if yenilendi {
+        ("Birim anahtarı bu telefona özel.", "warning", "success")
+    } else {
+        ("Birim anahtarı hâlâ varsayılan.", "success", "warning")
+    }
+}
+
 // --- sistem -----------------------------------------------------------------
 
 fn varsayilan_parola_mi() -> bool {
     Path::new(VARSAYILAN_PAROLA).exists()
+}
+
+/// Kök dosya sistemi LUKS üzerinde mi? (Merkez'deki sifreli_kok ile aynı
+/// yöntem; root yetkisi gerekmez.)
+fn sifreli_kok_mu() -> bool {
+    let kaynak = Command::new("findmnt")
+        .args(["-no", "SOURCE", "/"])
+        .output()
+        .ok()
+        .filter(|c| c.status.success())
+        .map(|c| String::from_utf8_lossy(&c.stdout).trim().to_string());
+    let Some(gercek) = kaynak.and_then(|k| std::fs::canonicalize(k).ok()) else {
+        return false;
+    };
+    let Some(dm) = gercek.file_name().and_then(|a| a.to_str()) else {
+        return false;
+    };
+    std::fs::read_to_string(format!("/sys/block/{dm}/dm/uuid")).is_ok_and(|u| luks_uuid_mu(&u))
+}
+
+fn disk_anahtari_yenilendi() -> bool {
+    Path::new(ANAHTAR_YENILENDI).exists()
 }
 
 fn bayrak_yolu() -> PathBuf {
@@ -298,6 +337,32 @@ fn guvenlik_sayfasi() -> (adw::StatusPage, gtk::Label) {
     (sayfa, durum)
 }
 
+/// Şifreli kökte: imajlar ortak birim anahtarıyla gelir; anahtar yenilenmeli ve
+/// disk parolası değiştirilmeli. İsteğe bağlı (yenileme uzun sürer); işlemler
+/// Pardus Mobil Merkezi'nde yapılır (Merkez, anahtar yenilenene kadar
+/// Güvenlik sekmesinde açılır).
+fn disk_sayfasi() -> (adw::StatusPage, gtk::Label) {
+    let kutu = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    kutu.append(&hap_dugme("Pardus Mobil Merkezi'ni Aç", true, || {
+        baslat(MERKEZ, &[])
+    }));
+    let durum = gtk::Label::builder()
+        .wrap(true)
+        .justify(gtk::Justification::Center)
+        .build();
+    kutu.append(&durum);
+    let sayfa = durum_sayfasi(
+        "drive-harddisk-symbolic",
+        "Disk Şifrelemesi",
+        "Telefonunuzun diski şifreli. Bütün Pardus Mobil imajları aynı birim \
+         anahtarıyla gelir: Merkez'in Güvenlik bölümünden anahtarı yenileyin \
+         (birkaç dakika sürer), ardından açılışta sorulan disk parolasını \
+         değiştirin. Bunu daha sonra da yapabilirsiniz.",
+        Some(kutu.upcast_ref()),
+    );
+    (sayfa, durum)
+}
+
 fn bitti_sayfasi() -> adw::StatusPage {
     durum_sayfasi(
         "emblem-ok-symbolic",
@@ -315,6 +380,7 @@ struct Arayuz {
     ileri: gtk::Button,
     guvenlik: adw::StatusPage,
     parola_durumu: gtk::Label,
+    disk_durumu: Option<gtk::Label>,
 }
 
 fn arayuz_getir(
@@ -341,6 +407,13 @@ impl Arayuz {
         carousel.append(&baglanti_sayfasi());
         carousel.append(&gorunum_sayfasi());
         carousel.append(&guvenlik);
+        let disk_durumu = if sifreli_kok_mu() && Path::new(MERKEZ).exists() {
+            let (sayfa, durum) = disk_sayfasi();
+            carousel.append(&sayfa);
+            Some(durum)
+        } else {
+            None
+        };
         carousel.append(&bitti_sayfasi());
 
         let geri = gtk::Button::with_label("Geri");
@@ -389,6 +462,7 @@ impl Arayuz {
             ileri,
             guvenlik,
             parola_durumu,
+            disk_durumu,
         });
 
         let b = a.clone();
@@ -443,6 +517,12 @@ impl Arayuz {
     }
 
     fn parola_durumunu_yenile(&self) {
+        if let Some(d) = &self.disk_durumu {
+            let (metin, eski, yeni) = disk_durum_metni(disk_anahtari_yenilendi());
+            d.set_label(metin);
+            d.remove_css_class(eski);
+            d.add_css_class(yeni);
+        }
         if varsayilan_parola_mi() {
             self.parola_durumu.set_label(
                 "Varsayılan parola hâlâ kullanılıyor. Devam etmek için parolanızı değiştirin.",
@@ -492,6 +572,21 @@ mod testler {
         assert!(ileri_engelli(4, true));
         assert!(!ileri_engelli(3, false));
         assert!(!ileri_engelli(4, false));
+    }
+
+    #[test]
+    fn luks_uuid_tanima() {
+        assert!(luks_uuid_mu(
+            "CRYPT-LUKS2-0f3c9a7e2b5d4c1e8a6f9b0d1c2e3f4a-pardusm_kok\n"
+        ));
+        assert!(!luks_uuid_mu("LVM-abc"));
+        assert!(!luks_uuid_mu(""));
+    }
+
+    #[test]
+    fn disk_durumu_sinifi() {
+        assert_eq!(disk_durum_metni(true).2, "success");
+        assert_eq!(disk_durum_metni(false).2, "warning");
     }
 
     #[test]

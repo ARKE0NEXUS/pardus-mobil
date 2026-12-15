@@ -51,8 +51,11 @@ fn pencere_kur(uygulama: &adw::Application) {
         "utilities-system-monitor-symbolic",
     );
 
-    // Varsayılan parola hâlâ kullanılıyorsa doğrudan Güvenlik sayfası
-    if sistem::varsayilan_parola_mi() {
+    // Varsayılan parola ya da (şifreli kökte) varsayılan birim anahtarı hâlâ
+    // kullanılıyorsa doğrudan Güvenlik sayfası
+    if sistem::varsayilan_parola_mi()
+        || (!sistem::disk_anahtari_yenilendi() && sistem::sifreli_kok().is_some())
+    {
         yigin.set_visible_child_name("guvenlik");
     }
 

@@ -9,6 +9,7 @@ libadwaita; 0.2'ye kadar Python'du). 360 px genişliğe uyar.
 | Bağlantı | Wi-Fi ve Mobil Ağ ayarları |
 | Görünüm | Koyu tema, büyük yazı (`org.gnome.desktop.interface`) |
 | Güvenlik | Rakamlı PIN (Pardus Mobil Merkezi) ya da parola (GNOME Ayarlar). Varsayılan parola değişmeden ileri geçilemez |
+| Disk Şifrelemesi | Yalnızca kök dosya sistemi LUKS üzerindeyse (`docs/SIFRELEME.md`). Birim anahtarı durumu (`/var/lib/pardusm/disk-anahtari-yenilendi`) ve Pardus Mobil Merkezi'ni açan düğme; isteğe bağlı |
 | Hazırsınız | — |
 
 ```

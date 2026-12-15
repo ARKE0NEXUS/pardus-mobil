@@ -39,7 +39,10 @@ unl0kr klavye düzeni `us`'tir; rakamlardan oluşan bir PIN her düzende aynı y
    `sudo cryptsetup luksChangeKey /dev/<kök-bölüm>`.
    Bu iki adım **Pardus Mobil Merkezi → Güvenlik → Disk şifreleme** bölümünden de
    yapılabilir (0.4.0; bölüm yalnızca kök dosya sistemi şifreliyse görünür). Merkez,
-   anahtar yenilenene kadar "Birim anahtarı varsayılan" uyarısı gösterir. QEMU'daki
+   anahtar yenilenene kadar "Birim anahtarı varsayılan" uyarısı gösterir ve açılışta
+   doğrudan Güvenlik sekmesine gelir (0.4.1). Hoş Geldin de şifreli kökte, parola
+   adımından sonra bu bölüme götüren isteğe bağlı bir "Disk Şifrelemesi" adımı
+   gösterir (0.4.0). QEMU'daki
    şifreli sınama (`qemu-ekran.sh`) ikisini de yardımcı üzerinden çalıştırır ve yeni
    parolanın açıp eskisinin açmadığını doğrular.
 2. Kilit ekranı PIN'i ile disk parolası ayrıdır; biri değişince öteki değişmez.
