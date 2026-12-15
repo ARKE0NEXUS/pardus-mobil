@@ -123,6 +123,10 @@ def pencere_bekle(app_id, onceki, sure, ad):
             oturumda(f"wlrctl toplevel focus app_id:{app_id}")
         etkin = onde_mi(app_id)
         im = q.cek()
+        if parlaklik(im) < 1.0:    # ekran karardıysa uyandır
+            q.tus("shift")
+            time.sleep(2)
+            im = q.cek()
         d = min(fark(im, o) for o in onceki)
         s = fark(im, son) if son is not None else 99.0
         p = parlaklik(im)
@@ -138,6 +142,15 @@ def hosgeldin_calissin():
     r = qga.calistir("pgrep -f /usr/bin/pardusm-hosgeldin >/dev/null")
     if r is not None and r[0] != 0:
         oturumda("setsid -f pardusm-hosgeldin >/dev/null 2>&1")
+
+
+def uyanik_tut():
+    """Test oturumunda ekran boşta kararmasın/kilitlenmesin (imaj anlık görüntü
+    kipinde; kalıcı değil). CI 49528942529: Hoş Geldin'den sonra ekran karardı,
+    Phosh kilitlendi, Merkez kilidin arkasında kaldı."""
+    if ajan:
+        kod, _ = oturumda("gsettings set org.gnome.desktop.session idle-delay 0")
+        print(f"  idle-delay=0: {'tamam' if kod == 0 else f'hata({kod})'}", flush=True)
 
 
 def kaydet(im, ad):
@@ -164,6 +177,7 @@ try:
             break
         onceki = im1
     kaydet(im1, "01_Kilit ekranı")
+    uyanik_tut()
     if ajan:
         print(f"  (tanı) ScreenSaver.GetActive kilit ekranında: {kilit_durumu(qga, kullanici)}", flush=True)
 
@@ -258,11 +272,13 @@ try:
                 im_hg, im_acik = aday, None
         if im_hg is None:
             hatalar.append("hosgeldin_penceresi")
-        oturumda("setsid -f pardusm-merkez >/dev/null 2>&1")
+        oturumda("setsid -f sh -c 'pardusm-merkez >/tmp/pardusm-merkez.log 2>&1'")
         im_merkez = pencere_bekle(MERKEZ, kilit_ekranlari + [x for x in (im_hg, im_acik) if x is not None],
                                   120, "Merkez penceresi")
         if im_merkez is None:
             hatalar.append("merkez_penceresi")
+            r = qga.calistir("pgrep -a pardusm-merkez; tail -n 20 /tmp/pardusm-merkez.log")
+            print("  (tanı) Merkez: " + (r[1].strip().replace("\n", " | ") if r else "-"), flush=True)
     else:
         hatalar.append("wlrctl")
 
