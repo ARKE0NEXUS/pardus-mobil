@@ -53,7 +53,7 @@ echo "rustc: $(rustc --version)"
 cargo build --release --offline
 cargo test --release --offline
 echo "Kullanılan crate sürümleri (Pardus paketleri):"
-grep -A1 '^name = "\(gtk4\|libadwaita\|glib\|gio\)"$' Cargo.lock | sed -n 's/^version = /  /p' | paste -sd' ' -
+awk -F'"' '/^name = /{ad=$2} /^version = /&&ad~/^(gtk4|libadwaita|glib|gio)$/{printf "  %s %s", ad, $2} END{print ""}' Cargo.lock
 SH
 
 echo ">> Pardus 25 arm64 derleme chroot'u: $DERLEME_PAKETLERI"

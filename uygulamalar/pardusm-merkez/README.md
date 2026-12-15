@@ -24,8 +24,14 @@ cargo build --release && cargo test
 
 Crate sürümleri (gtk4 0.9, libadwaita 0.7) Debian 13 / Pardus 25 deposundaki
 `librust-gtk4-dev` ve `librust-libadwaita-dev` ile uyumludur. arm64 paketi bu
-sayede derleme chroot'unda internetsiz derlenebilir (planlanıyor).
-GitHub Actions her gönderimde derler, birim testlerini ve clippy'yi çalıştırır.
+sayede derleme chroot'unda internetsiz (crates.io'ya çıkmadan) derlenir:
+
+```sh
+sudo ./scripts/uygulama-chroot-derle.sh pardusm-merkez cikti/
+```
+
+Dağıtılan arm64 paketi bu yolla üretilir (İmaj iş akışı). Ayrıca GitHub Actions
+her gönderimde crates.io sürümleriyle derler, birim testlerini ve clippy'yi çalıştırır.
 
 ## Kurulacak dosyalar
 

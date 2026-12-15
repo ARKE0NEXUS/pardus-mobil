@@ -55,8 +55,9 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] Tanıtım videosu üretici: `tanitim/video.py` (4K, gerçek QEMU ekranlarıyla)
 - [x] İlk Rust uygulaması: `uygulamalar/pardusm-merkez` (Pardus Mobil Merkezi; Rust + GTK4 +
       libadwaita). CI yerel arm64 sunucuda derleyip .deb üretir; pardusm-uygulamalar 0.2.1 çeker
-- [ ] Pardus Mobil Merkezi'ni telefonda (QEMU) denemek; arm64 paketini Pardus'un Rust
-      paketleriyle chroot içinde, internetsiz derlemek
+- [ ] Pardus Mobil Merkezi'ni telefonda (QEMU) denemek (PIN yardımcısı QEMU'da sınanıyor)
+- [x] arm64 paketi Pardus'un Rust paketleriyle chroot içinde internetsiz derleniyor
+      (`scripts/uygulama-chroot-derle.sh`: rustc 1.85.1, gtk4 0.9.6, libadwaita 0.7.2)
 
 ## Sonraki kademeler (fikir)
 - Güncelleme bildirimi; Pardus Mobil Merkezi'ne yeni sayfalar
@@ -89,7 +90,7 @@ sunucusunda yapılır (yerel diskte yer az).
        aslında PIN ekranıydı)
 3. [ ] Hoş Geldin penceresinin ve zorunlu parola akışının QEMU'da sınanması
        (parola değişince `parola=degisti`, rakamlı PIN kabulü)
-4. [ ] Pardus Mobil Merkezi'nin Pardus 25 chroot'unda, Pardus'un Rust paketleriyle
+4. [x] Pardus Mobil Merkezi'nin Pardus 25 chroot'unda, Pardus'un Rust paketleriyle
        (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7) internetsiz derlenmesi
 5. [x] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
 6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, QEMU sınaması (`docs/SIFRELEME.md`; uygulandı, CI doğrulaması bekleniyor)
