@@ -1,8 +1,12 @@
 #!/bin/sh
 # Kök dosya sistemini bölümün (ya da sanal diskin) tamamına genişletir; ilk açılışta
-# pardusm-genislet.service çalıştırır. Kök LUKS şifreliyse (PARDUSM_SIFRELI=1
-# imajları) önce şifreli kap büyütülür: LUKS2 birim anahtarı açılışta çekirdek
-# anahtarlığına konduğu için "cryptsetup resize" parola sormaz.
+# pardusm-genislet.service çalıştırır.
+# Kök LUKS şifreliyse (PARDUSM_SIFRELI=1 imajları): LUKS2 veri bölümü "dynamic"
+# boyutludur, kap açılırken aygıtın tamamını kaplar; bölüm açılıştan önce büyükse
+# yalnızca resize2fs yeter. Kap aygıttan küçükse (aygıt açıkken büyütüldüyse)
+# "cryptsetup resize" denenir; ama birim anahtarı çekirdek anahtarlığındayken
+# parola ister ve bu servis etkileşimsizdir (CI 49523447155), bu yüzden
+# başarısızlığı uyarıdır.
 set -eu
 
 kaynak=$(findmnt -no SOURCE /)
@@ -10,7 +14,15 @@ case "$kaynak" in
     /dev/mapper/*)
         ad=${kaynak#/dev/mapper/}
         if command -v cryptsetup >/dev/null && cryptsetup status "$ad" 2>/dev/null | grep -q 'type: *LUKS'; then
-            cryptsetup resize "$ad"
+            durum=$(cryptsetup status "$ad")
+            aygit=$(printf '%s\n' "$durum" | awk '$1 == "device:" {print $2}')
+            boyut=$(printf '%s\n' "$durum" | awk '$1 == "size:" {print $2}')
+            kayma=$(printf '%s\n' "$durum" | awk '$1 == "offset:" {print $2}')
+            toplam=$(blockdev --getsz "$aygit")
+            if [ $((boyut + kayma)) -lt "$toplam" ]; then
+                cryptsetup resize "$ad" </dev/null \
+                    || echo "pardusm-genislet: uyarı: şifreli kap büyütülemedi (parola gerekir); dosya sistemi kabın boyutuna genişletiliyor" >&2
+            fi
         fi
         ;;
 esac
