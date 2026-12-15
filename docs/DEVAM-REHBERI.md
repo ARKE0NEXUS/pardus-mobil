@@ -92,7 +92,7 @@ QEMU sonucu (`pardusm-qemu-sonuc`) içindeki ekranlar **açılıp gözle bakılm
 |---|---|---|
 | Kabuk 0.4.0 QEMU sınaması | İmaj 49605173048: **kilit (yanlış PIN açmaz, doğru açar), ana ekran (25 uygulama), dokunarak uygulama açma GEÇTİ**; durum çubuğu hazır; **gezinme fırlatması karar üretmedi** | gezinmeye basma/bırakma günlüğü eklendi (GL3.04): yeni QEMU çalışmasında `PARDUSM-GEZINME bırakıldı` satırına bak |
 | Kendi sdm845 çekirdeğimiz | Çekirdek 49606637932: **derlendi** (6.12.117-pardusm-sdm845, OnePlus 6 aygıt ağacı var) | telefonda deneme (proje sahibi); imaja seçilebilir çekirdek olarak ekleme (A2.12) |
-| Kabuk 0.5.0 + akıllı tahta | henüz başlatılmadı | `imaj.yml cihaz=qemu`; 09-10 ekranları |
+| Kabuk 0.5.0 + akıllı tahta + gezinme tanısı | İmaj 49611241143 (başlatıldı) | 05-10 ekranları; `PARDUSM-GEZINME bırakıldı` satırı (niyet, dx, dy, vy); `denetim-tahta.log` |
 
 Derlemeler (Denetim) yeşil: kabuk 0.4.0 ve 0.5.0 Debian 13'te -Werror + clang-tidy temiz,
 Pardus 25 arm64 paketi internetsiz derleniyor (Denetim 49605172698, 49606884745).
