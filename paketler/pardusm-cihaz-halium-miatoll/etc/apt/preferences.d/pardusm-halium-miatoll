@@ -2,3 +2,7 @@ Explanation: Pardus Mobil (Halium miatoll): Droidian Sailfish ofono'su; Pardus'u
 Package: ofono
 Pin: version 1.29+git11-2+git20250411210553.fa3683a.next.production
 Pin-Priority: 1001
+
+Package: ofono-scripts
+Pin: version 1.29+git11-2+git20250411210553.fa3683a.next.production
+Pin-Priority: 1001
