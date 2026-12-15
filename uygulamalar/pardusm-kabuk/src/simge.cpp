@@ -163,12 +163,12 @@ QPixmap SimgeDugmesi::yuz(qreal dpr) const
     p.setBrush(g);
     p.drawPath(cizim::superelips(k));
     // İç parlama: üstte ince açık kenar, altta koyulaşan
-    QLinearGradient kenar(k.topLeft(), k.bottomLeft());
-    kenar.setColorAt(0, QColor(255, 255, 255, 70));
-    kenar.setColorAt(0.5, QColor(255, 255, 255, 12));
-    kenar.setColorAt(1, QColor(0, 0, 0, 30));
+    QLinearGradient parlama(k.topLeft(), k.bottomLeft());
+    parlama.setColorAt(0, QColor(255, 255, 255, 70));
+    parlama.setColorAt(0.5, QColor(255, 255, 255, 12));
+    parlama.setColorAt(1, QColor(0, 0, 0, 30));
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(QBrush(kenar), 1.0));
+    p.setPen(QPen(QBrush(parlama), 1.0));
     p.drawPath(cizim::superelips(k.adjusted(0.5, 0.5, -0.5, -0.5)));
     icerik(p, k, dpr);
     return px;

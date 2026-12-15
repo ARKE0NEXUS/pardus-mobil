@@ -61,26 +61,36 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
       (`scripts/uygulama-chroot-derle.sh`: rustc 1.85.1, gtk4 0.9.6, libadwaita 0.7.2)
 
 ## Özgün kabuk (C++ + Qt Widgets, QML yok; Phosh'un yerine)
-Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; ana ekran, son
-uygulamalar, panel ve kilit ayrı Wayland istemcileri. Hareketler 1:1, yay fizikli.
+Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit ekranı, durum
+çubuğu, gezinme çubuğu ve ana ekran ayrı Wayland istemcileri. Hareketler yay fizikli.
 - [x] Teknoloji seçimi (Pardus 25 arm64 deposu denetlendi): istemciler C++17 + Qt 6.8 Widgets
       + layer-shell-qt 6.3; compositor C++ + wlroots 0.18 (hepsi Pardus'ta). İlk deneme Rust +
       GTK4 idi (0.1.0, d3d1f1e); 2026-12-15'te C++/Qt Widgets'a geçildi
 - [x] Tasarım belgesi: süreçler, protokoller, `pardusm-hareket-v1` özel protokolü, geçiş planı
-- [x] `uygulamalar/pardusm-kabuk` 0.2.0: ana ekran (saat, Türkçe arama, kinetik ızgara, yaylı
-      giriş ve açılış geçişi), Pardus Mobil vektör simgeleri ve süperelips kutular, kendi
-      `.desktop` okuyucumuz; Qt'siz çekirdek (yay, hareket, Türkçe metin, `.desktop`, SVG yol;
-      31 birim testi); phoc üstünde `pardusm-kabuk.service` (varsayılan kapalı)
-- [ ] C++ 0.2.0'ın arm64 paketi Pardus 25 chroot'unda internetsiz (Rust 0.1.0 için doğrulandı: CI 49587845363)
-- [ ] QEMU'da ana ekran ve dokunarak uygulama açma (ekran görüntüsüyle; `qemu-ekran.sh` 7. adım).
-      CI 49587855075 (Rust 0.1.0): servis başladı ama oturum günlüğe hiçbir şey yazmadan
-      kapandı; oturum betiğine adım adım günlük ve geniş tanı eklendi
-- [ ] G1: panel, kilit ekranı, bildirimler, ekran klavyesi denetimi
-- [ ] G2: gezinme çubuğu (ayrı süreç: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir;
-      açık uygulamayı yeniden başlatmak yerine öne getirme) 0.3.0'da yazıldı, QEMU sınaması
-      bekliyor; son uygulamalar (foreign-toplevel + screencopy) kaldı
+- [x] `uygulamalar/pardusm-kabuk` 0.5.0 (CI'da Debian 13'te -Werror + clang-tidy temiz, Pardus 25
+      arm64 paketi internetsiz): ana ekran (Türkçe arama, kinetik ızgara, yaylı giriş ve açılış
+      geçişi, Pardus Mobil vektör simgeleri, süperelips kutular, kendi `.desktop` okuyucumuz);
+      gezinme çubuğu (alt kenardan fırlatma = ana ekran, yana = uygulama değiştir; açık
+      uygulamayı öne getirme); kilit ekranı (PIN/PAM, logind Lock, katlanan bekleme); durum
+      çubuğu (saat, ağ, pil); güç düğmesi (kısa = kilit, uzun = kapat); telefon / tablet /
+      akıllı tahta için uyarlanır düzen; Qt'siz çekirdek 35 birim testi
+- [x] Telefonda: Phosh ızgarasında "Pardus Mobil kabuğu" ↔ kabukta "Phosh'a dön" (polkit:
+      yalnızca iki servis); İmaj iş akışında `kabuk` seçeneği (açılışta kabuk, Phosh yedekte)
+- [ ] QEMU'da tam sınama: kilit (yanlış PIN açmaz, doğru açar), ana ekran, dokunarak uygulama
+      açma, hareketle ana ekrana dönüş, loginctl ile yeniden kilit; 1920x1080 akıllı tahta
+      düzeni (`qemu-ekran.sh`, `qemu-tahta.sh`). CI 49598137151'de oturum açıldı ama günlük
+      okunamadı (stderr session scope'ta kayboluyordu); syslog'a yazacak biçimde düzeltildi
+- [ ] G1 kalan: bildirim sunucusu, hızlı ayarlar, boşta karartma, kilitliyken acil arama
+- [ ] G2 kalan: son uygulamalar ekranı (foreign-toplevel + screencopy kartları)
 - [ ] G3: kendi compositor'ümüz (C++ + wlroots) + `pardusm-hareket-v1`; 1:1 hareketler
 - [ ] G4: OnePlus 6'da deneme; ölçütler sağlanınca varsayılan kabuk
+
+## Kendi sdm845 çekirdeğimiz (deneysel)
+- [x] Kaynaktan derleme hattı: `scripts/cekirdek-derle.sh`, Çekirdek iş akışı. Mobian'ın
+      sdm845-mainline yamalı kaynak paketi (imza + SHA256 doğrulamalı), telefonda çalışan
+      yapılandırma + `config/cekirdek/sdm845.ek` (MGLRU, PSI, BBR), Pardus 25 araç zinciri
+- [ ] İlk derleme (CI 49606637932) ve paket denetimi
+- [ ] OnePlus 6'da deneme (proje sahibi); açılırsa imajda seçilebilir çekirdek
 
 ## Sonraki kademeler (fikir)
 - Güncelleme bildirimi; Pardus Mobil Merkezi'ne yeni sayfalar
