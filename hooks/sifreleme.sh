@@ -21,6 +21,9 @@ else
 fi
 
 # unl0kr: koyu tema; parola gizli. Klavye düzeni "us": PIN rakamları her düzende aynı.
+# Paket kurulmadan ÖNCE yazılır: unl0kr'nin initramfs kancası /etc/unl0kr.conf'u
+# arar; paket henüz yapılandırılmamışken (conffile .dpkg-new iken) çalışırsa
+# çöker. Bu yüzden paketler ana kurulumda değil burada, --force-confold ile kurulur.
 cat > /etc/unl0kr.conf <<'EOF'
 [general]
 animations=false
@@ -43,6 +46,11 @@ if [ "$CIHAZ" = qemu ]; then
         grep -qx "$m" /etc/initramfs-tools/modules 2>/dev/null || echo "$m" >> /etc/initramfs-tools/modules
     done
 fi
+
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef \
+    cryptsetup-initramfs unl0kr
+apt-get clean
 
 update-initramfs -u -k all
 # Doğrulama: initramfs gerçekten cryptsetup, unl0kr ve crypttab içermeli

@@ -166,8 +166,6 @@ mapfile -t PAKETLER < <(
         liste_oku "$KOK"/config/paketler/*.list
         # shellcheck disable=SC2086
         printf '%s\n' $CIHAZ_PAKETLERI
-        # Şifreli imaj: initramfs'te cryptsetup ve dokunmatik parola ekranı (unl0kr)
-        if [ "$SIFRELI" = 1 ]; then printf '%s\n' cryptsetup-initramfs unl0kr; fi
     } | sort -u
 )
 EKSIK=()
