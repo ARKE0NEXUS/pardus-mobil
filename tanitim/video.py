@@ -515,7 +515,7 @@ class Telefon(Sahne):
     zerre = 0.6
 
     def hazirla(self):
-        self.ekranlar = EKRANLAR[:3]
+        self.ekranlar = EKRANLAR[:4]
         self.her = 5.2
         self.sure = 1.6 + self.her * len(self.ekranlar) + 0.8
         tw, th = (490, 980) if DIKEY else (310, 620)     # ekran (tasarım birimi)

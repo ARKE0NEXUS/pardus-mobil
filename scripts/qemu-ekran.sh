@@ -69,15 +69,18 @@ import time
 soket_yolu, is_dizini, hedef, ara, pin, qga_yolu, kullanici, betikler = sys.argv[1:9]
 sys.path.insert(0, betikler)
 from qemu_qmp import (  # noqa: E402
-    Qga, Qmp, ekrani_kilitle, fark, kilit_durumu as _kilit_durumu, kilit_kaynakli, kullanici_komutu,
-    parlaklik,
-    surec_var_mi,
+    Qga, Qmp, ekrani_kilitle, fark, kilit_durumu, kullanici_komutu, parlaklik,
 )
 
+HOSGELDIN = "tr.org.pardus.mobil.Hosgeldin"
+MERKEZ = "tr.org.pardus.mobil.Merkez"
 
-def kilit_durumu(qga):
-    return _kilit_durumu(qga, kullanici)
-
+# Kilit ölçütü: kilit ekranı katmanı bütün pencereleri örter. Bir pencere wlrctl
+# (wlr-foreign-toplevel) ile öne alındığında hem etkin görünüyor hem de ekranda
+# kilit/PIN ekranlarından belirgin farklı, aydınlık ve sabit bir görüntü varsa kilit
+# açıktır. org.gnome.ScreenSaver.GetActive bunun ölçüsü DEĞİL: Phosh açılış kilidinde
+# 'false' döndürür ve CI 49521579190'da ekranda hâlâ "Denetleniyor…" varken 'false'
+# oldu (ekranın uyanıklığını izliyor). Yalnızca tanı için yazılır.
 
 q = Qmp(soket_yolu, is_dizini)
 qga = Qga(qga_yolu)
@@ -87,8 +90,62 @@ for _ in range(12):
         ajan = True
         break
     time.sleep(5)
-print("  qemu-guest-agent: " + ("hazır" if ajan else "yanıt yok (eski imaj?); ekran sezgisi kullanılacak"),
+print("  qemu-guest-agent: " + ("hazır" if ajan else "yanıt yok"), flush=True)
+wl = ajan and (qga.calistir("test -x /usr/bin/wlrctl") or (1, ""))[0] == 0
+print("  wlrctl: " + ("var" if wl else "YOK (pardusm-cihaz-qemu >= 0.1.4 gerekir); pencereler doğrulanamaz"),
       flush=True)
+hatalar = []
+
+
+def oturumda(komut, zaman=30):
+    """Komutu kullanıcının Wayland/D-Bus oturumunda çalıştırır: (çıkış kodu, çıktı)."""
+    r = qga.calistir(kullanici_komutu(kullanici, komut), zaman)
+    return (r[0], r[1].strip()) if r else (-1, "")
+
+
+def onde_mi(app_id):
+    if not wl:
+        return None
+    kod, _ = oturumda(f"wlrctl toplevel find app_id:{app_id} state:active")
+    return None if kod < 0 else kod == 0
+
+
+def pencere_bekle(app_id, onceki, sure, ad):
+    """app_id'yi öne alır; wlrctl etkin diyor VE ekran 'onceki'lerin hepsinden belirgin
+    farklı, aydınlık ve iki çekimde sabitse görüntüyü döndürür; yoksa None."""
+    bas = time.time()
+    son = None
+    tur = 0
+    while time.time() - bas < sure:
+        time.sleep(3)
+        tur += 1
+        if wl:
+            oturumda(f"wlrctl toplevel focus app_id:{app_id}")
+        etkin = onde_mi(app_id)
+        im = q.cek()
+        d = min(fark(im, o) for o in onceki)
+        s = fark(im, son) if son is not None else 99.0
+        p = parlaklik(im)
+        print(f"  {ad} #{tur}: wlrctl={etkin}, fark={d:.2f}, kararlılık={s:.2f}, parlaklık={p:.1f}",
+              flush=True)
+        son = im
+        if etkin and d >= 12.0 and s < 1.0 and p >= 14.0:
+            return im
+    return None
+
+
+def hosgeldin_calissin():
+    r = qga.calistir("pgrep -f /usr/bin/pardusm-hosgeldin >/dev/null")
+    if r is not None and r[0] != 0:
+        oturumda("setsid -f pardusm-hosgeldin >/dev/null 2>&1")
+
+
+def kaydet(im, ad):
+    y = os.path.join(hedef, ad + ".png")
+    im.save(y)
+    print(f"  {y}  (parlaklık={parlaklik(im):.1f})", flush=True)
+
+
 try:
     # 1. Phosh kilit saat ekranının tamamen çizilmesini bekle (yükleme halkasını atla)
     im1 = None
@@ -103,40 +160,12 @@ try:
             time.sleep(2)
             im1 = q.cek()
             break
-    y1 = os.path.join(hedef, "01_Kilit ekranı.png")
-    im1.save(y1)
-    print(f"  {y1}  (parlaklık={parlaklik(im1):.1f})", flush=True)
+    kaydet(im1, "01_Kilit ekranı")
+    if ajan:
+        print(f"  (tanı) ScreenSaver.GetActive kilit ekranında: {kilit_durumu(qga, kullanici)}", flush=True)
 
-    # Kilit durumu misafirden okunabiliyorsa (kilitliyken 'yes') kesin ölçüt odur
-    ilk_kilit, kilit_kaynagi = kilit_kaynakli(qga, kullanici) if ajan else (None, "-")
-    if ajan and ilk_kilit != "yes":
-        # Tanı: oturum D-Bus'ında kilitle ilgili kim var?
-        r = qga.calistir(kullanici_komutu(
-            kullanici, "busctl --user list --no-pager --no-legend") + " 2>&1 | "
-            "grep -iE 'screensaver|phosh|gnome.shell|sessionmanager' | awk '{print $1, $3}'")
-        for satir in (r[1].strip().splitlines() if r else []):
-            print(f"    dbus: {satir}", flush=True)
-        # Phosh açılış kilidinde GetActive 'false' döner (CI 49517833867); ScreenSaver
-        # yoluyla kilitlenince ekran koruyucu etkin sayılır ve açılınca sıfırlanır.
-        ekrani_kilitle(qga, kullanici)
-        time.sleep(3)
-        q.tus("shift")
-        time.sleep(3)
-        ikinci, kaynak2 = kilit_kaynakli(qga, kullanici)
-        print(f"  ScreenSaver.Lock sonrası kilit durumu: {ikinci or 'bilinmiyor'} [{kaynak2}]",
-              flush=True)
-        if ikinci == "yes":
-            ilk_kilit, kilit_kaynagi = ikinci, kaynak2
-            im1 = q.cek()
-    ipucu = ilk_kilit == "yes"
-    print(f"  kilit durumu (kilit ekranında): {ilk_kilit or 'bilinmiyor'} [{kilit_kaynagi}] -> "
-          + (f"kilit açılışı {kilit_kaynagi} ile doğrulanacak" if ipucu else "ekran sezgisi kullanılacak"),
-          flush=True)
-
-    # 2. Return ile PIN tuş takımını aç, PIN gir ve oturumun açılmasını bekle
-    # Tuş takımı saat ekranından belirgin parlaktır (≈4.0-4.4'e karşı ≈2.3). Fark tek
-    # başına güvenilmez: CI 49517833867'de tuş takımı fark=1.75 ile göründü, eşik (2.0)
-    # tutmadı ve Phosh birkaç saniye sonra saat ekranına döndü.
+    # 2. Return ile PIN tuş takımını aç, PIN gir. Tuş takımı saat ekranından belirgin
+    #    parlaktır (≈4.0-4.4'e karşı ≈2.3); fark tek başına güvenilmez (CI 49517833867).
     p_saat = parlaklik(im1)
 
     def tus_takimi_ac():
@@ -150,12 +179,12 @@ try:
             print(f"  tuş takımı bekleme #{tur + 1}: fark={d:.2f}, parlaklık={p:.1f}", flush=True)
             if d >= 1.2 and p >= max(3.3, p_saat + 1.2):
                 time.sleep(0.5)
-                return q.cek(), True
+                return q.cek()
             if tur % 4 == 3:
                 q.tus("ret")   # tuş takımı açılmadı ya da saat ekranına döndü
-        return son, False
+        return son
 
-    def pin_gir_ve_onayla(taban_im, girilecek=pin):
+    def pin_gir_ve_onayla(taban_im, girilecek, ad):
         for _ in range(2):
             q.tus("backspace", tut=80)
             time.sleep(0.2)
@@ -163,123 +192,87 @@ try:
             q.tus(ch, tut=100)
             time.sleep(0.45)
         time.sleep(2.0)
-        im_pin = q.cek(os.path.join(ara, "a2_pin-yazildi.png"))
-        print(f"  PIN girişi fark={fark(im_pin, taban_im):.2f}", flush=True)
+        im_pin = q.cek(os.path.join(ara, f"{ad}.png"))
+        print(f"  PIN girişi ({ad}) fark={fark(im_pin, taban_im):.2f}", flush=True)
         q.tus("ret")
         return im_pin
 
-    im_a1, _ = tus_takimi_ac()
-    im_a1.save(os.path.join(ara, "a1_kaydirma-sonrasi.png"))
-    im_a2 = pin_gir_ve_onayla(im_a1)
+    im_a1 = tus_takimi_ac()
+    im_a1.save(os.path.join(ara, "a1_tus-takimi.png"))
+    im_a2 = pin_gir_ve_onayla(im_a1, pin, "a2_pin-yazildi")
+    kilit_ekranlari = [im1, im_a1, im_a2]
 
-    im_uyg = im_a2
-    acildi = False
-    yeniden_denendi = False
-    for tur in range(18):
-        time.sleep(5)
-        im_uyg = q.cek()
-        d_kilit = fark(im_uyg, im1)
-        d_tus = fark(im_uyg, im_a1)
-        p = parlaklik(im_uyg)
-        kilit = kilit_durumu(qga) if ipucu else None
-        print(f"  kilit açılış #{tur + 1}: d_kilit={d_kilit:.2f}, d_tus={d_tus:.2f}, "
-              f"parlaklık={p:.1f}, LockedHint={kilit or '-'}", flush=True)
-        if ipucu:
-            if kilit == "no":
-                acildi = True
-                break
-        elif p >= 14.0 or (d_kilit >= 12.0 and d_tus >= 10.0):
-            acildi = True
+    # 3. Kilit açılışı: ilk aydınlık, kilit ekranlarından farklı ve sabit ekran
+    #    (Phosh açılıştan sonra uygulama ızgarasını gösterir). Saat ekranına
+    #    dönüldüyse PIN bir kez daha girilir.
+    im_acik = None
+    son = None
+    yeniden = False
+    bas = time.time()
+    tur = 0
+    while time.time() - bas < 150:
+        time.sleep(4)
+        tur += 1
+        im = q.cek()
+        d = min(fark(im, o) for o in kilit_ekranlari)
+        s = fark(im, son) if son is not None else 99.0
+        p = parlaklik(im)
+        print(f"  kilit açılış #{tur}: fark={d:.2f}, kararlılık={s:.2f}, parlaklık={p:.1f}", flush=True)
+        son = im
+        if d >= 12.0 and s < 1.0 and p >= 14.0:
+            im_acik = im
             break
-        if not yeniden_denendi and tur >= 4 and d_kilit < 2.2 and p < 3.4:
-            yeniden_denendi = True
+        if not yeniden and tur >= 6 and fark(im, im1) < 2.2 and p < 3.4:
+            yeniden = True
             print("  saat ekranına döndü; PIN girişi yeniden deneniyor…", flush=True)
-            im_a1, _ = tus_takimi_ac()
-            im_a1.save(os.path.join(ara, "a1_kaydirma-sonrasi.png"))
-            im_a2 = pin_gir_ve_onayla(im_a1)
-
-    if acildi:
-        time.sleep(8)   # uygulama ızgarası simgeleri tam çizilsin
-        im_uyg = q.cek()
-    im_uyg.save(os.path.join(ara, "a3_kilit-acildi.png"))
-
-    # 3. Hoş Geldin penceresi: ilk girişte kendiliğinden açılır ve ızgaranın arkasında
-    #    bekler; simgesine dokununca ızgara kapanır ve o pencere öne gelir. (Önceki
-    #    sürüm ikinci simgeye dokunup ekranı "Merkez" diye kaydediyordu; oysa öne gelen
-    #    yine Hoş Geldin'di. Artık pencerenin süreci misafirde doğrulanıyor.)
-    im_pencere = None
-    pencere_ad = None
-    im_merkez = None
-    if acildi:
-        q.tikla(20480, 14900)      # 720x1440 ızgarada "Hoş Geldiniz" simgesi (0..32767)
-        q.tasi(32767, 32767)       # imleci köşeye gizle
-        for tur in range(8):
-            time.sleep(5)
-            den = q.cek()
-            d_u = fark(den, im_uyg)
-            p_u = parlaklik(den)
-            print(f"  Hoş Geldin penceresi #{tur + 1}: fark={d_u:.2f}, parlaklık={p_u:.1f}", flush=True)
-            if d_u >= 12.0 and p_u >= 14.0:
-                time.sleep(4)
-                aday = q.cek()
-                calisiyor = surec_var_mi(qga, "pardusm-hosgeldin") if ajan else None
-                print(f"  pardusm-hosgeldin süreci: {calisiyor}", flush=True)
-                if calisiyor is False:
-                    print("  UYARI: ekran değişti ama Hoş Geldin süreci yok; adlandırılmadı", flush=True)
-                else:
-                    im_pencere, pencere_ad = aday, "Hoş Geldin uygulaması"
-                break
-
-        # Pardus Mobil Merkezi: oturumda başlatılır; süreç ve ekran değişimi doğrulanınca kaydedilir
-        if ajan and im_pencere is not None:
-            qga.calistir(kullanici_komutu(kullanici, "setsid -f pardusm-merkez >/dev/null 2>&1"))
-            for tur in range(12):   # yazılım öykünmesinde GTK uygulaması geç açılır
-                time.sleep(5)
-                den = q.cek()
-                d_m = fark(den, im_pencere)
-                print(f"  Merkez penceresi #{tur + 1}: fark={d_m:.2f}", flush=True)
-                if d_m >= 12.0 and surec_var_mi(qga, "pardusm-merkez"):
-                    time.sleep(4)
-                    im_merkez = q.cek()
-                    break
-
-    # Ekranları tutarlı sırada kaydet (asla siyah, boş ya da yanlış adlı ekran olmasın)
-    if not acildi:
-        # Kilit açılmadı: ekranda hâlâ kilit/PIN var; "Uygulamalar" adıyla KAYDETME
-        y2 = os.path.join(hedef, "02_PIN kilit ekranı.png")
-        im_a1.save(y2)
-        print(f"  {y2}  (parlaklık={parlaklik(im_a1):.1f})", flush=True)
-        print("HATA: Phosh kilidi açılamadı"
-              + (f" ({kilit_kaynagi} hâlâ kilitli diyor)" if ipucu else " (ekran sezgisi)")
-              + f"; son ekran: {os.path.join(ara, 'a3_kilit-acildi.png')}", flush=True)
+            im_a1 = tus_takimi_ac()
+            im_a2 = pin_gir_ve_onayla(im_a1, pin, "a2_pin-yazildi-2")
+            kilit_ekranlari += [im_a1, im_a2]
+            son = None
+    (im_acik if im_acik is not None else son).save(os.path.join(ara, "a3_kilit-acildi.png"))
+    if im_acik is None:
+        print("HATA: Phosh kilidi açılamadı (aydınlık, sabit ve kilit ekranından farklı bir ekran "
+              f"gelmedi); son ekran: {os.path.join(ara, 'a3_kilit-acildi.png')}", flush=True)
         sys.exit(2)
-    print("  kilit açıldı (" + (f"{kilit_kaynagi}: açık" if ipucu else "ekran sezgisi") + ")", flush=True)
-    if im_pencere is not None:
-        y2 = os.path.join(hedef, "02_Uygulamalar.png")
-        im_uyg.save(y2)
-        print(f"  {y2}  (parlaklık={parlaklik(im_uyg):.1f})", flush=True)
-        y3 = os.path.join(hedef, f"03_{pencere_ad}.png")
-        im_pencere.save(y3)
-        print(f"  {y3}  (parlaklık={parlaklik(im_pencere):.1f})", flush=True)
-        if im_merkez is not None:
-            y4 = os.path.join(hedef, "04_Pardus Mobil Merkezi.png")
-            im_merkez.save(y4)
-            print(f"  {y4}  (parlaklık={parlaklik(im_merkez):.1f})", flush=True)
-    else:
-        # Kilit açıldı ama pencere açılmadı: 01 Kilit ekranı, 02 PIN giriş ekranı, 03 Uygulamalar
-        y2 = os.path.join(hedef, "02_PIN kilit ekranı.png")
-        im_a1.save(y2)
-        print(f"  {y2}  (parlaklık={parlaklik(im_a1):.1f})", flush=True)
-        y3 = os.path.join(hedef, "03_Uygulamalar.png")
-        im_uyg.save(y3)
-        print(f"  {y3}  (parlaklık={parlaklik(im_uyg):.1f})", flush=True)
 
-    # 4. Zorunlu parola akışı (qemu-guest-agent ile; imaj snapshot'ta, değişmez):
+    # 4. Pencereler: Hoş Geldin (ilk girişte kendiliğinden açılır) ve Merkez, wlrctl ile
+    #    öne alınıp doğrulanır. Koordinatla dokunulmaz: yeni uygulamalar ızgarayı kaydırınca
+    #    dokunma başka simgeye gelir (CI 49521579190'da Hesap Makinesi açıldı).
+    im_hg = im_merkez = None
+    if wl:
+        print("  (tanı) toplevel: " + oturumda("wlrctl toplevel list")[1].replace("\n", " | "), flush=True)
+        hosgeldin_calissin()
+        im_hg = pencere_bekle(HOSGELDIN, kilit_ekranlari + [im_acik], 90, "Hoş Geldin penceresi")
+        if im_hg is None:
+            # Kilit açılınca öne gelen zaten Hoş Geldin olabilir
+            aday = pencere_bekle(HOSGELDIN, kilit_ekranlari, 30, "Hoş Geldin (öndeki)")
+            if aday is not None and fark(aday, im_acik) < 2.0:
+                im_hg, im_acik = aday, None
+        if im_hg is None:
+            hatalar.append("hosgeldin_penceresi")
+        oturumda("setsid -f pardusm-merkez >/dev/null 2>&1")
+        im_merkez = pencere_bekle(MERKEZ, kilit_ekranlari + [x for x in (im_hg, im_acik) if x is not None],
+                                  120, "Merkez penceresi")
+        if im_merkez is None:
+            hatalar.append("merkez_penceresi")
+    else:
+        hatalar.append("wlrctl")
+
+    # Kayıt: yalnızca doğrulanmış ekranlar, doğru adla
+    print("  kilit açıldı (aydınlık, sabit, kilit ekranlarından farklı ekran)", flush=True)
+    if im_acik is not None and all(fark(im_acik, x) >= 12.0 for x in (im_hg, im_merkez) if x is not None):
+        kaydet(im_acik, "02_Uygulamalar")
+    if im_hg is not None:
+        kaydet(im_hg, "03_Hoş Geldin uygulaması")
+    if im_merkez is not None:
+        kaydet(im_merkez, "04_Pardus Mobil Merkezi")
+
+    # 5. Zorunlu parola akışı (qemu-guest-agent ile; imaj snapshot'ta, değişmez):
     #    varsayılan parola işareti -> Merkez yardımcısıyla rakamlı PIN -> işaret kalkar ->
-    #    ekran kilitlenir -> yeni PIN klavyeden girilir -> ScreenSaver/LockedHint "açık"
+    #    ekran kilitlenir -> YANLIŞ PIN açmaz -> yeni PIN açar (pencere ölçütüyle)
     if ajan:
         print("Parola akışı sınaması:", flush=True)
-        sonuc = {"kilit_kaynagi": kilit_kaynagi}
+        sonuc = {"olcut": "wlrctl+ekran" if wl else "yok"}
 
         def kabuk(komut, zaman=30):
             r = qga.calistir(komut, zaman)
@@ -289,15 +282,14 @@ try:
         on = f"U=$(id -u {kullanici}) && printf '%s\\n' "
         sonuc["isaret_once"] = "var" if kabuk(
             "test -e /run/pardusm/varsayilan-parola")[0] == 0 else "yok"
+        yeni_pin = "258369"
         if kabuk(f"test -x {yardimci}")[0] == 0:
             kod, _ = kabuk(on + f"147147 | PKEXEC_UID=$U {yardimci} pin-ayarla")
             sonuc["basit_pin_reddi"] = "evet" if kod == 3 else f"hayir({kod})"
-            yeni_pin = "258369"
             kod, _ = kabuk(on + f"{yeni_pin} | PKEXEC_UID=$U {yardimci} pin-ayarla")
             sonuc["yardimci"] = "tamam" if kod == 0 else f"hata({kod})"
         else:
             # Merkez yoksa aynı işi chpasswd ile yap (Ayarlar'ın yaptığı da budur)
-            yeni_pin = "258369"
             kod, _ = kabuk(f"printf '%s:%s\\n' {kullanici} {yeni_pin} | chpasswd")
             sonuc["yardimci"] = "chpasswd" if kod == 0 else f"hata({kod})"
         isaret = "var"
@@ -309,33 +301,42 @@ try:
         sonuc["isaret_sonra"] = isaret
         sonuc["hosgeldin"] = "calisiyor" if kabuk(
             "pgrep -f /usr/bin/pardusm-hosgeldin")[0] == 0 else "yok"
+        hosgeldin_calissin()
+        im_once = pencere_bekle(HOSGELDIN, kilit_ekranlari, 60, "kilit öncesi Hoş Geldin")
 
         ekrani_kilitle(qga, kullanici)
-        kilitlendi = False
-        for _ in range(15):
-            time.sleep(2)
-            if kilit_durumu(qga) == "yes":
-                kilitlendi = True
-                break
+        time.sleep(5)
+        q.tus("shift")
+        time.sleep(4)
+        im_k = q.cek(os.path.join(ara, "p0_kilitli.png"))
+        if wl:
+            oturumda(f"wlrctl toplevel focus app_id:{HOSGELDIN}")
+            time.sleep(3)
+            im_k = q.cek()
+        kilitlendi = im_once is not None and parlaklik(im_k) < 8.0 and fark(im_k, im_once) >= 12.0
         sonuc["kilitlendi"] = "evet" if kilitlendi else "hayir"
+        sonuc["yanlis_pin_acmadi"] = "-"
         sonuc["yeni_pin_acti"] = "hayir"
-        if kilitlendi:
-            time.sleep(4)
+        if kilitlendi and wl:
+            kilitli = [im1, im_a1, im_a2, im_k]
+            # Yanlış PIN: 30 sn içinde pencere görünmemeli
+            im_t = tus_takimi_ac()
+            kilitli.append(im_t)
+            kilitli.append(pin_gir_ve_onayla(im_t, "369258", "p1_yanlis-pin"))
+            acti = pencere_bekle(HOSGELDIN, kilitli, 30, "yanlış PIN sonrası")
+            sonuc["yanlis_pin_acmadi"] = "evet" if acti is None else "hayir"
+            time.sleep(6)   # Phosh yanlış denemeden sonra kısa süre bekletir
             for deneme in range(2):
-                q.tus("ret")
-                time.sleep(4)
-                im_t = q.cek(os.path.join(ara, f"p{deneme + 1}_yeni-pin-tus-takimi.png"))
-                pin_gir_ve_onayla(im_t, yeni_pin)
-                for _ in range(12):
-                    time.sleep(3)
-                    if kilit_durumu(qga) == "no":
-                        sonuc["yeni_pin_acti"] = "evet"
-                        break
-                if sonuc["yeni_pin_acti"] == "evet":
+                im_t = tus_takimi_ac()
+                kilitli.append(im_t)
+                kilitli.append(pin_gir_ve_onayla(im_t, yeni_pin, f"p{deneme + 2}_yeni-pin"))
+                if pencere_bekle(HOSGELDIN, kilitli, 120, "yeni PIN sonrası") is not None:
+                    sonuc["yeni_pin_acti"] = "evet"
                     break
                 print("  yeni PIN ile açılmadı; yeniden deneniyor…", flush=True)
+        sonuc["ekran_koruyucu"] = kilit_durumu(qga, kullanici) or "-"   # yalnızca tanı
 
-        # 5. Şifreli imaj: Merkez yardımcısıyla birim anahtarını yenile (sistem açıkken
+        # 6. Şifreli imaj: Merkez yardımcısıyla birim anahtarını yenile (sistem açıkken
         #    cryptsetup reencrypt) ve disk parolasını değiştir; yeni parolayı doğrula.
         sifreli = kabuk("findmnt -no SOURCE / | grep -q '^/dev/mapper/'")[0] == 0
         sonuc["sifreli_kok"] = "evet" if sifreli else "hayir"
@@ -359,7 +360,7 @@ try:
         with open(os.path.join(ara, "..", "parola-test.txt"), "w", encoding="utf-8") as f:
             f.write(satir + "\n")
         beklenen = {"isaret_once": "var", "isaret_sonra": "yok", "kilitlendi": "evet",
-                    "yeni_pin_acti": "evet"}
+                    "yanlis_pin_acmadi": "evet", "yeni_pin_acti": "evet"}
         if sonuc.get("sifreli_kok") == "evet":
             beklenen.update({"disk_anahtari": "yenilendi", "disk_parolasi": "degisti",
                              "yeni_disk_parolasi": "acar", "eski_disk_parolasi": "acmaz"})
@@ -371,6 +372,9 @@ try:
             print("HATA: parola akışı sınaması kaldı: " + ", ".join(kalan), flush=True)
             sys.exit(3)
         print("  parola akışı sınaması GEÇTİ", flush=True)
+    if hatalar:
+        print("HATA: doğrulanamayan ekranlar: " + ", ".join(hatalar), flush=True)
+        sys.exit(5)
 finally:
     q.kapat()
     qga._kapat()

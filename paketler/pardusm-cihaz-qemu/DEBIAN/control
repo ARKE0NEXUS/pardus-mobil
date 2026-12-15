@@ -1,11 +1,12 @@
 Package: pardusm-cihaz-qemu
-Version: 0.1.3
+Version: 0.1.4
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: misc
 Priority: optional
-Depends: pardusm-temel, linux-image-arm64, spice-vdagent, qemu-guest-agent
+Depends: pardusm-temel, linux-image-arm64, spice-vdagent, qemu-guest-agent, wlrctl
 Description: Pardus Mobil cihaz uyarlaması: QEMU sanal telefon
- QEMU "virt" arm64 makinesi için çekirdek ve misafir araçları. Her açılışta
+ QEMU "virt" arm64 makinesi için çekirdek ve misafir araçları (wlrctl: öndeki
+ pencerenin denetimi için). Her açılışta
  sistemin durumunu seri konsola yazan pardusm-durum servisini içerir;
  scripts/qemu-test.sh bu satırı okuyarak imajı otomatik sınar.
