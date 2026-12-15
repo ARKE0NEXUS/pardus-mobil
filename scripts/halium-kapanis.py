@@ -20,8 +20,9 @@ import urllib.request
 VERI = os.environ.get("PARDUSM_VERI", "/srv/pardusm")
 DROIDIAN = "https://production.repo.droidian.org"
 DAL = "trixie"
-# Droidian deposu anahtarının parmak izi: bağımsız bir kaynaktan doğrulanıp yazılmalı.
-DROIDIAN_PARMAK = os.environ.get("DROIDIAN_PARMAK", "DOGRULANMADI")
+# Droidian deposu imza anahtarı: 2026-12-15 GitHub + InRelease ile doğrulandı,
+# 2027-01-06'da sona eriyor (docs/KADEME4-HALIUM.md).  Ortam değişkeniyle değiştirilebilir.
+DROIDIAN_PARMAK = os.environ.get("DROIDIAN_PARMAK", "B03DFCE15F8CCC2B3F4B65945E775B2A27AB0C94")
 
 
 def paketleri_oku(veri):
@@ -117,7 +118,7 @@ def main(argumanlar):
     if conf:
         print("# Droidian Halium yığını (scripts/halium-kapanis.py ile üretildi)")
         print(f"# Başlangıç: {' '.join(baslangic)}")
-        print("# UYARI: Droidian anahtar parmak izi bağımsız bir kaynaktan doğrulanmadan kullanmayın.")
+        print("# Droidian imza anahtarı 2026-12-15 doğrulandı; 2027-01-06'da sona eriyor (docs/KADEME4-HALIUM.md).")
         for paket in sorted(gerekli):
             print(f"droidian {DROIDIAN} {DAL} main {DROIDIAN_PARMAK} {paket}")
     else:

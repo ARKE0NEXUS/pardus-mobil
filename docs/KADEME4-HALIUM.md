@@ -44,12 +44,12 @@ telefonlarda tek depo (Pardus + Pardus Mobil) kalır.
 | Sensörler: Droidian `sensorfw`, Phosh `iio-sensor-proxy` bekler | `hadess-sensorfw-proxy` köprüsü kapanışta var | Halium cihazlarında köprü kullanılır |
 | Modem: Droidian `ofono` + `ofono2mm` (ModemManager taklidi) | `gnome-calls`/`chatty` ModemManager ister | `ofono2mm` kapanışta var; aramalar onunla denenmeli |
 | Açılış: Halium çekirdeği + `boot.img` cihaz başına | `flash-bootimage` kapanışta var | `pardusm-bootimg` yerine/yanında değerlendirilecek |
-| Güven: Droidian anahtar parmak izi | **Doğrulanmadı** | Parmak izi Droidian'ın kendi kaynağından (ör. GitHub'daki `droidian-archive-keyring` deposu) bağımsız olarak doğrulanmadan hiçbir paket depoya alınmaz |
+| Güven: Droidian anahtar parmak izi | **Doğrulandı (2026-12-15)**, aşağıya bakın | `depo/dis-anahtarlar/droidian.gpg` yalnızca güncel imza anahtarını içerir; anahtar 2027-01-06'da sona eriyor, yenisi aynı yolla doğrulanmalı |
 
 ## Adımlar
 
-1. **Güven:** Droidian arşiv anahtarını bağımsız kaynaktan doğrula,
-   `depo/dis-anahtarlar/droidian.gpg` olarak koy, parmak izini yaz.
+1. ~~**Güven:** Droidian arşiv anahtarını bağımsız kaynaktan doğrula,
+   `depo/dis-anahtarlar/droidian.gpg` olarak koy, parmak izini yaz.~~ Yapıldı (aşağıda).
 2. **Paket listesi:**
    ```bash
    DROIDIAN_PARMAK=<doğrulanmış-parmak-izi> ./scripts/halium-kapanis.py --conf \
@@ -77,3 +77,29 @@ telefonlarda tek depo (Pardus + Pardus Mobil) kalır.
   çekirdek/ayar paketi" hedeflenir.
 - Android sürücüleri kapalı kaynaktır; güvenlik güncellemeleri üreticinin
   son Android sürümüne bağlı kalır.
+
+## Droidian anahtar doğrulaması (2026-12-15)
+
+İmza anahtarı: **`B03D FCE1 5F8C CC2B 3F4B  6594 5E77 5B2A 27AB 0C94`**
+("Droidian development archive automatic signing key (Jan/2025)", rsa4096,
+2025-01-06'da oluşturuldu, **2027-01-06'da sona eriyor**).
+
+| Kanal | Sonuç |
+|---|---|
+| GitHub `droidian/droidian-archive-keyring`, `droidian/droidian.gpg` (commit `b4c3a11b88`, 2025-01-06, Eugenio Paolantonio; commit imzasız) | Anahtar bu dosyada; commit mesajı parmak izini açıkça yazıyor |
+| Droidian deposu `production.repo.droidian.org/dists/trixie/InRelease` (2026-12-03) | Yalnızca bu anahtarla doğrulanıyor (`gpgv`: Good signature) |
+| Depodaki `droidian-archive-keyring` paketi (2024.04.08) | Eski üç anahtar GitHub'dakiyle aynı; **güncel anahtar pakette yok** (paket yenilenmemiş) |
+| keyserver.ubuntu.com | Droidian anahtarlarının hiçbiri yok |
+| Üçüncü taraf: `dmdhrumilmistry/motog73` (topluluk portu) | Aynı parmak izini kullanıyor (zayıf kanıt) |
+
+Değerlendirme: Anahtar, birbirinden bağımsız iki altyapıda (GitHub ve Droidian'ın
+kendi sunucusu) tutarlı; ikisini birlikte ele geçirmeden sahte bir anahtar bu
+sonucu veremez. Droidian'ın imzalı bir duyurusu ya da anahtar sunucusu kaydı
+bulunamadı; bu, Mobian anahtarında da kabul ettiğimiz düzeydir.
+`depo/dis-anahtarlar/droidian.gpg` yalnızca bu anahtarı içerir (SHA256
+`3037cb892235d963df22c66d6af6b50edc5e4ba1a916af9e37fe4814ab441a62`), böylece
+`dis-paket-al.sh` başka bir Droidian anahtarıyla imzalanmış depoyu kabul etmez.
+
+**Yapılacak:** Anahtar 2027-01-06'da sona eriyor. Droidian yeni anahtara
+geçtiğinde aynı denetim (GitHub + InRelease) tekrarlanmalı; `scripts/halium-kapanis.py`
+içindeki varsayılan parmak izi ve bu belge güncellenmeli.

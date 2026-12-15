@@ -42,7 +42,7 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] Kapanış hesabı: `scripts/halium-kapanis.py`
 - [x] Ses uyumu: `pardusm-temel` PipeWire veya PulseAudio kabul ediyor
 - [x] `dis-paket-al.sh` doğrulanmamış parmak izli kaynakları reddediyor
-- [ ] Droidian anahtar parmak izini bağımsız kaynaktan doğrulama
+- [x] Droidian anahtar parmak izi doğrulandı (GitHub + InRelease; 2027-01-06'da sona eriyor)
 - [ ] Halium paketlerini Pardus Mobil deposuna alma
 - [ ] `pardusm-cihaz-halium-apiNN` üst paketi + ilk Halium cihazı
 - [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
@@ -95,5 +95,5 @@ sunucusunda yapılır (yerel diskte yer az).
 5. [x] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
 6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, QEMU sınaması (`docs/SIFRELEME.md`; uygulandı, CI doğrulaması bekleniyor)
 7. [ ] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması (`uygulamalar/pardusm-hosgeldin` 0.3.0; CI doğrulaması bekleniyor)
-8. [ ] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması
+8. [x] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması (`docs/KADEME4-HALIUM.md`)
 9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)
