@@ -55,7 +55,7 @@ kaynak_al() { # dizin url dal bilesen kaynak-ad surum
 LISTELER=("$@")
 [ ${#LISTELER[@]} -gt 0 ] || LISTELER=("$KOK"/config/dis-paketler*.conf)
 for l in "${LISTELER[@]}"; do [ -f "$l" ] || { echo "HATA: liste yok: $l"; exit 1; }; done
-cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILESEN PARMAK PAKET; do
+cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILESEN PARMAK PAKET SABIT; do
     echo ">> $PAKET  ($KAYNAK $DAL/$BILESEN)"
     if ! [[ "$PARMAK" =~ ^[0-9A-F]{40}$ ]]; then
         echo "HATA: $KAYNAK için geçerli bir anahtar parmak izi yok ('$PARMAK')."
@@ -87,8 +87,8 @@ cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILES
         f&&/^Version: /{v=$2} f&&/^Filename: /{fn=$2} f&&/^SHA256: /{sh=$2}
         f&&/^Source: /{sa=$2; sv=$3; gsub(/[()]/,"",sv)}
         f&&/^$/{if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv; f=0}
-        END{if(f){if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv}}' "$D/Packages" | sort -V | tail -n1)
-    [ -n "${DOSYA:-}" ] || { echo "HATA: $PAKET $KAYNAK deposunda yok"; exit 1; }
+        END{if(f){if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv}}' "$D/Packages" | awk -v s="${SABIT:-}" 's=="" || $1==s' | sort -V | tail -n1)
+    [ -n "${DOSYA:-}" ] || { echo "HATA: $PAKET ${SABIT:+$SABIT }$KAYNAK deposunda yok"; exit 1; }
 
     if "${REPREPRO[@]}" list "$PARDUSM_DEPO_DALI" "$PAKET" | grep -qF " $SURUM_NO"; then
         echo "   $PAKET $SURUM_NO zaten depoda"

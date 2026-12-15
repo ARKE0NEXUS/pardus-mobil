@@ -82,6 +82,9 @@ jobs:
           esac
           bash scripts/paket-derle.sh
           bash scripts/uygulama-depoya-ekle.sh uygulama/*.deb
+      - name: Paket kümesi benzetimi (Halium; kurulamazsa çözücü gerekçesi)
+        if: startsWith(inputs.cihaz, 'halium-')
+        run: bash scripts/apt-benzet.sh "${{ inputs.cihaz }}"
       - name: İmajı derle
         run: sudo -E env PARDUSM_GEREKEN_GB=6 PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} bash build.sh "${{ inputs.cihaz }}"
       - name: QEMU testi, ekran görüntüleri, Türkçe denetimi
