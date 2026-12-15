@@ -113,6 +113,26 @@ Uygulama sırası (her adım ayrı commit, gerçek telefona yazmadan önce kulla
    sayfasından denetlenmeli. Xiaomi önyükleyici kilidi Mi Unlock ile ve hesap
    bekleme süresinden sonra açılır.
 
+### Halium açılışı: boot.img ve kök dosya sistemi (kaynaktan doğrulandı, 2026-12-15)
+
+- **boot.img:** `linux-bootimage-4.14-336-xiaomi-miatoll` paketi `/boot` altına hazır
+  `boot.img-<sürüm>`, `dtbo.img-<sürüm>`, `vbmeta.img-<sürüm>` ve `recovery.img-<sürüm>`
+  koyar (Droidian `Contents-arm64`). `flash-bootimage` paketi bunları çekirdek
+  güncellenince telefonda yazar (`/etc/kernel/bootimage_postinst.d/zz-flash-bootimage`,
+  ayarı `/lib/flash-bootimage/<sürüm>.conf`). Pardus Mobil'in `pardusm-bootimg`'i
+  Halium cihazlarında **kullanılmaz**.
+- **Kök dosya sistemi:** Halium initramfs'i (`initramfs-tools-halium`, droidian dalı,
+  `scripts/halium`) önce LVM arar: VG `droidian` ya da `sailfish`, LV `droidian-rootfs`
+  (çekirdek satırında `droidian.lvm.disable` ile kapatılır; `droidian.lvm.vg=`,
+  `droidian.lvm.root_lv=` ile değiştirilir). Bulamazsa `userdata` bölümünü
+  (`userdata`, `UDA`, `DATAFS`, `USERDATA` adlarıyla) bağlar ve sırasıyla
+  `rootfs.img` ("halium" düzeni), `ubuntu.img`, `halium-rootfs/` dizinine bakar;
+  hiçbiri yoksa kökü sistem bölümünde arar.
+- **Pardus Mobil kararı (ilk sürüm):** "halium" düzeni. `build.sh` mevcut ext4
+  kök imajını `rootfs.img` olarak üretir; kurulumda `boot`, `dtbo`, `vbmeta`
+  fastboot ile yazılır, `rootfs.img` userdata bölümünün köküne kopyalanır.
+  LVM düzeni (Droidian'ın fastboot imajları) sonraki adımdır.
+
 ## Sınırlar (dürüst değerlendirme)
 
 - "Bütün Android'ler" yine mümkün değil: kilidi açılamayan önyükleyiciler
