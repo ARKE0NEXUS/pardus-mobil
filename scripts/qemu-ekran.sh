@@ -151,6 +151,10 @@ def uyanik_tut():
     if ajan:
         kod, _ = oturumda("gsettings set org.gnome.desktop.session idle-delay 0")
         print(f"  idle-delay=0: {'tamam' if kod == 0 else f'hata({kod})'}", flush=True)
+        # Öykünmede tuş bırakma geç işlenince otomatik tekrar fazladan rakam yazıyor
+        # (CI 49532952439: 6 haneli PIN alanında 7 nokta)
+        kod, _ = oturumda("gsettings set org.gnome.desktop.peripherals.keyboard repeat false")
+        print(f"  tuş tekrarı kapalı: {'tamam' if kod == 0 else f'hata({kod})'}", flush=True)
 
 
 def kaydet(im, ad):
@@ -202,12 +206,12 @@ try:
         return son
 
     def pin_gir_ve_onayla(taban_im, girilecek, ad):
-        for _ in range(2):
-            q.tus("backspace", tut=80)
-            time.sleep(0.2)
+        for _ in range(12):     # alanda kalan her şeyi sil
+            q.tus("backspace", tut=50)
+            time.sleep(0.15)
         for ch in girilecek:
-            q.tus(ch, tut=100)
-            time.sleep(0.45)
+            q.tus(ch, tut=50)
+            time.sleep(0.5)
         time.sleep(2.0)
         im_pin = q.cek(os.path.join(ara, f"{ad}.png"))
         print(f"  PIN girişi ({ad}) fark={fark(im_pin, taban_im):.2f}", flush=True)
@@ -277,7 +281,10 @@ try:
                                   120, "Merkez penceresi")
         if im_merkez is None:
             hatalar.append("merkez_penceresi")
-            r = qga.calistir("pgrep -a pardusm-merkez; tail -n 20 /tmp/pardusm-merkez.log")
+            r = qga.calistir("pgrep -a pardusm-merkez; for p in $(pgrep pardusm-merkez); do "
+                             "echo wchan=$(cat /proc/$p/wchan); head -n 8 /proc/$p/stack; "
+                             "ls /proc/$p/task | wc -l; done; tail -n 20 /tmp/pardusm-merkez.log")
+            print("  (tanı) toplevel: " + oturumda("wlrctl toplevel list")[1].replace("\n", " | "), flush=True)
             print("  (tanı) Merkez: " + (r[1].strip().replace("\n", " | ") if r else "-"), flush=True)
     else:
         hatalar.append("wlrctl")
