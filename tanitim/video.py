@@ -21,7 +21,6 @@ Girdiler:
   Pardus 25 duvar kâğıdı: /usr/share/backgrounds/pardus25-0_default-dark.svg
       (pardus-wallpaper-25-0) ya da PARDUSM_DUVAR=<svg|png>; rsvg-convert ile
       çizilir. Bulunamazsa aynı paletten bir degrade kullanılır.
-  PARDUSM_YAPIM_SAAT: yapım süresi (saat, varsayılan 4).
 """
 import argparse
 import array
@@ -392,7 +391,6 @@ def zerrecik_ciz(k, tg, guc=1.0):
 # ---------------------------------------------------------------- içerik
 EKRANLAR = sorted(glob.glob(os.path.join(KOK, "ekranlar", "*.png")))
 QEMU_GECTI = len(EKRANLAR) > 0
-YAPIM_SAAT = os.environ.get("PARDUSM_YAPIM_SAAT", "4")
 
 
 def kayit_sayisi():
@@ -400,6 +398,16 @@ def kayit_sayisi():
         return int(subprocess.run(["git", "-C", PROJE, "rev-list", "--count", "HEAD"],
                                   capture_output=True, text=True, check=True).stdout.strip())
     except (OSError, subprocess.CalledProcessError, ValueError):
+        return 0
+
+
+def gun_sayisi():
+    """Git geçmişinde commit bulunan farklı gün sayısı (gerçekleşen çalışma süresi)."""
+    try:
+        cikti = subprocess.run(["git", "-C", PROJE, "log", "--format=%ad", "--date=short"],
+                               capture_output=True, text=True, check=True).stdout
+        return len(set(cikti.split()))
+    except (OSError, subprocess.CalledProcessError):
         return 0
 
 
@@ -641,7 +649,7 @@ class Katmanlar(Sahne):
     SATIRLAR = [
         ("TEMEL", "Pardus 25", "Sistem paketleri doğrudan resmî Pardus 25 arm64 deposundan."),
         ("ÜSTÜNDE", "Pardus Mobil", "Phosh arayüzü, Türkçe ayarlar, güvenlik duvarı ve Rust uygulamaları."),
-        ("ALTINDA", "Telefonun çekirdeği", "Snapdragon 845: OnePlus 6, 6T ve Poco F1 için hazır."),
+        ("ALTINDA", "Telefonun çekirdeği", "Snapdragon 845 imajı derleniyor; gerçek telefonda denenmedi."),
     ]
 
     def hazirla(self):
@@ -694,7 +702,7 @@ class Katmanlar(Sahne):
 
 
 class Sayilar(Sahne):
-    """Tek akşamın sayıları; sayaçlar ve alt çizgiler."""
+    """Projenin sayıları (git geçmişinden); sayaçlar ve alt çizgiler."""
     sure = 11.0
     arka = "duvar"
     kayma = (-0.1, 0.12)
@@ -702,12 +710,14 @@ class Sayilar(Sahne):
 
     def hazirla(self):
         kayit = kayit_sayisi()
-        self.degerler = [("~", int(YAPIM_SAAT), "", "saat", "ilk satırdan test edilmiş imaja"),
-                         ("", paket_sayisi(), "", "paket", "Pardus Mobil'e özgü")]
+        gun = gun_sayisi()
+        self.degerler = [("", paket_sayisi(), "", "paket", "Pardus Mobil'e özgü")]
+        if gun:
+            self.degerler.insert(0, ("", gun, "", "gün", "ilk satırdan test edilmiş imaja"))
         if kayit:
             self.degerler.insert(1, ("", kayit, "", "kayıt", "git geçmişinde"))
         self.degerler.append(("", 200, "+", "otomatik denetim", "her değişiklikte"))
-        self.ust = yazi("TEK AKŞAMDA", 26 if DIKEY else 22, 600, ALTIN, aralik=0.34 if DIKEY else 0.32)
+        self.ust = yazi("SAYILARLA", 26 if DIKEY else 22, 600, ALTIN, aralik=0.34 if DIKEY else 0.32)
         self.alt_cizgi = kutu(54, 2, 1, CAM)
         if DIKEY:
             self.etiketler = [(yazi(b, 32, 500, BEYAZ), paragraf(a, 24, 380, 400, SOLUK, 1.35, "orta"))
