@@ -59,13 +59,15 @@ protected:
     void keyPressEvent(QKeyEvent *olay) override;
     void resizeEvent(QResizeEvent *olay) override;
 
+private Q_SLOTS:
+    void dogrulandi(bool dogru);
+
 private:
     void oturuma_baglan();
     void kilit_ipucu(bool kilitli);
     void tus(QChar c);
     void sil();
     void onayla();
-    void dogrulandi(bool dogru);
     void ac();
     void harf_kipi(bool acik);
     void saati_yaz();

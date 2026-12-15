@@ -363,13 +363,9 @@ void KilitEkrani::onayla()
     std::thread([ben, kullanici, parola]() mutable {
         const bool dogru = dogrulama::dogru_mu(kullanici, parola);
         std::fill(parola.begin(), parola.end(), '\0');
-        QMetaObject::invokeMethod(
-            QCoreApplication::instance(),
-            [ben, dogru] {
-                if (ben)
-                    ben->dogrulandi(dogru);
-            },
-            Qt::QueuedConnection);
+        // Sonuç ana iş parçacığına sıralı bağlantıyla döner (yuva adıyla: işlev nesnesi yok)
+        if (ben)
+            QMetaObject::invokeMethod(ben.data(), "dogrulandi", Qt::QueuedConnection, Q_ARG(bool, dogru));
     }).detach();
 }
 
