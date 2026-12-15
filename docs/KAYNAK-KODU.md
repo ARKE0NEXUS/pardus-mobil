@@ -11,6 +11,28 @@ yapılandırma dosyalarından oluşur; ikili içermez. Her paket
 `/usr/share/doc/<paket>/copyright` (GPL-3.0-or-later) ve `changelog.gz`
 taşır. Bunları `scripts/paket-derle.sh` üretir, `tests/paket-test.sh` denetler.
 
+### Rust uygulamaları (ikili)
+
+`uygulamalar/` altındaki Rust uygulamaları (`pardusm-merkez`,
+`pardusm-hosgeldin`) GPL-3.0-or-later lisanslı ikililerdir ve Rust crate'lerini
+(gtk4-rs, libadwaita-rs, glib-rs vb.; çoğu MIT ya da MIT/Apache-2.0) **statik**
+bağlar. Crate'ler crates.io'dan değil, Pardus 25 deposundaki `librust-*-dev`
+paketlerinden alınır (`scripts/uygulama-chroot-derle.sh`). Derleme sırasında
+her crate için lisans, yazarlar ve onu sağlayan Pardus/Debian kaynak paketi
+kaydedilir; `scripts/uygulama-paketle.sh` bunlardan:
+
+- `copyright` dosyasına her crate için bir DEP-5 paragrafı (telif sahipleri,
+  lisans, kaynak paketi) ve kullanılan her lisansın metnini (MIT gömülü,
+  Apache-2.0 için `/usr/share/common-licenses/Apache-2.0`, ötekiler crate'in
+  kendi lisans dosyasından) yazar. İmajlarda `/usr/share/doc` altında yalnızca
+  `copyright` tutulduğu için bildirimler bu dosyadadır;
+- control dosyasına `Static-Built-Using:` alanını (ör. `rust-gtk4 (= 0.9.6-1)`)
+  yazar. Bu kaynak paketlerin aynı sürümü Pardus deposunda `deb-src` olarak
+  bulunur (bkz. 3. bölüm); `apt-get source rust-gtk4=<sürüm>` ile alınır.
+
+Denetim iş akışı her uygulama paketinde bu alanın ve crate bildirimlerinin
+bulunduğunu doğrular.
+
 ## 2. Dış depolardan alınan paketler
 
 `config/dis-paketler*.conf` içindeki paketler (ör. Mobian'ın

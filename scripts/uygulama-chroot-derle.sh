@@ -67,6 +67,32 @@ for AD in "$@"; do
     awk -F'"' '/^name = /{ad=$2} /^version = /&&ad~/^(gtk4|libadwaita|glib|gio)$/{printf "  %s %s", ad, $2} END{print ""}' Cargo.lock
     cp "target/release/$AD" /derleme/cikan/
     cp Cargo.lock "/derleme/cikan/$AD-pardus.Cargo.lock"
+
+    # Lisans ve kaynak izi (GPL/MIT uyumu, docs/KAYNAK-KODU.md): ikiliye statik
+    # bağlanan her crate için lisans, yazarlar ve onu sağlayan Pardus/Debian kaynak
+    # paketi. uygulama-paketle.sh bunları copyright'a ve Static-Built-Using'e yazar.
+    L="/derleme/cikan/$AD-lisans"
+    mkdir -p "$L"
+    : > "$L/crateler.tsv"
+    awk -F'"' '/^\[\[package\]\]/{ad="";s=0} /^name = /{ad=$2} /^version = /{v=$2}
+               /^source = /{s=1} /^$/{if(ad!=""&&s)print ad, v; ad=""}
+               END{if(ad!=""&&s)print ad, v}' Cargo.lock |
+    while read -r c v; do
+        d="/usr/share/cargo/registry/$c-$v"
+        if [ ! -d "$d" ]; then echo "UYARI: $d yok (lisans izi eksik)" >&2; continue; fi
+        lis=$(sed -n 's/^license *= *"\(.*\)"$/\1/p' "$d/Cargo.toml" | head -n1)
+        yazar=$(awk '/^authors *= *\[/{f=1} f{print} f&&/\]/{exit}' "$d/Cargo.toml" |
+                tr -d '\n' | sed 's/^authors *= *\[//; s/,* *\]$//; s/"//g; s/  */ /g; s/^ //')
+        paket=$(dpkg -S "$d" 2>/dev/null | head -n1 | cut -d: -f1)
+        kaynak=$(dpkg-query -W -f='${source:Package}\t${source:Version}' "$paket" 2>/dev/null) ||
+            kaynak=$(printf '?\t?')
+        # Boş alan "-": sekme IFS boşluğu sayıldığından okurken boş alanlar kayardı
+        printf '%s\t%s\t%s\t%s\t%s\n' "$c" "$v" "${lis:-?}" "${yazar:--}" "$kaynak" >> "$L/crateler.tsv"
+        for f in "$d"/LICENSE* "$d"/LICENCE* "$d"/COPYING* "$d"/UNLICENSE*; do
+            if [ -f "$f" ]; then cp "$f" "$L/$c-$v.${f##*/}"; fi
+        done
+    done
+    echo "lisans izi: $(wc -l < "$L/crateler.tsv") crate"
 done
 SH
 
@@ -87,6 +113,7 @@ mmdebstrap \
 for AD in "${ADLAR[@]}"; do
     [ -x "$IS/cikan/$AD" ] || { echo "HATA: $AD için derlenmiş ikili çıkmadı"; exit 1; }
     cp "$IS/cikan/$AD-pardus.Cargo.lock" "$CIKTI/"
-    bash "$KOK/scripts/uygulama-paketle.sh" "$AD" "$IS/cikan/$AD" "$CIKTI"
+    [ -s "$IS/cikan/$AD-lisans/crateler.tsv" ] || { echo "HATA: $AD için crate lisans izi çıkmadı"; exit 1; }
+    bash "$KOK/scripts/uygulama-paketle.sh" "$AD" "$IS/cikan/$AD" "$CIKTI" "" "$IS/cikan/$AD-lisans"
 done
 echo ">> Bitti:"; ls -1 "$CIKTI"/*.deb

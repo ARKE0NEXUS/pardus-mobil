@@ -91,6 +91,13 @@ jobs:
           for d in cikti/*.deb; do
             dpkg-deb -I "$d"; dpkg-deb -c "$d"
             [ "$(dpkg-deb -f "$d" Architecture)" = arm64 ]
+            # Statik bağlı crate'lerin kaynak izi ve lisans bildirimleri (docs/KAYNAK-KODU.md)
+            dpkg-deb -f "$d" Static-Built-Using | grep -q 'rust-gtk4 (= '
+            ad=$(dpkg-deb -f "$d" Package)
+            dpkg-deb --fsys-tarfile "$d" | tar -xO "./usr/share/doc/$ad/copyright" > kopya.txt
+            grep -q '^Files: rust-crate/gtk4-' kopya.txt
+            grep -q '^License: MIT$' kopya.txt
+            echo "$ad: $(grep -c '^Files: rust-crate/' kopya.txt) crate bildirimi"
           done
       - uses: actions/upload-artifact@v7
         with:
