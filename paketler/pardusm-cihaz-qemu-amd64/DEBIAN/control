@@ -1,5 +1,5 @@
 Package: pardusm-cihaz-qemu-amd64
-Version: 0.1.0
+Version: 0.1.2
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: misc

@@ -280,8 +280,10 @@ void AnaEkran::yukle(bool canlandir)
     });
     while (QLayoutItem *i = duzen_->takeAt(0))
         delete i;
-    for (SimgeDugmesi *s : simgeler_)
+    for (SimgeDugmesi *s : simgeler_) {
+        s->hide();
         s->deleteLater();
+    }
     simgeler_.clear();
     for (auto &u : liste) {
         auto *s = new SimgeDugmesi(std::move(u), izgara_);
@@ -362,11 +364,10 @@ void AnaEkran::ac(SimgeDugmesi *s)
         argumanlar << QString::fromStdString(komut[i]);
     const QString dizin = u.calisma_dizini.empty() ? QDir::homePath() : QString::fromStdString(u.calisma_dizini);
 
-    acilis_->baslat(kaynak, s->renk(), s->yuz(devicePixelRatioF()));
-
     qint64 pid = 0;
     const bool tamam = QProcess::startDetached(QString::fromStdString(komut[0]), argumanlar, dizin, &pid);
     if (tamam) {
+        acilis_->baslat(kaynak, s->renk(), s->yuz(devicePixelRatioF()));
         gunluk(QStringLiteral("PARDUSM-KABUK açılıyor: %1 (pid %2)").arg(QString::fromStdString(u.kimlik)).arg(pid));
     } else {
         gunluk(QStringLiteral("PARDUSM-KABUK HATA: %1 başlatılamadı (%2)")
@@ -436,8 +437,10 @@ void AnaEkran::durum_satiri()
 
 void AnaEkran::paintEvent(QPaintEvent *)
 {
+    if (size().isEmpty())
+        return;
     const qreal dpr = devicePixelRatioF();
-    if (zemin_.isNull() || zemin_.size() != size() * dpr) {
+    if (zemin_.isNull() || zemin_.size() != size() * dpr || !qFuzzyCompare(zemin_.devicePixelRatio(), dpr)) {
         // Prototipin zemini: sol üstten yayılan petrol yeşili ışık, sağ altta hafif ikinci ışık
         zemin_ = QPixmap(size() * dpr);
         zemin_.setDevicePixelRatio(dpr);

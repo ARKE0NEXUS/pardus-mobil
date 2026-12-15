@@ -10,8 +10,12 @@ dogrula() { local ad="$1"; shift
     if "$@"; then GECTI=$((GECTI+1)); else printf '  [KALDI] %s\n' "$ad"; KALDI=$((KALDI+1)); fi; }
 
 echo "== Bağımlılıklar ve derleme"
-bash "$KOK/scripts/paket-derle.sh" --sadece-deb "$T/deb" >"$T/derleme.log" 2>&1
-dogrula "paket-derle --sadece-deb başarılı" [ $? -eq 0 ] || cat "$T/derleme.log"
+if bash "$KOK/scripts/paket-derle.sh" --sadece-deb "$T/deb" >"$T/derleme.log" 2>&1; then
+    dogrula "paket-derle --sadece-deb başarılı" true
+else
+    dogrula "paket-derle --sadece-deb başarılı" false
+    cat "$T/derleme.log"
+fi
 PAKET_SAYISI=$(find "$KOK/paketler" -mindepth 2 -maxdepth 3 -path '*/DEBIAN/control' | wc -l)
 dogrula "her paket için bir .deb ($PAKET_SAYISI)" [ "$(ls "$T"/deb/*.deb 2>/dev/null | wc -l)" -eq "$PAKET_SAYISI" ]
 
@@ -59,13 +63,16 @@ for deb in "$T"/deb/*.deb; do
     done < <(find "$A/usr/bin" "$A/usr/sbin" "$A/usr/lib/pardusm" "$A/etc/kernel" "$A/etc/initramfs" -type f 2>/dev/null)
     # systemd birimleri
     while read -r f; do
-        dogrula "$ad: birimde [Unit]/[Service]: ${f##*/}" bash -c 'grep -q "^\[Unit\]" "$1" && grep -q "^\[Service\]" "$1"' _ "$f"
+        case "$f" in
+            *.service) dogrula "$ad: birimde [Unit]/[Service]: ${f##*/}" bash -c 'grep -q "^\[Unit\]" "$1" && grep -q "^\[Service\]" "$1"' _ "$f" ;;
+            *.path) dogrula "$ad: path biriminde [Unit]/[Path]: ${f##*/}" bash -c 'grep -q "^\[Unit\]" "$1" && grep -q "^\[Path\]" "$1"' _ "$f" ;;
+        esac
         if grep -q '^\[Install\]' "$f"; then
             dogrula "$ad: ${f##*/} postinst'te etkinleştiriliyor" grep -q "${f##*/}" "$A/DEBIAN/postinst"
         fi
         ex=$(sed -n 's/^ExecStart=//p' "$f" | awk '{print $1}')
         case "$ex" in /usr/lib/pardusm/*|/usr/sbin/pardusm*) dogrula "$ad: ExecStart pakette: $ex" [ -x "$A$ex" ] ;; esac
-    done < <(find "$A/usr/lib/systemd/system" -maxdepth 1 -name '*.service' 2>/dev/null)
+    done < <(find "$A/usr/lib/systemd/system" -maxdepth 1 \( -name '*.service' -o -name '*.path' \) 2>/dev/null)
     # desktop dosyaları
     while read -r f; do
         if command -v desktop-file-validate >/dev/null; then
@@ -95,7 +102,8 @@ for deb in "$T"/deb/*.deb; do
             echo "  [ATLANDI] ${f##*/}: nft -c için nft ve parolasız sudo gerekli"
         fi
         dogrula "$ad: ${f##*/} giriş zinciri varsayılan drop" grep -q 'hook input priority filter; policy drop;' "$f"
-        dogrula "$ad: ${f##*/} USB ağına DHCP/DNS açık" grep -q 'iifname "usb0" udp dport { 53, 67 } accept' "$f"
+        dogrula "$ad: ${f##*/} iletim zinciri varsayılan drop" grep -q 'hook forward priority filter; policy drop;' "$f"
+        dogrula "$ad: ${f##*/} USB ağına DHCP/DNS açık" grep -q 'iifname "usb0" ip saddr 172.16.42.0/24 ip daddr 172.16.42.1 udp dport { 53, 67 } accept' "$f"
     done < <(find "$A" -name '*.nft' 2>/dev/null)
     # NetworkManager profilleri 0600 olmalı
     while read -r f; do

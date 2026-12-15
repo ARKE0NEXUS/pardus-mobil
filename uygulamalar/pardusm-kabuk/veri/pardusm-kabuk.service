@@ -7,7 +7,7 @@
 Description=Pardus Mobil kabuğu (deneysel)
 Documentation=https://github.com/ARKE0NEXUS/pardus-mobil/blob/ana/docs/KABUK-TASARIM.md
 Requires=systemd-user-sessions.service
-After=systemd-user-sessions.service dbus.socket phosh.service
+After=systemd-user-sessions.service dbus.socket phosh.service pardusm-parola-denetle.service
 Wants=dbus.socket
 Conflicts=phosh.service
 Before=graphical.target
@@ -36,6 +36,12 @@ UtmpIdentifier=tty7
 UtmpMode=user
 Restart=always
 RestartSec=2
+# Oturum güvenliği (unix_chkpwd/pkexec/sudo kırılmadan)
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+LockPersonality=yes
 
 [Install]
 WantedBy=graphical.target

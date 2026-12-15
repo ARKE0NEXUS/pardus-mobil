@@ -10,10 +10,10 @@ set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=/dev/null
 . "$KOK/config/pardusm.conf"
-INDEKS="${PARDUSM_VERI:-/srv/pardusm}/indeks"
+INDEKS="${PARDUSM_VERI:-/srv/pardusm}/indeks/$MIMARI"
 CONTROL="$KOK/paketler/pardusm-uygulamalar/DEBIAN/control"
 OVERRIDE="$KOK/paketler/pardusm-ayarlar/usr/share/glib-2.0/schemas/90_pardusm.gschema.override"
-[ -f "$INDEKS/yirmibes-main.gz" ] || bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
+[ -f "$INDEKS/yirmibes-deb-main.gz" ] || PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
 
 IS=$(mktemp -d); trap 'rm -rf "$IS"' EXIT
 ZORLA=$(sed -n '/^\[mobi.phosh.shell\]/,/^\[/{s/^force-adaptive=//p}' "$OVERRIDE")

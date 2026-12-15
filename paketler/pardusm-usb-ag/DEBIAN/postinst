@@ -9,7 +9,7 @@ if [ "$1" = "configure" ]; then
         nmcli connection reload >/dev/null 2>&1 || true
     fi
     deb-systemd-helper unmask pardusm-usb-ag.service >/dev/null || true
-    if [ -z "$2" ]; then
+    if deb-systemd-helper --quiet was-enabled pardusm-usb-ag.service || [ -z "$2" ]; then
         deb-systemd-helper enable pardusm-usb-ag.service >/dev/null || true
     else
         deb-systemd-helper update-state pardusm-usb-ag.service >/dev/null || true

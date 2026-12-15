@@ -24,7 +24,7 @@ dogrula "küçültmeden önce imajın hiçbir yerde bağlı olmadığı denetlen
 dogrula "küçültmeden sonra e2fsck -fn doğrulaması" \
     bash -c 'grep -A2 "resize2fs -M" "$1" | grep -q "e2fsck -fn"' _ "$B"
 dogrula "GPL kaynak paket listesi üretiliyor" grep -q 'kaynak-paketler.txt' "$B"
-dogrula "SHA256SUMS üretiliyor" grep -q 'sha256sum -- \* > SHA256SUMS' "$B"
+dogrula "SHA256SUMS üretiliyor" grep -q 'sha256sum -- > SHA256SUMS' "$B"
 
 echo "SONUÇ: $GECTI geçti, $KALDI kaldı"
 [ "$KALDI" -eq 0 ]

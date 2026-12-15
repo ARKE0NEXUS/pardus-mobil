@@ -28,17 +28,19 @@ satir_uyumlu() { awk -v u="$1" '!/^#/ && NF>=4 && $2==u' "$TABLO"; }
 uret() { # satır çıktı
     ad=$(echo "$1" | awk '{print $1}')
     dtb=$(echo "$1" | awk '{print $3}')
-    ek=$(echo "$1" | awk '{print $4}'); [ "$ek" = "-" ] && ek=""
+    ek=$(echo "$1" | awk '{$1=$2=$3=""; sub(/^ +/,""); print}'); [ "$ek" = "-" ] && ek=""
     K=$(kver)
     [ -f "$K_ON/boot/vmlinuz-$K" ] || { echo "pardusm-bootimg: /boot/vmlinuz-$K yok" >&2; exit 1; }
     [ -f "$K_ON/boot/initrd.img-$K" ] || { echo "pardusm-bootimg: /boot/initrd.img-$K yok" >&2; exit 1; }
     [ -f "$K_ON/usr/lib/linux-image-$K/$dtb" ] || { echo "pardusm-bootimg: DTB yok: $dtb" >&2; exit 1; }
     gecici=$(mktemp)
+    trap 'rm -f "$gecici"' EXIT INT TERM HUP
     cat "$K_ON/boot/vmlinuz-$K" "$K_ON/usr/lib/linux-image-$K/$dtb" > "$gecici"
     # shellcheck disable=SC2086
     mkbootimg --kernel "$gecici" --ramdisk "$K_ON/boot/initrd.img-$K" \
         --cmdline "$CMDLINE${ek:+ $ek}" $MKBOOTIMG_ARG -o "$2"
     rm -f "$gecici"
+    trap - EXIT INT TERM HUP
     echo "pardusm-bootimg: $ad için boot.img üretildi (çekirdek $K)"
 }
 
@@ -58,22 +60,44 @@ if [ ! -r /proc/device-tree/compatible ]; then
     echo "pardusm-bootimg: device-tree yok (derleme ortamı?), boot bölümü güncellenmedi."
     exit 0
 fi
-UYUMLU=$(tr '\0' '\n' < /proc/device-tree/compatible | head -n1)
-s=$(satir_uyumlu "$UYUMLU")
+# Birden çok çekirdek kuruluysa eski çekirdeğin kancası yenisini ezmesin
+if [ -n "${PARDUSM_KVER:-}" ] && command -v linux-version >/dev/null 2>&1; then
+    EN_YENI=$(linux-version list 2>/dev/null | linux-version sort | tail -n1 || true)
+    if [ -n "$EN_YENI" ] && [ "$PARDUSM_KVER" != "$EN_YENI" ]; then
+        echo "pardusm-bootimg: $PARDUSM_KVER en yeni çekirdek ($EN_YENI) değil, atlanıyor."
+        exit 0
+    fi
+fi
+# Tüm compatible dizelerini sırayla dene (ör. xiaomi,beryllium-tianma -> xiaomi,beryllium)
+s=""
+UYUMLU=""
+for u in $(tr '\0' '\n' < /proc/device-tree/compatible); do
+    [ -n "$UYUMLU" ] || UYUMLU="$u"
+    s=$(satir_uyumlu "$u")
+    if [ -n "$s" ]; then UYUMLU="$u"; break; fi
+done
 [ -n "$s" ] || { echo "pardusm-bootimg: bu cihaz ($UYUMLU) tabloda yok, atlanıyor." >&2; exit 0; }
 
 # A/B yuvası: androidboot.slot_suffix=_a / _b; yoksa tek "boot" bölümü
-YUVA=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^androidboot.slot_suffix=//p')
+YUVA=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^androidboot.slot_suffix=//p' | tail -n1)
+case "$YUVA" in ""|_a|_b) ;; *) echo "pardusm-bootimg: geçersiz yuva: $YUVA" >&2; exit 1 ;; esac
 BOLUM="/dev/disk/by-partlabel/boot${YUVA}"
 [ -b "$BOLUM" ] || { echo "pardusm-bootimg: bölüm yok: $BOLUM" >&2; exit 1; }
 
 YENI=$(mktemp)
+trap 'rm -f "$YENI"' EXIT INT TERM HUP
 uret "$s" "$YENI"
-if [ "$(stat -c %s "$YENI")" -gt "$(blockdev --getsize64 "$BOLUM")" ]; then
-    echo "pardusm-bootimg: boot.img bölümden büyük, yazılmadı." >&2; rm -f "$YENI"; exit 1
+YENI_BOY=$(stat -c %s "$YENI")
+if [ "$YENI_BOY" -gt "$(blockdev --getsize64 "$BOLUM")" ]; then
+    echo "pardusm-bootimg: boot.img bölümden büyük, yazılmadı." >&2; exit 1
+fi
+# Çift kanca (initramfs + kernel postinst) aynı imajı tekrar yazıp yedeği ezmesin
+if head -c "$YENI_BOY" "$BOLUM" | cmp -s - "$YENI"; then
+    echo "pardusm-bootimg: $BOLUM zaten güncel, yazma atlandı."
+    exit 0
 fi
 mkdir -p /var/lib/pardusm
-dd if="$BOLUM" of=/var/lib/pardusm/boot-yedek.img bs=1M status=none
+dd if="$BOLUM" of=/var/lib/pardusm/boot-yedek.img.yeni bs=1M status=none \
+    && mv -f /var/lib/pardusm/boot-yedek.img.yeni /var/lib/pardusm/boot-yedek.img
 dd if="$YENI" of="$BOLUM" bs=1M conv=fsync status=none
-rm -f "$YENI"
 echo "pardusm-bootimg: $BOLUM güncellendi (yedek: /var/lib/pardusm/boot-yedek.img)"

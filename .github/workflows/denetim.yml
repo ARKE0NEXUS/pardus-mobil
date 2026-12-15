@@ -10,11 +10,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Araçlar
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck mkbootimg
       - name: build.sh durağan denetimleri
-        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh && bash tests/yardimci-test.sh && bash tests/uefi-test.sh
+        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh && bash tests/yardimci-test.sh && bash tests/uefi-test.sh && bash tests/bootimg-test.sh
       - name: shellcheck
-        run: shellcheck -S warning -x build.sh hooks/*.sh scripts/*.sh tests/*.sh
+        run: |
+          mapfile -t EK_BETIK < <(grep -rlE '^#!/bin/(ba)?sh' paketler uygulamalar/*/veri 2>/dev/null || true)
+          shellcheck -S warning -x build.sh hooks/*.sh scripts/*.sh tests/*.sh "${EK_BETIK[@]}"
       - name: Paket betikleri (sh/bash söz dizimi)
         run: |
           set -e
@@ -123,7 +125,7 @@ jobs:
       - name: Araçlar
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap curl ca-certificates dpkg-dev file
+          sudo apt-get install -y --no-install-recommends mmdebstrap gpgv curl ca-certificates dpkg-dev file
       - name: Pardus 25 chroot'unda derle, test et, paketle
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
@@ -133,15 +135,15 @@ jobs:
             dpkg-deb -I "$d"; dpkg-deb -c "$d"
             [ "$(dpkg-deb -f "$d" Architecture)" = arm64 ]
             ad=$(dpkg-deb -f "$d" Package)
+            dpkg-deb --fsys-tarfile "$d" | tar -xO "./usr/share/doc/$ad/copyright" > kopya.txt
             if [ -f "uygulamalar/$ad/CMakeLists.txt" ]; then
               # C++: statik bağlı üçüncü taraf kodu yok; copyright GPL bildirimini taşır
-              dpkg-deb --fsys-tarfile "$d" | tar -xO "./usr/share/doc/$ad/copyright" | grep -q 'GPL-3.0-or-later'
+              grep -q 'GPL-3.0-or-later' kopya.txt
               echo "$ad: C++ (statik crate yok)"
               continue
             fi
             # Statik bağlı crate'lerin kaynak izi ve lisans bildirimleri (docs/KAYNAK-KODU.md)
             dpkg-deb -f "$d" Static-Built-Using | grep -q 'rust-gtk4 (= '
-            dpkg-deb --fsys-tarfile "$d" | tar -xO "./usr/share/doc/$ad/copyright" > kopya.txt
             grep -q '^Files: rust-crate/gtk4-' kopya.txt
             grep -q '^License: MIT$' kopya.txt
             echo "$ad: $(grep -c '^Files: rust-crate/' kopya.txt) crate bildirimi"

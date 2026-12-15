@@ -3,17 +3,41 @@ Description=Pardus Mobil güvenlik duvarı
 Documentation=file:///etc/pardusm/guvenlik-duvari.nft
 DefaultDependencies=no
 Wants=network-pre.target
-Before=network-pre.target shutdown.target
-Conflicts=shutdown.target
+Before=network-pre.target
+Conflicts=nftables.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ProtectSystem=full
-ProtectHome=true
 ExecStart=/usr/sbin/nft -f /etc/pardusm/guvenlik-duvari.nft
 ExecReload=/usr/sbin/nft -f /etc/pardusm/guvenlik-duvari.nft
-ExecStop=/usr/sbin/nft delete table inet pardusm
+# S1.09 servis yalıtımı
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+IPAddressDeny=any
+UMask=0077
 
 [Install]
 WantedBy=sysinit.target

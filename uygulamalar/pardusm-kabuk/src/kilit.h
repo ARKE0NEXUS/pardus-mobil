@@ -13,9 +13,13 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <cstdint>
+#include <memory>
+#include <mutex>
 #include <vector>
 
 class GucDugmesi;
+class QCloseEvent;
 class QLabel;
 class QLineEdit;
 
@@ -52,6 +56,7 @@ class KilitEkrani : public QWidget
 
 public:
     explicit KilitEkrani(QWidget *ebeveyn = nullptr);
+    ~KilitEkrani() override;
     void katmanli(bool k) { katmanli_ = k; }
     bool kilitli() const { return kilitli_; }
 
@@ -64,17 +69,25 @@ protected:
     void paintEvent(QPaintEvent *) override;
     void keyPressEvent(QKeyEvent *olay) override;
     void resizeEvent(QResizeEvent *olay) override;
+    void closeEvent(QCloseEvent *olay) override;
 
 private Q_SLOTS:
-    void dogrulandi(bool dogru);
+    void dogrulandi(quint64 deneme_id, bool dogru);
 
 private:
+    struct Paylasilan {
+        std::mutex kilit;
+        KilitEkrani *hedef = nullptr;
+    };
+
     void oturuma_baglan();
     void kilit_ipucu(bool kilitli);
     void tus(QChar c);
     void sil();
     void onayla();
     void ac();
+    void pin_temizle();
+    void girdi_etkin(bool acik);
     void harf_kipi(bool acik);
     void saati_yaz();
     void mesaj(const QString &m, bool hata = false);
@@ -82,6 +95,8 @@ private:
     void salla();
     void durum_satiri();
 
+    std::shared_ptr<Paylasilan> paylasilan_;
+    std::uint64_t deneme_id_ = 0;
     QString pin_;
     bool kilitli_ = false;
     bool bekliyor_ = false;
@@ -95,10 +110,10 @@ private:
     QLabel *saat_ = nullptr;
     QLabel *tarih_ = nullptr;
     QLabel *mesaj_ = nullptr;
+    QLabel *harf_etiket_ = nullptr;
     QWidget *noktalar_ = nullptr;
     QWidget *tus_takimi_ = nullptr;
     QLineEdit *parola_ = nullptr;
-    QAbstractButton *harf_dugmesi_ = nullptr;
     GucDugmesi *guc_ = nullptr;
     QTimer saat_zamani_, ceza_zamani_, salla_zamani_;
     QElapsedTimer salla_saati_;

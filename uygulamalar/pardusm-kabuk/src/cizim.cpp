@@ -83,6 +83,8 @@ QPixmap glif_resmi(const std::string &d, int boy, qreal dpr, const QColor &renk)
 
 QPixmap renkle(const QPixmap &kaynak, const QColor &renk)
 {
+    if (kaynak.isNull())
+        return {};
     QPixmap o(kaynak.size());
     o.setDevicePixelRatio(kaynak.devicePixelRatio());
     o.fill(Qt::transparent);

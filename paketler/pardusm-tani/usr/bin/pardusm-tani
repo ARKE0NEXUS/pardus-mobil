@@ -8,6 +8,7 @@
 #
 # Çıkış kodu: 0 = hata yok (uyarı olabilir), 1 = en az bir HATA.
 set -u
+export LC_ALL=C
 
 RAPOR=""
 TARA=0
@@ -23,9 +24,10 @@ done
 if [ -n "$RAPOR" ] && [ -z "${PARDUSM_TANI_IC:-}" ]; then
     # Kendini --rapor olmadan yeniden çalıştır, çıktıyı hem ekrana hem dosyaya yaz
     KODF=$(mktemp)
+    trap 'rm -f "$KODF"' EXIT INT TERM HUP
     SECENEK=""; [ $TARA -eq 1 ] && SECENEK=--tara
     { PARDUSM_TANI_IC=1 "$0" ${SECENEK:+"$SECENEK"} 2>&1; echo $? > "$KODF"; } | tee "$RAPOR"
-    kod=$(cat "$KODF"); rm -f "$KODF"
+    kod=$(cat "$KODF")
     echo "Rapor: $RAPOR"
     exit "${kod:-1}"
 fi
@@ -42,14 +44,17 @@ echo "Pardus Mobil tanı raporu — $(date '+%d.%m.%Y %H:%M')"
 
 # ------------------------------------------------------------------ sistem
 bolum "Sistem"
-model=$(tr -d '\0' 2>/dev/null < /proc/device-tree/model) || model=bilinmiyor; [ -n "$model" ] || model=bilinmiyor
+model=$(tr -d '\0' 2>/dev/null < /proc/device-tree/model) || model=""
+[ -n "$model" ] || model=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+[ -n "$model" ] || model=bilinmiyor
 bilgi "Cihaz: $model"
 bilgi "Çekirdek: $(uname -r)"
 bilgi "pardusm-temel: $(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo kurulu değil)"
 basarisiz=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd' ' -)
 if [ -z "$basarisiz" ]; then tamam "Başarısız servis yok"; else hata "Başarısız servisler: $basarisiz"; fi
-if [ "$(systemctl is-active phosh.service 2>/dev/null)" = "active" ]; then tamam "Phosh arayüzü çalışıyor"
-else hata "Phosh arayüzü çalışmıyor (journalctl -u phosh)"; fi
+if [ "$(systemctl is-active pardusm-kabuk.service 2>/dev/null)" = "active" ]; then tamam "Pardus Mobil kabuğu çalışıyor"
+elif [ "$(systemctl is-active phosh.service 2>/dev/null)" = "active" ]; then tamam "Phosh arayüzü çalışıyor"
+else hata "Grafik kabuk (Phosh / Pardus Mobil kabuğu) çalışmıyor"; fi
 if [ -f /var/lib/pardusm/genisletildi ]; then tamam "Kök dosya sistemi genişletildi"
 else uyari "Kök dosya sistemi henüz genişletilmedi"; fi
 bilgi "Disk: $(df -h / | awk 'NR==2 {print $4 " boş / " $2}')"
@@ -92,8 +97,8 @@ elif var pactl; then
 else
     uyari "Ses sunucusu araçları (wpctl/pactl) yok"
 fi
-kartlar=$(grep -c ']' /proc/asound/cards 2>/dev/null || echo 0)
-bilgi "ALSA ses kartı: $kartlar"
+kartlar=$(grep -c ']' /proc/asound/cards 2>/dev/null || true)
+bilgi "ALSA ses kartı: ${kartlar:-0}"
 
 # ------------------------------------------------------------------ wi-fi
 bolum "Wi-Fi"

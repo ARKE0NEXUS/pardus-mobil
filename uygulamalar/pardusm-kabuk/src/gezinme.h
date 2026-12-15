@@ -50,6 +50,7 @@ private:
     kabuk::Deger x_, y_, uzama_;  // tutamacın kayması ve boyu
     QTimer zaman_;
     QElapsedTimer saat_;
+    QElapsedTimer hareket_saati_;
     int dokunus_id_ = -1;
     bool katmanli_ = false;
     bool ilk_ = true;

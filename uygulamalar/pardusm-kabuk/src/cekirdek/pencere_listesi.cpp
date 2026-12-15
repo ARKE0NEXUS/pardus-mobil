@@ -100,7 +100,9 @@ std::optional<std::uint32_t> PencereListesi::uygulamanin(const std::string &masa
     const std::string w = kucuk_harf(wm_sinifi);
     const Pencere *en = nullptr;
     for (const auto &p : liste_) {
-        const std::string u = kucuk_harf(p.uygulama);
+        std::string u = kucuk_harf(p.uygulama);
+        if (u.size() > son.size() && u.compare(u.size() - son.size(), son.size(), son) == 0)
+            u.resize(u.size() - son.size());
         if (u.empty() || (u != k && (w.empty() || u != w)))
             continue;
         if (!en || p.son_etkinlik > en->son_etkinlik)

@@ -16,7 +16,7 @@ DEGERLENDIR=""
 if [ "${1:-}" = "--degerlendir" ]; then
     # Açılış yapmadan, qemu-ekran.sh'in kaydettiği seri günlüğü değerlendir
     DEGERLENDIR="${2:?--degerlendir SERİ-GÜNLÜK}"
-    SATIR=$(grep -a -m1 'PARDUSM-DURUM' "$DEGERLENDIR" || true)
+    SATIR=$(grep -a -m1 'PARDUSM-DURUM .*basarisiz=' "$DEGERLENDIR" || grep -a -m1 'PARDUSM-DURUM' "$DEGERLENDIR" || true)
     [ -n "$SATIR" ] || { echo "HATA: $DEGERLENDIR içinde durum satırı yok"; tail -n 40 "$DEGERLENDIR"; exit 1; }
     BASLA=$(date +%s)
 else
@@ -38,20 +38,23 @@ else
     fi
     command -v "$QEMU_BIN" >/dev/null || { echo "$QEMU_BIN yok: sudo ./scripts/hazirla.sh"; exit 1; }
 
-    # İlk açılış genişletmesinin denenebilmesi için imaj dosyasını büyüt (seyrek: yer kaplamaz)
-    [ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
+    # İlk açılış genişletmesinin denenebilmesi için imaj kopyasını büyüt (asıl imaj değişmez)
+    IS=$(mktemp -d)
+    TEST_IMAJ="$IS/disk.img"
+    cp --sparse=always "$IMAJ" "$TEST_IMAJ"
+    [ "$(stat -c %s "$TEST_IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$TEST_IMAJ"
 
     : > "$GUNLUK"
     "$QEMU_BIN" \
         "${MAKINE[@]}" "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
         -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
         -append "$(cat "$CIKTI/cmdline.txt")" \
-        -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \
+        -drive if=virtio,format=raw,file="$TEST_IMAJ",snapshot=on \
         -netdev user,id=ag0 -device virtio-net-pci,netdev=ag0 \
         -device virtio-gpu-pci,xres=720,yres=1440 -display none \
         -serial file:"$GUNLUK" -monitor none -nodefaults &
     QEMU_PID=$!
-    trap 'kill $QEMU_PID 2>/dev/null || true' EXIT
+    trap 'kill "$QEMU_PID" 2>/dev/null || true; sleep 1; kill -9 "$QEMU_PID" 2>/dev/null || true; rm -rf "$IS"' EXIT
 
     echo "QEMU başladı (pid $QEMU_PID), en fazla ${SURE} sn beklenecek. Seri günlük: $GUNLUK"
     BASLA=$(date +%s)
@@ -60,8 +63,10 @@ else
         if ! kill -0 "$QEMU_PID" 2>/dev/null; then
             echo "HATA: QEMU beklenmedik şekilde kapandı."; tail -n 30 "$GUNLUK"; exit 1
         fi
-        SATIR=$(grep -a -m1 'PARDUSM-DURUM' "$GUNLUK" || true)
-        [ -n "$SATIR" ] && break
+        if grep -aq 'PARDUSM-DURUM-SON' "$GUNLUK"; then
+            SATIR=$(grep -a -m1 'PARDUSM-DURUM .*basarisiz=' "$GUNLUK" || true)
+            [ -n "$SATIR" ] && break
+        fi
         if [ $(( $(date +%s) - BASLA )) -ge "$SURE" ]; then
             echo "HATA: ${SURE} sn içinde durum satırı gelmedi. Son konsol satırları:"
             tail -n 40 "$GUNLUK"; exit 1
@@ -71,7 +76,7 @@ else
 fi
 [ -n "$DEGERLENDIR" ] || echo "Açılış süresi: $(( $(date +%s) - BASLA )) sn"
 SATIR=${SATIR#*PARDUSM-DURUM }
-SATIR=$(printf '%s' "$SATIR" | tr -d '\r')
+SATIR=$(printf '%s' "$SATIR" | sed -E 's/\x1b\[[0-9;?!]*[a-zA-Z]//g; s/\x1b\][^\x07\x1b]*(\x07|\x1b\\)//g' | tr -d '\r')
 echo "Durum: $SATIR"
 
 deger() { printf '%s\n' "$SATIR" | tr ' ' '\n' | sed -n "s/^$1=//p"; }
@@ -81,6 +86,12 @@ kontrol() { # ad beklenen
     if [ "$v" = "$2" ]; then printf '  [GEÇTİ] %-12s %s\n' "$1" "$v"
     else printf '  [KALDI] %-12s %s (beklenen: %s)\n' "$1" "$v" "$2"; SONUC=1; fi
 }
+if [ -n "$(deger kabuk)" ]; then
+    case "$(deger kabuk)" in
+        phosh.service|pardusm-kabuk.service) printf '  [GEÇTİ] %-12s %s\n' "kabuk" "$(deger kabuk)" ;;
+        *) printf '  [KALDI] %-12s %s (beklenen: phosh.service | pardusm-kabuk.service)\n' "kabuk" "$(deger kabuk)"; SONUC=1 ;;
+    esac
+fi
 kontrol phosh active
 kontrol kullanici pardus
 kontrol dil tr_TR.UTF-8

@@ -29,12 +29,13 @@ done
 dur() { echo "DURDU: $*" >&2; exit 1; }
 command -v fastboot >/dev/null || dur "fastboot yok (sudo ./scripts/hazirla.sh ya da Android Platform-Tools)"
 
-# fastboot getvar çıktısı stderr'e "anahtar: değer" olarak yazılır
-getvar() { fastboot getvar "$1" 2>&1 | sed -n "s/^$1: *//p" | head -n1 | tr -d '\r'; }
+# fastboot getvar çıktısı stderr'e "anahtar: değer" olarak yazılır (cihaz seri no ile sabitli)
+getvar() { fastboot -s "$SERI" getvar "$1" 2>&1 | sed -n "s/^$1: *//p" | head -n1 | tr -d '\r'; }
 
 # --- 1. Tek cihaz
-SAYI=$(fastboot devices | grep -c 'fastboot' || true)
-[ "$SAYI" -eq 1 ] || dur "fastboot kipinde tam olarak 1 telefon bağlı olmalı (bulunan: $SAYI)"
+mapfile -t CIHAZLAR < <(fastboot devices | awk '$2=="fastboot"{print $1}')
+[ "${#CIHAZLAR[@]}" -eq 1 ] || dur "fastboot kipinde tam olarak 1 telefon bağlı olmalı (bulunan: ${#CIHAZLAR[@]})"
+SERI="${CIHAZLAR[0]}"
 
 # --- 2. Ürün ve model
 URUN=$(getvar product)
@@ -63,23 +64,36 @@ KOK="pardusm-sdm845-rootfs.simg"
 for f in "$BOOT" "$KOK" SHA256SUMS; do
     [ -f "$CIKTI/$f" ] || dur "$CIKTI/$f yok (önce: sudo ./build.sh sdm845)"
 done
-( cd "$CIKTI" && grep -E " ($BOOT|$KOK)\$" SHA256SUMS | sha256sum -c --quiet - ) \
-    || dur "SHA256 tutmadı: imaj bozuk ya da değiştirilmiş"
-[ "$(cd "$CIKTI" && grep -cE " ($BOOT|$KOK)\$" SHA256SUMS)" -eq 2 ] \
-    || dur "SHA256SUMS içinde $BOOT ve $KOK kayıtları yok"
+for f in "$BOOT" "$KOK"; do
+    satir=$(awk -v f="$f" 'NF==2 && $2==f {print; c++} END{if(c!=1) exit 1}' "$CIKTI/SHA256SUMS") \
+        || dur "SHA256SUMS içinde $f için tekil kayıt yok"
+    ( cd "$CIKTI" && printf '%s\n' "$satir" | sha256sum -c --quiet - ) \
+        || dur "SHA256 tutmadı: imaj bozuk ya da değiştirilmiş ($f)"
+done
 
-# --- 5. A/B yuvası
+# --- 5. A/B yuvası (boşluk içeren yollarda bölünmeye karşı argüman listesi)
 YUVA=$(getvar slot-count)
-KOMUTLAR=()
+ADIMLAR=()
 if [ -n "$YUVA" ] && [ "$YUVA" -ge 2 ] 2>/dev/null; then
-    KOMUTLAR+=("--set-active=a")
+    ADIMLAR+=("--set-active=a")
 fi
-KOMUTLAR+=("flash boot $CIKTI/$BOOT" "erase userdata" "-S 100M flash userdata $CIKTI/$KOK" "erase dtbo" "reboot")
+ADIMLAR+=(
+    "flash|boot|$CIKTI/$BOOT"
+    "erase|userdata"
+    "-S|100M|flash|userdata|$CIKTI/$KOK"
+    "erase|dtbo"
+    "reboot"
+)
 
 echo
-echo "Telefon: $URUN   Model: $MODEL   A/B yuva sayısı: ${YUVA:-yok}"
+echo "Telefon: $URUN ($SERI)   Model: $MODEL   A/B yuva sayısı: ${YUVA:-yok}"
 echo "Çalıştırılacak komutlar:"
-for k in "${KOMUTLAR[@]}"; do echo "  fastboot $k"; done
+for k in "${ADIMLAR[@]}"; do
+    IFS='|' read -r -a arg <<< "$k"
+    printf '  fastboot'
+    printf ' %q' "${arg[@]}"
+    echo
+done
 if [ $DENEME -eq 1 ]; then
     echo "(--deneme: hiçbir şey yazılmadı)"
     exit 0
@@ -92,9 +106,9 @@ printf 'Onaylamak için model adını yazın (%s): ' "$MODEL"
 read -r ONAY
 [ "$ONAY" = "$MODEL" ] || dur "Onay verilmedi, hiçbir şey yazılmadı."
 
-for k in "${KOMUTLAR[@]}"; do
-    echo ">> fastboot $k"
-    # shellcheck disable=SC2086  # komut sözcüklerine bölünmeli
-    fastboot $k
+for k in "${ADIMLAR[@]}"; do
+    IFS='|' read -r -a arg <<< "$k"
+    echo ">> fastboot -s $SERI ${arg[*]}"
+    fastboot -s "$SERI" "${arg[@]}"
 done
 echo "Bitti. İlk açılış uzun sürebilir. Kullanıcı: pardus, PIN: 147147 (hemen değiştirin)."

@@ -97,12 +97,19 @@ class Qga:
                 "path": "/bin/sh", "arg": ["-c", komut], "capture-output": True,
             })["pid"]
             son = time.time() + zaman
+            bekle = 0.05
             while time.time() < son:
                 d = self.istek("guest-exec-status", {"pid": pid})
                 if d.get("exited"):
                     cikti = base64.b64decode(d.get("out-data", "")).decode("utf-8", "replace")
+                    if d.get("exitcode", 0) != 0 and d.get("err-data"):
+                        hata = base64.b64decode(d.get("err-data", "")).decode("utf-8", "replace").strip()
+                        if hata:
+                            print(f"  QGA stderr ({d.get('exitcode')}): {hata[:200]}", flush=True)
                     return d.get("exitcode", -1), cikti
-                time.sleep(0.5)
+                time.sleep(bekle)
+                bekle = min(0.5, bekle * 1.5)
+            print(f"  QGA zaman aşımı ({zaman} sn): {komut[:80]}", flush=True)
         except (OSError, TimeoutError, ConnectionError, RuntimeError, KeyError) as h:
             print(f"  QGA uyarısı: {h}", flush=True)
             self._kapat()
@@ -113,13 +120,14 @@ def kullanici_komutu(kullanici, komut):
     """Komutu kullanıcının oturum D-Bus'ına bağlı olarak (root'tan) çalıştıran kabuk satırı.
 
     Oturumdan açılan uygulamalar compositor'ün (phoc) ortamını devralır; çizici seçimi
-    (GSK_RENDERER, pardusm-cihaz-qemu) de oradan alınır ki komut, kullanıcının
-    dokunarak açtığı uygulamayla aynı koşulda çalışsın."""
+    (GSK_RENDERER, pardusm-cihaz-qemu) ve güncel WAYLAND_DISPLAY oradan alınır."""
     return (
-        f"u=$(id -u {kullanici}) && runuser -u {kullanici} -- env "
+        f"u=$(id -u {kullanici}) && p=$(pgrep -n -x phoc 2>/dev/null || true) && "
+        "gsk=$([ -n \"$p\" ] && tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep '^GSK_RENDERER=' || true) && "
+        "wl=$(ls -1t /run/user/$u/wayland-[0-9] 2>/dev/null | head -n1 | xargs -r basename || true) && "
+        "runuser -u " + kullanici + " -- env "
         "XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus "
-        "$(tr '\\0' '\\n' < /proc/$(pgrep -o -x phoc)/environ 2>/dev/null | grep '^GSK_RENDERER=') "
-        f"WAYLAND_DISPLAY=wayland-0 {komut}"
+        "${gsk:+$gsk} WAYLAND_DISPLAY=${wl:-wayland-0} " + komut
     )
 
 
@@ -175,6 +183,7 @@ def surec_var_mi(qga, ad):
 
 class Qmp:
     def __init__(self, yol, is_dizini=None):
+        self._dizin_bizim = is_dizini is None
         self.is_dizini = is_dizini or tempfile.mkdtemp(prefix="pardusm-qmp-")
         self.s = socket.socket(socket.AF_UNIX)
         self.s.settimeout(60)
@@ -247,8 +256,17 @@ class Qmp:
             time.sleep(0.5)
         if not os.path.exists(ppm) or os.path.getsize(ppm) == 0:
             raise RuntimeError("ekran görüntüsü alınamadı")
-        im = Image.open(ppm).convert("RGB")
-        im.load()
+        for _ in range(3):
+            try:
+                with Image.open(ppm) as ham:
+                    im = ham.convert("RGB")
+                    im.load()
+                break
+            except (OSError, ValueError):
+                time.sleep(0.2)
+        else:
+            im = Image.open(ppm).convert("RGB")
+            im.load()
         if dosya:
             im.save(dosya)
             print(f"  {dosya}  (parlaklık={parlaklik(im):.1f})", flush=True)
@@ -260,6 +278,16 @@ class Qmp:
             self.s.close()
         except OSError:
             pass
+        if self._dizin_bizim and os.path.isdir(self.is_dizini):
+            for f in os.listdir(self.is_dizini):
+                try:
+                    os.remove(os.path.join(self.is_dizini, f))
+                except OSError:
+                    pass
+            try:
+                os.rmdir(self.is_dizini)
+            except OSError:
+                pass
 
 
 def parlaklik(im):
@@ -317,6 +345,11 @@ if __name__ == "__main__":
     import sys
     if len(sys.argv) == 6 and sys.argv[1] == "disk-ac":
         _q = Qmp(sys.argv[2])
-        sys.exit(0 if disk_kilidini_ac(_q, Qga(sys.argv[3]), sys.argv[4], sys.argv[5]) else 1)
+        _qga = Qga(sys.argv[3])
+        try:
+            sys.exit(0 if disk_kilidini_ac(_q, _qga, sys.argv[4], sys.argv[5]) else 1)
+        finally:
+            _q.kapat()
+            _qga._kapat()
     print("Kullanım: qemu_qmp.py disk-ac <qmp-soketi> <qga-soketi> <parola> <ara-dizin>", file=sys.stderr)
     sys.exit(2)

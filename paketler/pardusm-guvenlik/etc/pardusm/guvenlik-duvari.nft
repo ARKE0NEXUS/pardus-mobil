@@ -1,8 +1,7 @@
 #!/usr/sbin/nft -f
 # Pardus Mobil varsayılan güvenlik duvarı (pardusm-guvenlik).
-# Yalnızca GELEN bağlantıları süzer; giden trafiğe ve NetworkManager'ın
-# bağlantı paylaşımı (USB ağı, erişim noktası) için kurduğu NAT/yönlendirme
-# kurallarına dokunmaz. Kapatmak: sudo systemctl disable --now pardusm-guvenlik-duvari
+# Gelen trafiği ve arayüzler arası yönlendirmeyi varsayılan olarak reddeder.
+# Kapatmak: sudo systemctl disable --now pardusm-guvenlik-duvari
 
 table inet pardusm
 delete table inet pardusm
@@ -15,20 +14,33 @@ table inet pardusm {
 		ct state invalid drop
 		iif lo accept
 
-		# IPv6 komşu keşfi, yönlendirici duyuruları, yol MTU
-		meta l4proto ipv6-icmp accept
+		# ICMPv4 / ICMPv6: yalnızca gerekli tipler, NDP hoplimit=255 ve hız sınırı
 		icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
 		icmp type echo-request limit rate 5/second accept
+		icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+		icmpv6 type echo-request limit rate 5/second accept
+		ip6 hoplimit 255 icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
 
 		# DHCPv6 istemci yanıtları (mobil veri / Wi-Fi IPv6)
-		ip6 saddr fe80::/10 udp dport 546 accept
+		ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
 
-		# USB ağı (pardusm-usb-ag, 172.16.42.0/24): DHCP, DNS, SSH
-		iifname "usb0" udp dport { 53, 67 } accept
-		iifname "usb0" tcp dport { 22, 53 } accept
+		# USB ağı (pardusm-usb-ag, 172.16.42.0/24): yalnızca yerel alt ağ için DHCP, DNS, SSH
+		iifname "usb0" ip saddr 0.0.0.0 ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept
+		iifname "usb0" ip saddr 172.16.42.0/24 ip daddr 172.16.42.1 udp dport { 53, 67 } accept
+		iifname "usb0" ip saddr 172.16.42.0/24 ip daddr 172.16.42.1 tcp dport { 22, 53 } accept
 
-		# Wi-Fi erişim noktası (NetworkManager paylaşımı): DHCP, DNS
-		iifname "wlan*" udp dport { 53, 67 } accept
-		iifname "wlan*" tcp dport 53 accept
+		# Wi-Fi erişim noktası (NetworkManager paylaşımı 10.42.0.0/24): istemci kipindeki herkese açık ağlar kapalı
+		iifname "wl*" ip saddr 0.0.0.0 ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept
+		iifname "wl*" ip saddr 10.42.0.0/24 ip daddr 10.42.0.1 udp dport { 53, 67 } accept
+		iifname "wl*" ip saddr 10.42.0.0/24 ip daddr 10.42.0.1 tcp dport 53 accept
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+
+		ct state established,related accept
+		ct state invalid drop
+		# Yalnızca Wi-Fi erişim noktası yönlendirilir; usb0 başka ağlara geçiş yapamaz
+		iifname "wl*" ip saddr 10.42.0.0/24 accept
 	}
 }

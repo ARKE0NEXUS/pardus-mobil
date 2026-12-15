@@ -33,6 +33,8 @@ Niyet niyet(double dx, double yukari, double vy)
 
 double uygulama_olcegi(double yukari, double yukseklik)
 {
+    if (yukseklik <= 0.0)
+        return 1.0;
     const double t = std::clamp(yukari / (yukseklik * 0.55), 0.0, 1.0);
     return 1.0 - 0.42 * t;
 }

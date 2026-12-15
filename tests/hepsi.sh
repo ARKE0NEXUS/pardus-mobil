@@ -10,7 +10,8 @@ for t in "$KOK"/tests/*-test.sh; do
 done
 echo "################ söz dizimi / shellcheck"
 if command -v shellcheck >/dev/null; then
-    shellcheck -S warning -x "$KOK"/build.sh "$KOK"/hooks/*.sh "$KOK"/scripts/*.sh "$KOK"/tests/*.sh \
+    mapfile -t EK_BETIK < <(grep -rlE '^#!/bin/(ba)?sh' "$KOK/paketler" "$KOK/uygulamalar"/*/veri 2>/dev/null || true)
+    shellcheck -S warning -x "$KOK"/build.sh "$KOK"/hooks/*.sh "$KOK"/scripts/*.sh "$KOK"/tests/*.sh "${EK_BETIK[@]}" \
         && echo ">> GEÇTİ: shellcheck" || { echo ">> KALDI: shellcheck"; SONUC=1; }
 else
     echo ">> ATLANDI: shellcheck yok"

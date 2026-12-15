@@ -475,10 +475,13 @@ impl Arayuz {
 
         a.parola_durumunu_yenile();
         // Parola başka bir uygulamada (Merkez, Ayarlar) değiştirilince güncelle
-        let b = a.clone();
-        glib::timeout_add_seconds_local(2, move || {
-            b.parola_durumunu_yenile();
-            glib::ControlFlow::Continue
+        let zayif = Rc::downgrade(&a);
+        glib::timeout_add_seconds_local(2, move || match zayif.upgrade() {
+            Some(b) => {
+                b.parola_durumunu_yenile();
+                glib::ControlFlow::Continue
+            }
+            None => glib::ControlFlow::Break,
         });
         a
     }
@@ -492,7 +495,14 @@ impl Arayuz {
     }
 
     fn git(&self, yon: i32) {
-        let hedef = self.sira() as i32 + yon;
+        let su_an = self.sira();
+        if yon > 0 && ileri_engelli(su_an, varsayilan_parola_mi()) {
+            return;
+        }
+        let mut hedef = su_an as i32 + yon;
+        if yon > 0 && varsayilan_parola_mi() && hedef > GUVENLIK_SIRASI as i32 {
+            hedef = GUVENLIK_SIRASI as i32;
+        }
         if hedef >= self.carousel.n_pages() as i32 {
             isaretle();
             if let Some(u) = self.pencere.application() {

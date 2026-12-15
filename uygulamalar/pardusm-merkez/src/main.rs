@@ -19,6 +19,10 @@ fn main() -> glib::ExitCode {
 }
 
 fn pencere_kur(uygulama: &adw::Application) {
+    if let Some(mevcut) = uygulama.active_window() {
+        mevcut.present();
+        return;
+    }
     let yigin = adw::ViewStack::new();
     yigin.add_titled_with_icon(
         &sistem_sayfasi(),
@@ -310,6 +314,10 @@ fn disk_grubu() -> Option<adw::PreferencesGroup> {
     degistir.connect_clicked(move |dugme| {
         let eski = simdiki.text().to_string();
         let parola = yeni.text().to_string();
+        if eski.is_empty() {
+            durum.set_label("Önce şimdiki disk parolasını yazın.");
+            return;
+        }
         if parola != tekrar.text().as_str() {
             durum.set_label("Yeni parolalar aynı değil.");
             return;
@@ -319,9 +327,11 @@ fn disk_grubu() -> Option<adw::PreferencesGroup> {
             return;
         }
         dugme.set_sensitive(false);
+        yenile.set_sensitive(false);
         durum.set_label("Kimlik doğrulaması bekleniyor…");
-        let (dugme, durum, simdiki, yeni, tekrar) = (
+        let (dugme, yenile, durum, simdiki, yeni, tekrar) = (
             dugme.clone(),
+            yenile.clone(),
             durum.clone(),
             simdiki.clone(),
             yeni.clone(),
@@ -342,6 +352,7 @@ fn disk_grubu() -> Option<adw::PreferencesGroup> {
                 Err(_) => durum.set_label("Değiştirilemedi."),
             }
             dugme.set_sensitive(true);
+            yenile.set_sensitive(true);
         });
     });
     Some(grup)

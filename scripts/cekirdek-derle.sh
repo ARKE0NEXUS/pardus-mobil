@@ -33,7 +33,7 @@ echo ">> Yapılandırma kaynağı: ${IKILI##*/}"
 IS=$(mktemp -d); trap 'rm -rf "$IS"' EXIT
 mkdir -p "$IS/derleme" "$IS/cikan"
 # .dsc'nin listelediği dosyalar (orig/debian/patches) yanında
-awk '/^Files:/{f=1;next} /^[^ ]/{f=0} f{print $3}' "$DSC" | while read -r d; do
+awk '/^Files:/{f=1;next} /^$/||/^[^ ]/{f=0} f&&NF>=3{print $3}' "$DSC" | while read -r d; do
     cp "$(dirname "$DSC")/$d" "$IS/derleme/"
 done
 cp "$DSC" "$IKILI" "$IS/derleme/"

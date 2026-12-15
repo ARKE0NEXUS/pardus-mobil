@@ -12,7 +12,9 @@ if [ "$1" = "configure" ]; then
     fi
     if [ -d /run/systemd/system ]; then
         systemctl --system daemon-reload >/dev/null || true
-        systemctl restart "$BIRIM" >/dev/null 2>&1 || true
+        if deb-systemd-helper --quiet was-enabled "$BIRIM" || [ -z "$2" ]; then
+            systemctl restart "$BIRIM" >/dev/null 2>&1 || true
+        fi
     fi
 fi
 

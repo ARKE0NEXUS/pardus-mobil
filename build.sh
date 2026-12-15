@@ -71,10 +71,12 @@ bagi_coz() {
             umount -R "$ROOTFS" 2>/dev/null || umount -lR "$ROOTFS" || true
         }
     fi
-    # İmaja bağlı loop aygıtı kaldıysa ayır (yoksa silinen imajın yeri geri dönmez)
-    local l
-    for l in $(losetup -j "$KOK_IMAJ" 2>/dev/null | cut -d: -f1); do
-        losetup -d "$l" 2>/dev/null || true
+    # İmaj ve geçici LUKS kabına bağlı loop aygıtı kaldıysa ayır
+    local l f
+    for f in "$KOK_IMAJ" "$KOK_IMAJ.luks"; do
+        for l in $(losetup -j "$f" 2>/dev/null | cut -d: -f1); do
+            losetup -d "$l" 2>/dev/null || true
+        done
     done
 }
 temizle() {
@@ -83,12 +85,14 @@ temizle() {
     if [ -n "${MMDEBSTRAP_PID:-}" ] && kill -0 "$MMDEBSTRAP_PID" 2>/dev/null; then
         kill -TERM "$MMDEBSTRAP_PID" 2>/dev/null || true
         sleep 5
+        kill -KILL "$MMDEBSTRAP_PID" 2>/dev/null || true
     fi
     # Yarıda kalan LUKS eşlemesi (5b adımı)
     if [ -n "${ESLEME:-}" ] && [ -e "/dev/mapper/$ESLEME" ]; then
         cryptsetup close "$ESLEME" 2>/dev/null || true
     fi
     bagi_coz
+    rm -f "$KOK_IMAJ.luks"
 }
 trap temizle EXIT
 trap 'exit 143' TERM INT
@@ -99,7 +103,6 @@ if [ -d /mnt/c ]; then
         while sleep 10; do
             if [ "$(bos_mb /mnt/c)" -lt "$ALT_SINIR_MB" ]; then
                 echo "HATA: C: üzerinde $ALT_SINIR_MB MB'tan az yer kaldı, derleme durduruluyor." >&2
-                pkill -TERM -x mmdebstrap || true
                 kill -TERM $$ 2>/dev/null || true
                 exit 0
             fi
@@ -178,9 +181,11 @@ liste_oku() { grep -hvE '^\s*(#|$)' "$@" | awk '{print $1}'; }
 mapfile -t PAKETLER < <(
     {
         liste_oku "$KOK"/config/paketler/*.list
-        # shellcheck disable=SC2086
-        printf '%s\n' $CIHAZ_PAKETLERI
-    } | sort -u
+        if [ -n "${CIHAZ_PAKETLERI// /}" ]; then
+            # shellcheck disable=SC2086
+            printf '%s\n' $CIHAZ_PAKETLERI
+        fi
+    } | grep -v '^$' | sort -u
 )
 EKSIK=()
 for p in "${PAKETLER[@]}"; do grep -qxF "$p" "$TUM_PAKETLER" || EKSIK+=("$p"); done
@@ -198,8 +203,10 @@ adim "3/6 Kök dosya sistemi (mmdebstrap) - bu adım uzun sürer"
 # Dosya seyrek (sparse) oluşturulur, sadece yazılan kadar yer kaplar; 'discard'
 # sayesinde silinen dosyaların (ör. .deb önbelleği) yeri de geri verilir.
 bagi_coz
-rm -rf "$ROOTFS" "$KOK_IMAJ"
-mkdir -p "$ROOTFS"
+rm -rf "$ROOTFS" "$KOK_IMAJ" "$KOK_IMAJ.luks"
+mkdir -p "$ROOTFS" "$IS"
+# Parola komut satırında (/proc/PID/cmdline) görünmesin diye 0600 geçici dosyayla aktarılır
+( umask 077; printf '%s:%s\n' "$KULLANICI" "$PAROLA" > "$IS/parola" )
 truncate -s "${PARDUSM_IMAJ_UST_GB:-12}G" "$KOK_IMAJ"
 mkfs.ext4 -q -L "$KOK_ETIKET" "$KOK_IMAJ"
 mount -o loop,discard "$KOK_IMAJ" "$ROOTFS"
@@ -258,8 +265,10 @@ mmdebstrap \
     "${OVERLAY[@]}" \
     "${SIFRELEME_KANCASI[@]}" \
     --customize-hook="cp '$KOK/hooks/ozellestir.sh' \"\$1/tmp/ozellestir.sh\"" \
-    --customize-hook="chroot \"\$1\" env KULLANICI='$KULLANICI' PAROLA='$PAROLA' MAKINE_ADI='$MAKINE_ADI' DIL='$DIL' SAAT_DILIMI='$SAAT_DILIMI' KLAVYE='$KLAVYE' KOK_ETIKET='$KOK_ETIKET' CIHAZ='$CIHAZ' KABUK='$KABUK' /bin/bash /tmp/ozellestir.sh" \
+    --customize-hook="( umask 077; cp '$IS/parola' \"\$1/tmp/.parola\" )" \
+    --customize-hook="chroot \"\$1\" env KULLANICI='$KULLANICI' MAKINE_ADI='$MAKINE_ADI' DIL='$DIL' SAAT_DILIMI='$SAAT_DILIMI' KLAVYE='$KLAVYE' KOK_ETIKET='$KOK_ETIKET' CIHAZ='$CIHAZ' KABUK='$KABUK' /bin/bash /tmp/ozellestir.sh" \
     "${CIHAZ_KANCASI[@]}" \
+    --customize-hook="rm -f \"\$1/tmp/cihaz-ozellestir.sh\" \"\$1/tmp/.parola\"" \
     --hook-dir=/usr/share/mmdebstrap/hooks/file-mirror-automount \
     "$SURUM-deb" "$ROOTFS" "${DERLEME_KAYNAKLARI[@]}" &
 # Arka planda + wait: betik durdurulursa (TERM/INT) wait hemen döner, EXIT
@@ -297,7 +306,7 @@ fi
 echo "Çekirdek: $KVER"
 # Önceki derlemenin çıktılarını sil. DİKKAT: $KOK_IMAJ de $CIKTI içinde ve şu an
 # bağlı; "*.img" gibi geniş bir desen onu da silerdi (tests/build-test.sh denetler).
-rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/pardusm-"$CIHAZ"-{boot,dtbo,vbmeta,disk}.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \
+rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/pardusm-"$CIHAZ"-{boot,dtbo,vbmeta,disk}.img "$CIKTI"/*.simg "$CIKTI"/*.luks "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \
       "$CIKTI"/cmdline.txt "$CIKTI"/SHA256SUMS "$CIKTI"/kaynak-paketler.txt
 # GPL: imaja giren her kaynak paketin adı ve sürümü (docs/KAYNAK-KODU.md)
 chroot "$ROOTFS" dpkg-query -W -f='${source:Package} ${source:Version}\n' | sort -u > "$CIKTI/kaynak-paketler.txt"
@@ -463,7 +472,7 @@ esac
 if [ "$CIKTI_TURU" = android ] || [ "$CIKTI_TURU" = uefi ]; then
     rm -f "$KOK_IMAJ"
 fi
-( cd "$CIKTI" && sha256sum -- * > SHA256SUMS.yeni && mv SHA256SUMS.yeni SHA256SUMS )
+( cd "$CIKTI" && find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' ! -name '*.log' -printf '%P\n' | sort | xargs -r sha256sum -- > SHA256SUMS.yeni && mv SHA256SUMS.yeni SHA256SUMS )
 
 if [ -n "${SUDO_UID:-}" ]; then chown -R "$SUDO_UID:$SUDO_GID" "$CIKTI"; fi
 adim "Bitti. Çıktılar: $CIKTI"

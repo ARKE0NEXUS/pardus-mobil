@@ -3,6 +3,7 @@
 #include "cizim.h"
 #include "duzen.h"
 
+#include <QFileInfo>
 #include <QFontMetricsF>
 #include <QLinearGradient>
 #include <QLocale>
@@ -19,7 +20,7 @@ QIcon tema_simgesi(const QString &ad, bool &sembolik)
     if (ad.isEmpty())
         return {};
     if (ad.startsWith(QLatin1Char('/')))
-        return QIcon(ad);
+        return QFileInfo::exists(ad) ? QIcon(ad) : QIcon{};
     const QString tek = ad + QStringLiteral("-symbolic");
     if (QIcon::hasThemeIcon(tek)) {
         sembolik = true;
@@ -119,13 +120,19 @@ void SimgeDugmesi::icerik(QPainter &p, const QRectF &k, qreal dpr) const
     case Tur::Sembolik: {
         const int b = qRound(k.width() * 0.47);
         const QPixmap px = cizim::renkle(simge_.pixmap(QSize(b, b), dpr), Qt::white);
-        p.drawPixmap(QPointF(k.center().x() - b / 2.0, k.center().y() - b / 2.0), px);
+        if (!px.isNull()) {
+            const QSizeF boy = px.deviceIndependentSize();
+            p.drawPixmap(QPointF(k.center().x() - boy.width() / 2.0, k.center().y() - boy.height() / 2.0), px);
+        }
         break;
     }
     case Tur::Renkli: {
         const int b = qRound(k.width() * 0.74);
         const QPixmap px = simge_.pixmap(QSize(b, b), dpr);
-        p.drawPixmap(QPointF(k.center().x() - b / 2.0, k.center().y() - b / 2.0), px);
+        if (!px.isNull()) {
+            const QSizeF boy = px.deviceIndependentSize();
+            p.drawPixmap(QPointF(k.center().x() - boy.width() / 2.0, k.center().y() - boy.height() / 2.0), px);
+        }
         break;
     }
     case Tur::Harf: {

@@ -10,3 +10,4 @@ NotShowIn=X-PardusM;
 Categories=System;
 Terminal=false
 StartupNotify=false
+X-Purism-FormFactor=Workstation;Mobile;

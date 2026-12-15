@@ -1,32 +1,36 @@
 #!/bin/sh
-# Açılış durumunu tek satır olarak konsola yazar. scripts/qemu-test.sh okur.
-# Biçim: PARDUSM-DURUM anahtar=değer ...
+# Açılış durumunu tek satır olarak konsola ve /run/pardusm/durum'a yazar.
+# scripts/qemu-test.sh okur. Biçim: PARDUSM-DURUM anahtar=değer ... PARDUSM-DURUM-SON
+export LC_ALL=C
 
-# Phosh'un açılması için en fazla 180 sn bekle (QEMU öykünmesi yavaş)
+OTURUM_SERVIS=phosh.service
+if systemctl is-enabled -q pardusm-kabuk.service 2>/dev/null; then
+    OTURUM_SERVIS=pardusm-kabuk.service
+fi
+
 i=0
 while [ $i -lt 180 ]; do
-    [ "$(systemctl is-active phosh.service)" = "active" ] && break
+    [ "$(systemctl is-active "$OTURUM_SERVIS")" = "active" ] && break
     sleep 1; i=$((i + 1))
 done
 
-phosh=$(systemctl is-active phosh.service)
+phosh=$(systemctl is-active "$OTURUM_SERVIS")
 
-# Hoş Geldin uygulaması ilk girişte autostart ile açılmalı (en fazla 240 sn bekle)
 hosgeldin=yok
 if [ -x /usr/bin/pardusm-hosgeldin ]; then
     j=0
-    while [ $j -lt 240 ]; do   # yazılım öykünmesinde GTK uygulaması geç açılır
+    while [ $j -lt 240 ]; do
         if pgrep -f /usr/bin/pardusm-hosgeldin >/dev/null; then hosgeldin=calisiyor; break; fi
         sleep 1; j=$((j + 1))
     done
     [ "$hosgeldin" = "yok" ] && hosgeldin=acilmadi
-    if journalctl -b --no-pager 2>/dev/null | grep -A3 'pardusm-hosgeldin' | grep -q 'Traceback'; then
+    if journalctl -b --no-pager 2>/dev/null | grep -A3 'pardusm-hosgeldin' | grep -qE 'panicked at|core-dump|SIGSEGV|SIGABRT'; then
         hosgeldin=hata
     fi
 fi
-kullanici=$(systemctl show -p User --value phosh.service)
-dil=$(. /etc/default/locale 2>/dev/null; echo "${LANG:-yok}")
-phosh_dil=$(tr '\0' '\n' < /proc/"$(systemctl show -p MainPID --value phosh.service)"/environ 2>/dev/null | sed -n 's/^LANG=//p' | head -n1)
+kullanici=$(systemctl show -p User --value "$OTURUM_SERVIS")
+dil=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"'\''' | tail -n1)
+phosh_dil=$(tr '\0' '\n' < /proc/"$(systemctl show -p MainPID --value "$OTURUM_SERVIS")"/environ 2>/dev/null | sed -n 's/^LANG=//p' | head -n1)
 genislet=$( [ -f /var/lib/pardusm/genisletildi ] && echo evet || echo hayir )
 basarisiz=$(systemctl list-units --state=failed --no-legend --plain | awk '{print $1}' | paste -sd, -)
 ag=$(nmcli -t -f STATE general 2>/dev/null || echo yok)
@@ -38,4 +42,10 @@ nft list table inet pardusm >/dev/null 2>&1 && duvar_tablo=var || duvar_tablo=yo
 parola=$( [ -e /run/pardusm/varsayilan-parola ] && echo varsayilan || echo degisti )
 surum=$(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo yok)
 
-echo "PARDUSM-DURUM phosh=$phosh kullanici=$kullanici dil=$dil phosh_dil=${phosh_dil:-yok} genislet=$genislet hosgeldin=$hosgeldin ag=$ag pardusm_temel=$surum duvar=${duvar:-yok} duvar_tablo=$duvar_tablo parola=$parola basarisiz=${basarisiz:-yok} sure=${i}sn"
+SATIR="PARDUSM-DURUM kabuk=$OTURUM_SERVIS phosh=$phosh kullanici=$kullanici dil=${dil:-yok} phosh_dil=${phosh_dil:-yok} genislet=$genislet hosgeldin=$hosgeldin ag=$ag pardusm_temel=$surum duvar=${duvar:-yok} duvar_tablo=$duvar_tablo parola=$parola basarisiz=${basarisiz:-yok} sure=${i}sn PARDUSM-DURUM-SON"
+mkdir -p /run/pardusm 2>/dev/null || true
+printf '%s\n' "$SATIR" > /run/pardusm/durum 2>/dev/null || true
+
+# agetty başlangıç kaçış dizileriyle seri konsolda çakışmaması için kısa bekle + yeni satır
+sleep 2
+printf '\n%s\n' "$SATIR"

@@ -34,13 +34,20 @@ echo ">> Kullanıcı: $KULLANICI"
 if ! id "$KULLANICI" >/dev/null 2>&1; then
     useradd -m -s /bin/bash -u 1000 "$KULLANICI"
 fi
-echo "$KULLANICI:$PAROLA" | chpasswd
+if [ -s /tmp/.parola ]; then
+    chpasswd < /tmp/.parola
+    rm -f /tmp/.parola
+else
+    echo "$KULLANICI:${PAROLA:?PAROLA veya /tmp/.parola gerekli}" | chpasswd
+fi
 # Varsayılan parolanın özeti: pardusm-parola-denetle değiştirilip
 # değiştirilmediğini buna bakarak anlar (yalnızca root okur).
 install -d -m 0755 /var/lib/pardusm
 ( umask 077; printf '%s:%s\n' "$KULLANICI" "$(getent shadow "$KULLANICI" | cut -d: -f2)" \
     > /var/lib/pardusm/varsayilan-parola )
-for g in sudo video audio input render netdev plugdev dialout bluetooth feedbackd; do
+# Güvenlik: UID 1000 genel "input" grubuna konmaz (uygulamaların dokunmatik/klavyeden
+# tuş/PIN dinlemesini engellemek için); donanım güç düğmesi udev uaccess ile açılır.
+for g in sudo video audio render netdev plugdev dialout bluetooth feedbackd; do
     getent group "$g" >/dev/null && usermod -aG "$g" "$KULLANICI"
 done
 

@@ -7,11 +7,13 @@
 #include "gunluk.h"
 #include "metin.h"
 
+#include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
-#include <QDBusReply>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDateTime>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -19,11 +21,11 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
-#include <QPointer>
 #include <QRadialGradient>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <strings.h>
 #include <thread>
 
 namespace {
@@ -131,8 +133,9 @@ void TusDugmesi::paintEvent(QPaintEvent *)
 
 // ------------------------------------------------------------------ kilit ekranı
 
-KilitEkrani::KilitEkrani(QWidget *ebeveyn) : QWidget(ebeveyn)
+KilitEkrani::KilitEkrani(QWidget *ebeveyn) : QWidget(ebeveyn), paylasilan_(std::make_shared<Paylasilan>())
 {
+    paylasilan_->hedef = this;
     setWindowTitle(QStringLiteral("Pardus Mobil kilit ekranı"));
     setAttribute(Qt::WA_OpaquePaintEvent);
     resize(390, 844);
@@ -177,17 +180,25 @@ KilitEkrani::KilitEkrani(QWidget *ebeveyn) : QWidget(ebeveyn)
     parola_ = new QLineEdit(this);
     parola_->setEchoMode(QLineEdit::Password);
     parola_->setAlignment(Qt::AlignCenter);
+    parola_->setMaximumWidth(360);
     parola_->setPlaceholderText(QStringLiteral("Parola"));
+    parola_->setAccessibleName(QStringLiteral("Parola"));
     parola_->setStyleSheet(QStringLiteral(
         "QLineEdit { min-height: 46px; border-radius: 24px; padding: 0 18px;"
         " border: 1px solid rgba(77,166,178,210); background: rgba(8,18,19,170);"
         " color: #EDF5F7; font-size: 17px; }"));
     parola_->hide();
     connect(parola_, &QLineEdit::returnPressed, this, [this] {
+        if (bekliyor_ || ceza_sn_ > 0)
+            return;
         pin_ = parola_->text();
         onayla();
     });
-    dikey->addWidget(parola_);
+    auto *parola_satir = new QHBoxLayout;
+    parola_satir->addStretch(1);
+    parola_satir->addWidget(parola_, 1);
+    parola_satir->addStretch(1);
+    dikey->addLayout(parola_satir);
     dikey->addSpacing(24);
 
     // Tuş takımı: 1-9, sil, 0, onay
@@ -219,17 +230,13 @@ KilitEkrani::KilitEkrani(QWidget *ebeveyn) : QWidget(ebeveyn)
     dikey->addSpacing(18);
 
     // Harfli parola kipi (ekran klavyesiyle)
-    auto *harf = new QLabel(QStringLiteral("<a href='#' style='color:#C3EAF1; text-decoration:none'>"
-                                           "Harfli parola</a>"),
-                            this);
-    harf->setAlignment(Qt::AlignHCenter);
-    harf->setFont(fm);
-    connect(harf, &QLabel::linkActivated, this, [this, harf] {
-        harf_kipi(!harf_);
-        harf->setText(QStringLiteral("<a href='#' style='color:#C3EAF1; text-decoration:none'>%1</a>")
-                          .arg(harf_ ? QStringLiteral("PIN tuşları") : QStringLiteral("Harfli parola")));
-    });
-    dikey->addWidget(harf);
+    harf_etiket_ = new QLabel(QStringLiteral("<a href='#' style='color:#C3EAF1; text-decoration:none'>"
+                                             "Harfli parola</a>"),
+                              this);
+    harf_etiket_->setAlignment(Qt::AlignHCenter);
+    harf_etiket_->setFont(fm);
+    connect(harf_etiket_, &QLabel::linkActivated, this, [this] { harf_kipi(!harf_); });
+    dikey->addWidget(harf_etiket_);
 
     saati_yaz();
     saat_zamani_.setInterval(2000);
@@ -251,41 +258,83 @@ KilitEkrani::KilitEkrani(QWidget *ebeveyn) : QWidget(ebeveyn)
         if (ms >= KAPATMA_SURESI_MS) {
             gunluk(QStringLiteral("PARDUSM-KILIT güç düğmesi uzun basıldı: kapatılıyor"));
             QDBusMessage m = QDBusMessage::createMethodCall(LOGIN, YONETICI_YOL, YONETICI, QStringLiteral("PowerOff"));
-            m << true;
+            m << !kilitli_;
             QDBusConnection::systemBus().asyncCall(m);
         } else {
             kilitle();
         }
     });
 
-    oturuma_baglan();
     mesaj(QStringLiteral("PIN'inizi girin"));
+    // Oturuma D-Bus bağlantısı asenkron ve kilit yüzeyi gösterildikten sonra yapılır
+    QTimer::singleShot(0, this, &KilitEkrani::oturuma_baglan);
     QTimer::singleShot(1500, this, &KilitEkrani::durum_satiri);
+}
+
+KilitEkrani::~KilitEkrani()
+{
+    {
+        const std::lock_guard<std::mutex> g(paylasilan_->kilit);
+        paylasilan_->hedef = nullptr;
+    }
+    pin_temizle();
+}
+
+void KilitEkrani::pin_temizle()
+{
+    if (!pin_.isEmpty()) {
+        ::explicit_bzero(static_cast<void *>(pin_.data()), static_cast<std::size_t>(pin_.size()) * sizeof(QChar));
+        pin_.clear();
+    }
+    if (parola_) {
+        QString t = parola_->text();
+        if (!t.isEmpty())
+            ::explicit_bzero(static_cast<void *>(t.data()), static_cast<std::size_t>(t.size()) * sizeof(QChar));
+        parola_->clear();
+    }
+}
+
+void KilitEkrani::girdi_etkin(bool acik)
+{
+    tus_takimi_->setEnabled(acik);
+    parola_->setEnabled(acik);
 }
 
 void KilitEkrani::oturuma_baglan()
 {
     QDBusConnection sistem = QDBusConnection::systemBus();
+    if (!sistem.isConnected())
+        return;
     QDBusMessage m = QDBusMessage::createMethodCall(LOGIN, YONETICI_YOL, YONETICI, QStringLiteral("GetSessionByPID"));
     m << static_cast<quint32>(QCoreApplication::applicationPid());
-    const QDBusReply<QDBusObjectPath> yol = sistem.call(m, QDBus::Block, 3000);
-    if (yol.isValid()) {
-        oturum_ = yol.value().path();
-        sistem.connect(LOGIN, oturum_, OTURUM, QStringLiteral("Lock"), this, SLOT(kilitle()));
-        sistem.connect(LOGIN, oturum_, OTURUM, QStringLiteral("Unlock"), this, SLOT(disaridan_ac()));
-    } else {
-        gunluk(QStringLiteral("PARDUSM-KILIT uyarı: logind oturumu bulunamadı: %1").arg(yol.error().message()));
-    }
+    auto *bekleyen = new QDBusPendingCallWatcher(sistem.asyncCall(m, 3000), this);
+    connect(bekleyen, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        const QDBusPendingReply<QDBusObjectPath> yol = *w;
+        w->deleteLater();
+        if (yol.isValid()) {
+            oturum_ = yol.value().path();
+            QDBusConnection bus = QDBusConnection::systemBus();
+            bus.connect(LOGIN, oturum_, OTURUM, QStringLiteral("Lock"), this, SLOT(kilitle()));
+            bus.connect(LOGIN, oturum_, OTURUM, QStringLiteral("Unlock"), this, SLOT(disaridan_ac()));
+            kilit_ipucu(kilitli_);
+        } else {
+            gunluk(QStringLiteral("PARDUSM-KILIT uyarı: logind oturumu bulunamadı: %1").arg(yol.error().message()));
+        }
+    });
     // logind güç düğmesini kapatma olarak işlemesin; kararı kilit ekranı verir
     if (guc_->aygit_sayisi() > 0) {
         QDBusMessage e = QDBusMessage::createMethodCall(LOGIN, YONETICI_YOL, YONETICI, QStringLiteral("Inhibit"));
         e << QStringLiteral("handle-power-key") << QStringLiteral("Pardus Mobil kabuğu")
           << QStringLiteral("Güç düğmesi ekranı kilitler, basılı tutmak kapatır") << QStringLiteral("block");
-        const QDBusReply<QDBusUnixFileDescriptor> engel = sistem.call(e, QDBus::Block, 3000);
-        if (engel.isValid())
-            guc_engeli_ = engel.value();
-        else
-            gunluk(QStringLiteral("PARDUSM-KILIT uyarı: güç düğmesi alınamadı: %1").arg(engel.error().message()));
+        auto *engel_bek = new QDBusPendingCallWatcher(sistem.asyncCall(e, 3000), this);
+        connect(engel_bek, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+            const QDBusPendingReply<QDBusUnixFileDescriptor> engel = *w;
+            w->deleteLater();
+            if (engel.isValid())
+                guc_engeli_ = engel.value();
+            else
+                gunluk(QStringLiteral("PARDUSM-KILIT uyarı: güç düğmesi alınamadı: %1").arg(engel.error().message()));
+        });
     }
 }
 
@@ -302,10 +351,11 @@ void KilitEkrani::kilitle()
 {
     if (kilitli_)
         return;
+    ++deneme_id_;
     kilitli_ = true;
-    pin_.clear();
-    parola_->clear();
-    static_cast<Noktalar *>(noktalar_)->ayarla(0, 0);
+    bekliyor_ = false;
+    harf_kipi(false);
+    girdi_etkin(ceza_sn_ == 0);
     if (ceza_sn_ == 0)
         mesaj(QStringLiteral("PIN'inizi girin"));
     show();
@@ -326,10 +376,15 @@ void KilitEkrani::disaridan_ac()
 
 void KilitEkrani::ac()
 {
+    ++deneme_id_;
     kilitli_ = false;
+    bekliyor_ = false;
     hata_ = 0;
-    pin_.clear();
-    parola_->clear();
+    ceza_sn_ = 0;
+    ceza_zamani_.stop();
+    girdi_etkin(true);
+    pin_temizle();
+    static_cast<Noktalar *>(noktalar_)->ayarla(0, 0);
     hide();
     kilit_ipucu(false);
 }
@@ -355,22 +410,31 @@ void KilitEkrani::onayla()
     if (!kilitli_ || bekliyor_ || ceza_sn_ > 0 || pin_.isEmpty())
         return;
     bekliyor_ = true;
+    girdi_etkin(false);
     mesaj(QStringLiteral("Denetleniyor…"));
+    const std::uint64_t kimlik = ++deneme_id_;
     const std::string kullanici = dogrulama::kullanici();
     std::string parola = pin_.toStdString();
-    QPointer<KilitEkrani> ben(this);
-    // PAM yanlış parolada bilerek bekletir: arayüz donmasın diye ayrı iş parçacığı
-    std::thread([ben, kullanici, parola]() mutable {
+    pin_temizle();
+    static_cast<Noktalar *>(noktalar_)->ayarla(0, 0);
+    auto paylasilan = paylasilan_;
+    // PAM yanlış parolada bilerek bekletir: arayüz donmasın diye ayrı iş parçacığı;
+    // mutex korumalı paylasilan_ ile kapanışta yarış (UAF) ve eski yanıt yarışı engellenir.
+    std::thread([paylasilan = std::move(paylasilan), kimlik, kullanici, parola = std::move(parola)]() mutable {
         const bool dogru = dogrulama::dogru_mu(kullanici, parola);
-        std::fill(parola.begin(), parola.end(), '\0');
-        // Sonuç ana iş parçacığına sıralı bağlantıyla döner (yuva adıyla: işlev nesnesi yok)
-        if (ben)
-            QMetaObject::invokeMethod(ben.data(), "dogrulandi", Qt::QueuedConnection, Q_ARG(bool, dogru));
+        if (!parola.empty())
+            ::explicit_bzero(parola.data(), parola.size());
+        const std::lock_guard<std::mutex> g(paylasilan->kilit);
+        if (paylasilan->hedef)
+            QMetaObject::invokeMethod(paylasilan->hedef, "dogrulandi", Qt::QueuedConnection,
+                                      Q_ARG(quint64, static_cast<quint64>(kimlik)), Q_ARG(bool, dogru));
     }).detach();
 }
 
-void KilitEkrani::dogrulandi(bool dogru)
+void KilitEkrani::dogrulandi(quint64 deneme_id, bool dogru)
 {
+    if (!kilitli_ || deneme_id != deneme_id_)
+        return;
     bekliyor_ = false;
     if (dogru) {
         gunluk(QStringLiteral("PARDUSM-KILIT açıldı"));
@@ -378,35 +442,37 @@ void KilitEkrani::dogrulandi(bool dogru)
         return;
     }
     ++hata_;
-    pin_.clear();
-    parola_->clear();
+    pin_temizle();
     salla();
     gunluk(QStringLiteral("PARDUSM-KILIT yanlış parola (%1. deneme)").arg(hata_));
     if (hata_ >= 3) {
         // 5, 10, 20 … sn; en çok 5 dk
         ceza_sn_ = std::min(300, 5 << std::min(hata_ - 3, 6));
-        ceza_adim();
+        girdi_etkin(false);
+        mesaj(QStringLiteral("Çok fazla yanlış deneme: %1 sn bekleyin").arg(ceza_sn_), true);
         ceza_zamani_.start();
     } else {
+        girdi_etkin(true);
         mesaj(harf_ ? QStringLiteral("Yanlış parola") : QStringLiteral("Yanlış PIN"), true);
+        if (harf_)
+            parola_->setFocus();
     }
 }
 
 void KilitEkrani::ceza_adim()
 {
+    if (ceza_sn_ > 0)
+        --ceza_sn_;
     if (ceza_sn_ <= 0) {
+        ceza_sn_ = 0;
         ceza_zamani_.stop();
-        mesaj(QStringLiteral("PIN'inizi girin"));
+        girdi_etkin(!bekliyor_);
+        mesaj(harf_ ? QStringLiteral("Parolanızı yazın") : QStringLiteral("PIN'inizi girin"));
+        if (harf_ && !bekliyor_)
+            parola_->setFocus();
         return;
     }
     mesaj(QStringLiteral("Çok fazla yanlış deneme: %1 sn bekleyin").arg(ceza_sn_), true);
-    tus_takimi_->setEnabled(false);
-    --ceza_sn_;
-    if (ceza_sn_ == 0)
-        QTimer::singleShot(1000, this, [this] {
-            tus_takimi_->setEnabled(true);
-            ceza_adim();
-        });
 }
 
 void KilitEkrani::salla()
@@ -420,16 +486,20 @@ void KilitEkrani::salla()
 void KilitEkrani::harf_kipi(bool acik)
 {
     harf_ = acik;
-    pin_.clear();
+    pin_temizle();
     static_cast<Noktalar *>(noktalar_)->ayarla(0, 0);
     tus_takimi_->setVisible(!acik);
     noktalar_->setVisible(!acik);
     parola_->setVisible(acik);
-    if (acik)
+    if (harf_etiket_)
+        harf_etiket_->setText(QStringLiteral("<a href='#' style='color:#C3EAF1; text-decoration:none'>%1</a>")
+                                  .arg(acik ? QStringLiteral("PIN tuşları") : QStringLiteral("Harfli parola")));
+    if (acik && ceza_sn_ == 0 && !bekliyor_)
         parola_->setFocus();
-    else
+    else if (!acik)
         setFocus();
-    mesaj(acik ? QStringLiteral("Parolanızı yazın") : QStringLiteral("PIN'inizi girin"));
+    if (ceza_sn_ == 0 && !bekliyor_)
+        mesaj(acik ? QStringLiteral("Parolanızı yazın") : QStringLiteral("PIN'inizi girin"));
 }
 
 void KilitEkrani::saati_yaz()
@@ -478,6 +548,15 @@ void KilitEkrani::resizeEvent(QResizeEvent *olay)
     saat_->setFont(fs);
     if (auto *d = qobject_cast<QVBoxLayout *>(layout()))
         d->setContentsMargins(24, std::max(40, height() * 11 / 100), 24, std::max(24, height() * 4 / 100));
+}
+
+void KilitEkrani::closeEvent(QCloseEvent *olay)
+{
+    if (kilitli_) {
+        olay->ignore();
+        return;
+    }
+    QWidget::closeEvent(olay);
 }
 
 void KilitEkrani::paintEvent(QPaintEvent *)

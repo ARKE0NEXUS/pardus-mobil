@@ -33,8 +33,11 @@ else
     adim qemu-test bash "$KOK/scripts/qemu-test.sh" --degerlendir "$CIKTI/test-seri.log"
     # Aynı kabuk büyük yatay dokunmatik ekranda (akıllı tahta / tablet): ayrı, kısa açılış
     adim tahta bash "$KOK/scripts/qemu-tahta.sh"
-    # Ekranlar videoda kullanılır: sahibini sudo'yu çağıran kullanıcı yap
-    [ -n "${SUDO_UID:-}" ] && chown -R "$SUDO_UID:$SUDO_GID" "$KOK/tanitim/ekranlar" 2>/dev/null
 fi
 adim turkce bash "$KOK/scripts/turkce-denetle.sh" "$IMAJ"
+if [ -n "${SUDO_UID:-}" ]; then
+    chown -R "$SUDO_UID:$SUDO_GID" "$KOK/tanitim/ekranlar" \
+        "$CIKTI/ekran-ara" 2>/dev/null || true
+    chown "$SUDO_UID:$SUDO_GID" "$CIKTI"/*.log "$CIKTI/parola-test.txt" 2>/dev/null || true
+fi
 exit $SONUC

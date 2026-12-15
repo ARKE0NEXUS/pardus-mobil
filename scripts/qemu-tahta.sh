@@ -54,11 +54,11 @@ fi
     -device virtserialport,chardev=qga0,name=org.qemu.guest_agent.0 \
     -serial file:"$GUNLUK" -qmp unix:"$SOKET",server,nowait -nodefaults &
 QEMU_PID=$!
-trap 'kill $QEMU_PID 2>/dev/null || true; rm -rf "$IS"' EXIT
+trap 'kill $QEMU_PID 2>/dev/null || true; sleep 1; kill -9 $QEMU_PID 2>/dev/null || true; rm -rf "$IS"' EXIT
 
 echo "QEMU (${GEN}x${YUK}) başladı (pid $QEMU_PID); sistemin açılması bekleniyor…"
 BASLA=$(date +%s)
-until grep -aq 'PARDUSM-DURUM' "$GUNLUK"; do
+until grep -aq 'PARDUSM-DURUM .*PARDUSM-DURUM-SON' "$GUNLUK" || grep -aq 'PARDUSM-DURUM .*basarisiz=' "$GUNLUK"; do
     kill -0 "$QEMU_PID" 2>/dev/null || { echo "HATA: QEMU kapandı"; tail -n 30 "$GUNLUK"; exit 1; }
     [ $(( $(date +%s) - BASLA )) -lt "$SURE" ] || { echo "HATA: zaman aşımı"; exit 1; }
     sleep 5

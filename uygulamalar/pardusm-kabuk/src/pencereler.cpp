@@ -7,6 +7,7 @@
 #include <QSocketNotifier>
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <wayland-client.h>
@@ -65,15 +66,54 @@ Pencereler::~Pencereler()
 
 void Pencereler::oku()
 {
-    if (wl_display_dispatch(ekran_) == -1) {
+    if (!ekran_)
+        return;
+    while (wl_display_prepare_read(ekran_) != 0) {
+        if (wl_display_dispatch_pending(ekran_) == -1) {
+            gunluk(QStringLiteral("PARDUSM-PENCERELER uyarı: Wayland bağlantısı koptu"));
+            bildirici_->setEnabled(false);
+            for (auto &[nesne, t] : tutamaclar_) {
+                liste_.kaldir(t.kimlik);
+                zwlr_foreign_toplevel_handle_v1_destroy(nesne);
+            }
+            tutamaclar_.clear();
+            yonetici_ = nullptr;
+            Q_EMIT degisti();
+            return;
+        }
+    }
+    if (wl_display_flush(ekran_) == -1 && errno != EAGAIN) {
+        wl_display_cancel_read(ekran_);
+        gunluk(QStringLiteral("PARDUSM-PENCERELER uyarı: Wayland yazma hatası"));
+        bildirici_->setEnabled(false);
+        for (auto &[nesne, t] : tutamaclar_) {
+            liste_.kaldir(t.kimlik);
+            zwlr_foreign_toplevel_handle_v1_destroy(nesne);
+        }
+        tutamaclar_.clear();
+        yonetici_ = nullptr;
+        Q_EMIT degisti();
+        return;
+    }
+    if (wl_display_read_events(ekran_) == -1 || wl_display_dispatch_pending(ekran_) == -1) {
         gunluk(QStringLiteral("PARDUSM-PENCERELER uyarı: Wayland bağlantısı koptu"));
         bildirici_->setEnabled(false);
+        for (auto &[nesne, t] : tutamaclar_) {
+            liste_.kaldir(t.kimlik);
+            zwlr_foreign_toplevel_handle_v1_destroy(nesne);
+        }
+        tutamaclar_.clear();
+        yonetici_ = nullptr;
+        Q_EMIT degisti();
     }
 }
 
 void Pencereler::gonder()
 {
-    wl_display_flush(ekran_);
+    if (!ekran_)
+        return;
+    if (wl_display_flush(ekran_) == -1 && errno != EAGAIN)
+        gunluk(QStringLiteral("PARDUSM-PENCERELER uyarı: Wayland flush başarısız"));
     wl_display_dispatch_pending(ekran_);
 }
 
@@ -146,8 +186,14 @@ void Pencereler::yeni_pencere(void *veri, zwlr_foreign_toplevel_manager_v1 *, zw
 void Pencereler::yonetici_bitti(void *veri, zwlr_foreign_toplevel_manager_v1 *)
 {
     auto *self = static_cast<Pencereler *>(veri);
+    for (auto &[nesne, t] : self->tutamaclar_) {
+        self->liste_.kaldir(t.kimlik);
+        zwlr_foreign_toplevel_handle_v1_destroy(nesne);
+    }
+    self->tutamaclar_.clear();
     zwlr_foreign_toplevel_manager_v1_destroy(self->yonetici_);
     self->yonetici_ = nullptr;
+    Q_EMIT self->degisti();
 }
 
 void Pencereler::baslik(void *veri, zwlr_foreign_toplevel_handle_v1 *h, const char *b)

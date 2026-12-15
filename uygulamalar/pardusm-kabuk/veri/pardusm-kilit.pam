@@ -1,3 +1,7 @@
 # Pardus Mobil kilit ekranı (pardusm-kabuk --kilit): oturum kullanıcısının kendi parolası
+# Yeniden başlatmayla sıfırlanamayan kaba kuvvet koruması (5 yanlış -> 5 dk bekleme)
+auth required pam_faillock.so preauth silent deny=5 fail_interval=900 unlock_time=300
 @include common-auth
+auth [default=die] pam_faillock.so authfail deny=5 fail_interval=900 unlock_time=300
+auth sufficient pam_faillock.so authsucc deny=5 fail_interval=900 unlock_time=300
 @include common-account

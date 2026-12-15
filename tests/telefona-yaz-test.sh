@@ -13,16 +13,27 @@ mkdir -p "$T/bin" "$T/cikti"
 cat > "$T/bin/fastboot" <<'SAHTE'
 #!/bin/bash
 # Sahte fastboot: davranış ortam değişkenleriyle belirlenir
-case "$1" in
+SERI_ARG=()
+if [ "${1:-}" = "-s" ]; then
+    SERI_ARG=(-s "${2:-}")
+    shift 2
+fi
+case "${1:-}" in
     devices) for ((i = 0; i < ${SAHTE_CIHAZ:-1}; i++)); do printf 'SERI%s\tfastboot\n' "$i"; done ;;
     getvar)
-        case "$2" in
+        case "${2:-}" in
             product) echo "product: ${SAHTE_URUN:-enchilada}" >&2 ;;
             unlocked) echo "unlocked: ${SAHTE_KILIT:-yes}" >&2 ;;
             slot-count) [ -n "${SAHTE_YUVA:-}" ] && echo "slot-count: $SAHTE_YUVA" >&2 ;;
         esac
         echo "Finished. Total time: 0.001s" >&2 ;;
-    *) echo "$*" >> "$SAHTE_GUNLUK" ;;
+    flash)
+        [ "$#" -eq 3 ] || { echo "ARG_BOLUNME($#): $*" >> "$SAHTE_GUNLUK"; exit 1; }
+        echo "${SERI_ARG[*]} $*" >> "$SAHTE_GUNLUK" ;;
+    -S)
+        [ "$#" -eq 5 ] || { echo "ARG_BOLUNME($#): $*" >> "$SAHTE_GUNLUK"; exit 1; }
+        echo "${SERI_ARG[*]} $*" >> "$SAHTE_GUNLUK" ;;
+    *) echo "${SERI_ARG[*]} $*" >> "$SAHTE_GUNLUK" ;;
 esac
 SAHTE
 chmod +x "$T/bin/fastboot"
@@ -74,13 +85,37 @@ dogrula "onaysız hiçbir şey yazılmaz" yazilmadi
 # Doğru onay, A/B'li OnePlus 6
 ONAY="enchilada" calistir SAHTE_URUN=enchilada SAHTE_YUVA=2
 dogrula "doğru onayla başarılı" kod 0
-dogrula "komut sırası doğru" diff <(printf '%s\n' "--set-active=a" "flash boot $T/cikti/pardusm-sdm845-boot-enchilada.img" \
-    "erase userdata" "-S 100M flash userdata $T/cikti/pardusm-sdm845-rootfs.simg" "erase dtbo" "reboot") "$T/gunluk"
+dogrula "komut sırası ve seri kilidi doğru" diff <(printf '%s\n' \
+    "-s SERI0 --set-active=a" \
+    "-s SERI0 flash boot $T/cikti/pardusm-sdm845-boot-enchilada.img" \
+    "-s SERI0 erase userdata" \
+    "-s SERI0 -S 100M flash userdata $T/cikti/pardusm-sdm845-rootfs.simg" \
+    "-s SERI0 erase dtbo" \
+    "-s SERI0 reboot") "$T/gunluk"
 
 # Poco F1: A/B yok, varsayılan tianma
 ONAY="beryllium-tianma" calistir SAHTE_URUN=beryllium
 dogrula "Poco F1'de tianma imajı yazılır" grep -q "boot-beryllium-tianma.img" "$T/gunluk"
 dogrula "A/B'siz cihazda set-active yok" bash -c '! grep -q set-active "$1"' _ "$T/gunluk"
+
+# Boşluklu yol: tırnaklama bozulursa fastboot argümanı bölünür (imaj bozulmadan önce kopyalanır)
+mkdir -p "$T/bosluklu yol"
+cp "$T/cikti"/* "$T/bosluklu yol/"
+: > "$T/gunluk"
+env PATH="$T/bin:$PATH" SAHTE_GUNLUK="$T/gunluk" SAHTE_URUN=enchilada \
+    bash "$KOK/scripts/telefona-yaz.sh" --cikti "$T/bosluklu yol" < <(printf 'enchilada\n') > "$T/cikis" 2>&1
+echo $? > "$T/kod"
+dogrula "boşluklu yolda başarılı" kod 0
+dogrula "boşluklu yolda argüman bölünmedi" grep -qF -- "-s SERI0 flash boot $T/bosluklu yol/pardusm-sdm845-boot-enchilada.img" "$T/gunluk"
+
+# Eksik SHA256SUMS
+rm -f "$T/bosluklu yol/SHA256SUMS"
+: > "$T/gunluk"
+env PATH="$T/bin:$PATH" SAHTE_GUNLUK="$T/gunluk" SAHTE_URUN=enchilada \
+    bash "$KOK/scripts/telefona-yaz.sh" --cikti "$T/bosluklu yol" < <(printf 'enchilada\n') > "$T/cikis" 2>&1
+echo $? > "$T/kod"
+dogrula "eksik SHA256SUMS reddedilir" kod 1
+dogrula "eksik SHA256SUMS'ta yazılmaz" yazilmadi
 
 # Bozuk imaj
 echo "bozuk" >> "$T/cikti/pardusm-sdm845-rootfs.simg"

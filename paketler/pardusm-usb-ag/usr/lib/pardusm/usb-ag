@@ -13,8 +13,7 @@ baslat() {
         echo "usb-ag: USB aygıt denetleyicisi (UDC) yok, atlanıyor."
         exit 0
     fi
-    modprobe libcomposite 2>/dev/null || true
-    mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+    [ -d /sys/kernel/config/usb_gadget ] || modprobe libcomposite 2>/dev/null || true
     [ -d "$G" ] && durdur
 
     mkdir -p "$G"
@@ -26,7 +25,8 @@ baslat() {
     mkdir -p "$G/strings/0x409"
     echo "Pardus"       > "$G/strings/0x409/manufacturer"
     echo "Pardus Mobil" > "$G/strings/0x409/product"
-    seri=$(cut -c1-16 /etc/machine-id 2>/dev/null || echo pardusm)
+    # Gizli machine-id donanım takibi için sızmasın diye açılış başına rastgele seri no
+    seri=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' || echo pardusm)
     echo "$seri"        > "$G/strings/0x409/serialnumber"
 
     mkdir -p "$G/functions/ncm.usb0"

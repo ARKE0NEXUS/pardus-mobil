@@ -234,7 +234,12 @@ pub fn pin_denetle(pin: &str) -> Result<(), &'static str> {
 /// Yardımcıyı pkexec ile çalıştırır; gizli bilgiler komut satırında değil
 /// standart girdiden, satır satır gider (işlem listesinde görünmesin).
 fn yetkili_girdiyle(islem: &str, satirlar: &[&str]) -> Result<(), String> {
-    let mut surec = Command::new("pkexec")
+    for satir in satirlar {
+        if satir.contains(['\n', '\r']) {
+            return Err("girdi satır sonu karakteri içeremez".into());
+        }
+    }
+    let mut surec = Command::new("/usr/bin/pkexec")
         .arg(YARDIMCI)
         .arg(islem)
         .stdin(Stdio::piped())
@@ -244,14 +249,27 @@ fn yetkili_girdiyle(islem: &str, satirlar: &[&str]) -> Result<(), String> {
         .map_err(|e| format!("pkexec çalıştırılamadı: {e}"))?;
     if let Some(mut girdi) = surec.stdin.take() {
         for satir in satirlar {
-            writeln!(girdi, "{satir}").map_err(|e| e.to_string())?;
+            if let Err(e) = writeln!(girdi, "{satir}") {
+                if e.kind() == std::io::ErrorKind::BrokenPipe {
+                    break;
+                }
+                let _ = surec.wait();
+                return Err(e.to_string());
+            }
         }
     }
     let cikti = surec.wait_with_output().map_err(|e| e.to_string())?;
     match cikti.status.code() {
         Some(0) => Ok(()),
         Some(126) | Some(127) => Err("yetki verilmedi".into()),
-        _ => Err(String::from_utf8_lossy(&cikti.stderr).trim().to_string()),
+        _ => {
+            let ileti = String::from_utf8_lossy(&cikti.stderr).trim().to_string();
+            Err(if ileti.is_empty() {
+                "işlem tamamlanamadı".into()
+            } else {
+                ileti
+            })
+        }
     }
 }
 
@@ -322,6 +340,9 @@ pub fn disk_anahtarini_yenile(parola: String) -> Result<(), String> {
 }
 
 pub fn disk_parolasini_degistir(eski: String, yeni: String) -> Result<(), String> {
+    if eski.is_empty() {
+        return Err("Şimdiki disk parolası boş".into());
+    }
     disk_parolasi_denetle(&yeni).map_err(str::to_string)?;
     yetkili_girdiyle("disk-parolasi-degistir", &[&eski, &yeni])
 }

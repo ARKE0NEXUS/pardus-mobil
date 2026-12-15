@@ -40,7 +40,7 @@ jobs:
       - name: Araçlar
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap curl ca-certificates dpkg-dev file
+          sudo apt-get install -y --no-install-recommends mmdebstrap gpgv curl ca-certificates dpkg-dev file
       - name: Pardus 25 chroot'unda derle ve paketle (uygulamalar/*)
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
@@ -112,7 +112,8 @@ jobs:
         if: always() && (inputs.cihaz == 'qemu' || inputs.cihaz == 'qemu-amd64') && inputs.video
         run: |
           # Pardus 25 duvar kâğıdı (renkler ve arka plan) doğrudan Pardus deposundan
-          F=$(zcat "/srv/pardusm/indeks/${PARDUSM_MIMARI}/yirmibes-main.gz" | awk '$0=="Package: pardus-wallpaper-25-0"{f=1} f&&/^Filename:/{print $2; exit}')
+          F=$(zcat "/srv/pardusm/indeks/${PARDUSM_MIMARI}/yirmibes-main.gz" | awk '$0=="Package: pardus-wallpaper-25-0"{f=1} f&&/^Filename:/{print $2; f=0}')
+          [ -n "$F" ] || { echo "duvar kağıdı bulunamadı"; exit 1; }
           curl -fsSL "https://depopardus.itu.edu.tr/pardus/$F" -o /tmp/duvar.deb && dpkg-deb -x /tmp/duvar.deb /tmp/duvar
           export PARDUSM_DUVAR=/tmp/duvar/usr/share/backgrounds/pardus25-0_default-dark.svg
           python3 tanitim/video.py

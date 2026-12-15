@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
-#include <cstdlib>
 #include <optional>
 
 namespace kabuk::yol {
@@ -67,7 +67,15 @@ public:
                 i_ = j;
             }
         }
-        return std::strtod(d_.substr(bas, i_ - bas).c_str(), nullptr);
+        // Yerelden (LC_NUMERIC=tr_TR.UTF-8) bağımsız ondalık ayrıştırma (std::from_chars '+' almaz)
+        const std::size_t say_bas = d_[bas] == '+' ? bas + 1 : bas;
+        double deger = 0.0;
+        const auto [son, hata] = std::from_chars(d_.data() + say_bas, d_.data() + i_, deger);
+        if (hata != std::errc{} || son != d_.data() + i_) {
+            i_ = bas;
+            return std::nullopt;
+        }
+        return deger;
     }
 
     // Yay bayrağı: tek '0' ya da '1' (ayraçsız yazılabilir: "a3 3 0 1 1-6 0")

@@ -110,7 +110,7 @@ komut = [
 print("  QEMU:", " ".join(komut), flush=True)
 
 ana_fd, alt_fd = pty.openpty()
-proc = subprocess.Popen(komut, stdin=alt_fd, stdout=alt_fd, stderr=subprocess.PIPE)
+proc = subprocess.Popen(komut, stdin=alt_fd, stdout=alt_fd, stderr=subprocess.DEVNULL)
 os.close(alt_fd)
 
 gunluk = open(gunluk_yolu, "wb")
@@ -142,7 +142,11 @@ def bekle(desen, zaman_asimi):
 
 
 def gonder(metin):
-    os.write(ana_fd, metin.encode("utf-8"))
+    # 16550A seri UART 16 baytlık FIFO taşmasın diye küçük parçalarla gönder
+    veri = metin.encode("utf-8")
+    for i in range(0, len(veri), 16):
+        os.write(ana_fd, veri[i:i + 16])
+        time.sleep(0.03)
 
 
 try:
@@ -162,27 +166,34 @@ try:
 
     # İlk açılış genişletmesi ve grafik oturumun yerleşmesi için bekle, sonra denetle
     tampon = ""
-    denetim = (
-        "for i in $(seq 1 30); do [ -f /var/lib/pardusm/genisletildi ] && break; sleep 2; done; "
-        "for i in $(seq 1 20); do systemctl is-active -q phosh.service pardusm-kabuk.service && break; sleep 2; done; "
-        f"echo '{pin}' | sudo -S /usr/sbin/pardusm-uefi-guncelle >/tmp/uefi-gunc.log 2>&1; GUNC_KOD=$?; "
-        "printf '%s-%s ' UEFI RAPOR; "
-        "printf 'mimari=%s ' \"$(uname -m)\"; "
-        "printf 'efi=%s ' \"$(test -d /sys/firmware/efi && echo evet || echo hayir)\"; "
-        "printf 'esp=%s ' \"$(findmnt -no FSTYPE /boot/efi 2>/dev/null || echo yok)\"; "
-        "printf 'genislet=%s ' \"$(test -f /var/lib/pardusm/genisletildi && echo evet || echo hayir)\"; "
-        "printf 'kok_gb=%s ' \"$(df -BG --output=size / | tail -n1 | tr -dc 0-9)\"; "
-        "printf 'cihaz=%s ' \"$(sed -n 's/^PARDUSM_CIHAZ=//p' /etc/pardusm-release 2>/dev/null || echo yok)\"; "
-        "printf 'duvar=%s ' \"$(systemctl is-active nftables.service 2>/dev/null || echo yok)\"; "
-        "printf 'ag=%s ' \"$(systemctl is-active NetworkManager.service 2>/dev/null || echo yok)\"; "
-        "printf 'oturum=%s ' \"$(systemctl is-active phosh.service pardusm-kabuk.service 2>/dev/null | grep -m1 '^active$' || echo yok)\"; "
-        "printf 'gunc=%s ' \"$GUNC_KOD\"; "
-        "printf 'onceki=%s ' \"$(test -f /boot/efi/loader/entries/pardusm-onceki.conf && test -f /boot/efi/pardusm/vmlinuz.onceki && echo evet || echo hayir)\"; "
-        "printf '%s-%s\\n' UEFI RAPOR-SON\n"
-    )
-    gonder(denetim)
+    betik = "\n".join([
+        "cat <<'T' > /tmp/uefi-t.sh",
+        "#!/bin/sh",
+        "for i in $(seq 1 30); do [ -f /var/lib/pardusm/genisletildi ] && break; sleep 2; done",
+        "for i in $(seq 1 20); do systemctl is-active -q phosh.service || systemctl is-active -q pardusm-kabuk.service && break; sleep 2; done",
+        f"echo '{pin}' | sudo -S /usr/sbin/pardusm-uefi-guncelle >/tmp/uefi-gunc.log 2>&1; GUNC_KOD=$?",
+        "printf '%s-%s ' UEFI RAPOR",
+        "printf 'mimari=%s ' \"$(uname -m)\"",
+        "printf 'efi=%s ' \"$(test -d /sys/firmware/efi && echo evet || echo hayir)\"",
+        "printf 'esp=%s ' \"$(findmnt -no FSTYPE /boot/efi 2>/dev/null || echo yok)\"",
+        "printf 'genislet=%s ' \"$(test -f /var/lib/pardusm/genisletildi && echo evet || echo hayir)\"",
+        "printf 'kok_gb=%s ' \"$(df -BG --output=size / | tail -n1 | tr -dc 0-9)\"",
+        "printf 'cihaz=%s ' \"$(sed -n 's/^PARDUSM_CIHAZ=//p' /etc/pardusm-release 2>/dev/null || echo yok)\"",
+        "printf 'duvar=%s ' \"$(systemctl is-active pardusm-guvenlik-duvari.service 2>/dev/null || echo yok)\"",
+        "printf 'duvar_tablo=%s ' \"$(echo '" + pin + "' | sudo -S nft list table inet pardusm >/dev/null 2>&1 && echo var || echo yok)\"",
+        "printf 'ag=%s ' \"$(systemctl is-active NetworkManager.service 2>/dev/null || echo yok)\"",
+        "printf 'oturum=%s ' \"$(systemctl is-active phosh.service pardusm-kabuk.service 2>/dev/null | grep -m1 '^active$' || echo yok)\"",
+        "printf 'gunc=%s ' \"$GUNC_KOD\"",
+        "printf 'onceki=%s ' \"$(test -f /boot/efi/loader/entries/pardusm-onceki.conf && test -f /boot/efi/pardusm/vmlinuz.onceki && echo evet || echo hayir)\"",
+        "printf '%s-%s\\n' UEFI RAPOR-SON",
+        "T",
+        "sh /tmp/uefi-t.sh",
+        "",
+    ])
+    gonder(betik)
     if not bekle(r"UEFI-RAPOR .*? UEFI-RAPOR-SON", 150):
-        raise RuntimeError("UEFI-RAPOR satırı gelmedi")
+        son = "\n".join(tampon.splitlines()[-30:])
+        raise RuntimeError(f"UEFI-RAPOR satırı gelmedi. Son konsol:\n{son}")
 
     m = re.search(r"UEFI-RAPOR (.*?) UEFI-RAPOR-SON", tampon, re.S)
     temiz = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", m.group(1)).replace("\r", " ")
@@ -204,6 +215,7 @@ try:
         "genislet": "evet",
         "cihaz": "amd64-uefi",
         "duvar": "active",
+        "duvar_tablo": "var",
         "ag": "active",
         "oturum": "active",
         "gunc": "0",

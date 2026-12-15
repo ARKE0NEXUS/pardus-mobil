@@ -9,6 +9,7 @@ set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
 source "$KOK/config/pardusm.conf"
+MIMARI="${PARDUSM_MIMARI:-$MIMARI}"
 export GNUPGHOME="$PARDUSM_VERI/gpg"
 REPREPRO=(reprepro --confdir "$KOK/depo/conf" --dbdir "$PARDUSM_VERI/depo/db" --outdir "$PARDUSM_VERI/depo/www")
 command -v gpgv >/dev/null || { echo "gpgv yok"; exit 1; }
@@ -19,7 +20,7 @@ GECICI=$(mktemp -d); trap 'rm -rf "$GECICI"' EXIT
 # zinciriyle doğrulayıp depoya ekler. Kapatmak için PARDUSM_KAYNAK_AL=0.
 kaynak_al() { # dizin url dal bilesen kaynak-ad surum
     local d="$1" url="$2" dal="$3" bil="$4" ad="$5" sv="$6" yol beklenen dizin sha boyut dosya
-    if "${REPREPRO[@]}" -A source list "$PARDUSM_DEPO_DALI" "$ad" | grep -qF " $sv"; then
+    if "${REPREPRO[@]}" -A source list "$PARDUSM_DEPO_DALI" "$ad" | awk -v v="$sv" '$NF==v{ok=1} END{exit !ok}'; then
         echo "   kaynak $ad $sv zaten depoda"; return 0
     fi
     if [ ! -f "$d/Sources" ]; then
@@ -43,6 +44,9 @@ kaynak_al() { # dizin url dal bilesen kaynak-ad surum
     [ -n "$dizin" ] || { echo "HATA: kaynak $ad $sv Sources içinde yok"; return 1; }
     mkdir -p "$d/k"
     while read -r sha boyut dosya; do
+        case "$dosya" in
+            ""|*/*|*..* ) echo "HATA: güvensiz kaynak dosya adı: $dosya"; return 1 ;;
+        esac
         echo "   kaynak indiriliyor: $dosya ($((boyut / 1024 / 1024)) MB)"
         curl -fsSL "$url/$dizin/$dosya" -o "$d/k/$dosya"
         echo "$sha  $d/k/$dosya" | sha256sum -c --quiet - || { echo "HATA: $dosya sağlaması tutmadı"; return 1; }
@@ -68,11 +72,19 @@ cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILES
     gpg --batch --with-colons --show-keys "$ANAHTAR" 2>/dev/null | grep -q "^fpr:::::::::$PARMAK:" \
         || { echo "HATA: $ANAHTAR beklenen parmak izini ($PARMAK) içermiyor"; exit 1; }
 
-    D="$GECICI/$KAYNAK-$DAL"; mkdir -p "$D"
+    D="$GECICI/$KAYNAK-$DAL-$BILESEN"; mkdir -p "$D"
     if [ ! -f "$D/Packages" ]; then
         curl -fsSL "$URL/dists/$DAL/InRelease" -o "$D/InRelease"
-        gpgv --keyring "$ANAHTAR" --output "$D/Release" "$D/InRelease" 2>/dev/null \
+        gpgv --keyring "$ANAHTAR" --status-fd 3 --output "$D/Release" "$D/InRelease" 3>"$D/gpg.status" 2>/dev/null \
             || { echo "HATA: $KAYNAK InRelease imzası geçersiz"; exit 1; }
+        awk -v p="$PARMAK" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==p || $12==p){ok=1} END{exit !ok}' "$D/gpg.status" \
+            || { echo "HATA: $KAYNAK InRelease beklenen anahtarla ($PARMAK) imzalanmamış"; exit 1; }
+        awk -v d="$DAL" '/^(Suite|Codename): /{if($2==d)ok=1} END{exit !ok}' "$D/Release" \
+            || { echo "HATA: $KAYNAK Release dalı ($DAL) uyuşmuyor"; exit 1; }
+        VU=$(awk -F': ' '/^Valid-Until: /{print $2; exit}' "$D/Release")
+        if [ -n "$VU" ] && [ "$(date -u -d "$VU" +%s 2>/dev/null || echo 0)" -lt "$(date -u +%s)" ]; then
+            echo "HATA: $KAYNAK Release süresi dolmuş ($VU)"; exit 1
+        fi
         YOL="$BILESEN/binary-$MIMARI/Packages.gz"
         BEKLENEN=$(awk -v y="$YOL" '/^SHA256:/{s=1;next} /^[^ ]/{s=0} s&&$3==y{print $1}' "$D/Release")
         [ -n "$BEKLENEN" ] || { echo "HATA: Release içinde $YOL yok"; exit 1; }
@@ -81,17 +93,24 @@ cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILES
         zcat "$D/Packages.gz" > "$D/Packages"
     fi
 
-    # Paketin en yüksek sürümünü seç (Source alanı: "ad" ya da "ad (sürüm)")
-    read -r SURUM_NO DOSYA SHA KAYNAK_AD KAYNAK_SURUM < <(awk -v p="$PAKET" '
+    # Paketin en yüksek sürümünü seç (dpkg --compare-versions ile gerçek Debian sürüm sırası)
+    mapfile -t ADAYLAR < <(awk -v p="$PAKET" '
         $0=="Package: "p{f=1;v="";fn="";sh="";sa="";sv="";next}
         f&&/^Version: /{v=$2} f&&/^Filename: /{fn=$2} f&&/^SHA256: /{sh=$2}
         f&&/^Source: /{sa=$2; sv=$3; gsub(/[()]/,"",sv)}
         f&&/^$/{if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv; f=0}
-        END{if(f){if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv}}' "$D/Packages" | awk -v s="${SABIT:-}" 's=="" || $1==s' | sort -V | tail -n1)
+        END{if(f){if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv}}' "$D/Packages" | awk -v s="${SABIT:-}" 's=="" || $1==s')
+    SURUM_NO="" DOSYA="" SHA="" KAYNAK_AD="" KAYNAK_SURUM=""
+    for satir in "${ADAYLAR[@]}"; do
+        read -r av af ash asa asv <<< "$satir"
+        if [ -z "$SURUM_NO" ] || dpkg --compare-versions "$av" gt "$SURUM_NO"; then
+            SURUM_NO="$av"; DOSYA="$af"; SHA="$ash"; KAYNAK_AD="$asa"; KAYNAK_SURUM="$asv"
+        fi
+    done
     [ -n "${DOSYA:-}" ] || { echo "HATA: $PAKET ${SABIT:+$SABIT }$KAYNAK deposunda yok"; exit 1; }
 
     # -T deb: aynı adlı kaynak paket kaydı (…|source: ad sürüm) ikiliyi "var" göstermesin
-    if "${REPREPRO[@]}" -T deb list "$PARDUSM_DEPO_DALI" "$PAKET" | grep -qF " $SURUM_NO"; then
+    if "${REPREPRO[@]}" -T deb list "$PARDUSM_DEPO_DALI" "$PAKET" | awk -v v="$SURUM_NO" '$NF==v{ok=1} END{exit !ok}'; then
         echo "   $PAKET $SURUM_NO zaten depoda"
     else
         curl -fsSL "$URL/$DOSYA" -o "$GECICI/$(basename "$DOSYA")"

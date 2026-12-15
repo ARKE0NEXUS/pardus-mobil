@@ -8,6 +8,7 @@
 # parola ister ve bu servis etkileşimsizdir (CI 49523447155), bu yüzden
 # başarısızlığı uyarıdır.
 set -eu
+export LC_ALL=C
 
 kaynak=$(findmnt -no SOURCE /)
 bolum="$kaynak"
@@ -22,12 +23,19 @@ case "$kaynak" in
         ;;
 esac
 
+TAMAM=1
 # GPT disk imajlarında (ör. amd64-uefi USB/SSD): önce kök bölümü diskin sonuna büyüt
 if command -v growpart >/dev/null 2>&1 && [ -b "$bolum" ]; then
     ust=$(lsblk -no PKNAME "$bolum" 2>/dev/null | head -n1)
     no=$(lsblk -no PARTN "$bolum" 2>/dev/null | head -n1)
     if [ -n "$ust" ] && [ -n "$no" ]; then
-        growpart "/dev/$ust" "$no" >/dev/null 2>&1 || [ $? -eq 1 ] || true
+        gk=0
+        growpart "/dev/$ust" "$no" >/dev/null 2>&1 || gk=$?
+        # 0 = büyüdü, 1 = zaten en büyük boyda, >1 = gerçek hata
+        if [ "$gk" -gt 1 ]; then
+            echo "pardusm-genislet: uyarı: growpart /dev/$ust $no başarısız (kod $gk)" >&2
+            TAMAM=0
+        fi
     fi
 fi
 
@@ -40,13 +48,17 @@ case "$kaynak" in
             boyut=$(printf '%s\n' "$durum" | awk '$1 == "size:" {print $2}')
             kayma=$(printf '%s\n' "$durum" | awk '$1 == "offset:" {print $2}')
             toplam=$(blockdev --getsz "$aygit")
-            if [ $((boyut + kayma)) -lt "$toplam" ]; then
-                cryptsetup resize "$ad" </dev/null \
-                    || echo "pardusm-genislet: uyarı: şifreli kap büyütülemedi (parola gerekir); dosya sistemi kabın boyutuna genişletiliyor" >&2
+            if [ -n "$boyut" ] && [ -n "$kayma" ] && [ $((boyut + kayma)) -lt "$toplam" ]; then
+                if ! cryptsetup resize "$ad" </dev/null; then
+                    echo "pardusm-genislet: uyarı: şifreli kap henüz büyütülemedi; bir sonraki açılışta tamamlanacak" >&2
+                    TAMAM=0
+                fi
             fi
         fi
         ;;
 esac
 resize2fs "$kaynak"
-mkdir -p /var/lib/pardusm
-touch /var/lib/pardusm/genisletildi
+if [ "$TAMAM" -eq 1 ]; then
+    mkdir -p /var/lib/pardusm
+    touch /var/lib/pardusm/genisletildi
+fi

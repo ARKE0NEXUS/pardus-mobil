@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <sys/stat.h>
 #include <system_error>
 #include <unistd.h>
 
@@ -84,16 +85,22 @@ bool dogru(const std::string &s)
     return s == "true";
 }
 
+bool dosya_calisir_mi(const std::string &yol)
+{
+    struct stat st{};
+    return ::stat(yol.c_str(), &st) == 0 && S_ISREG(st.st_mode) && ::access(yol.c_str(), X_OK) == 0;
+}
+
 bool calistirilabilir_mi(const std::string &ad)
 {
     if (ad.empty())
         return false;
     if (ad.find('/') != std::string::npos)
-        return ::access(ad.c_str(), X_OK) == 0;
+        return dosya_calisir_mi(ad);
     std::string yol;
     for (const auto &d : bol(ortam("PATH"), ':')) {
         yol.assign(d).append(1, '/').append(ad);
-        if (::access(yol.c_str(), X_OK) == 0)
+        if (dosya_calisir_mi(yol))
             return true;
     }
     return false;
@@ -228,13 +235,20 @@ std::vector<Uygulama> tara(const std::vector<std::string> &dizinler, const Ortam
         std::vector<fs::path> dosyalar;
         for (fs::recursive_directory_iterator i(dizin, fs::directory_options::skip_permission_denied, h), son;
              !h && i != son; i.increment(h)) {
-            if (i->path().extension() == ".desktop" && i->is_regular_file(h))
+            std::error_code eh;
+            if (i->path().extension() == ".desktop" && i->is_regular_file(eh) && !eh)
                 dosyalar.push_back(i->path());
         }
         std::sort(dosyalar.begin(), dosyalar.end());
         for (const auto &p : dosyalar) {
+            std::error_code eh;
+            const auto boy = fs::file_size(p, eh);
+            if (eh || boy > 262144)
+                continue;
             // Kimlik: dizine göre yol, '/' yerine '-'
-            std::string kimlik = fs::relative(p, dizin, h).generic_string();
+            std::string kimlik = fs::relative(p, dizin, eh).generic_string();
+            if (eh || kimlik.empty())
+                continue;
             std::replace(kimlik.begin(), kimlik.end(), '/', '-');
             if (!gorulen.insert(kimlik).second)
                 continue;

@@ -1,28 +1,19 @@
 #!/bin/bash
-# Pardus depo imza anahtarlarını pardus-archive-keyring paketinden çıkarır:
-#   $PARDUSM_VERI/anahtar/pardus.gpg   (mmdebstrap --keyring için)
-# Paket yolu Pardus indeksinden okunur (önce scripts/indeks-guncelle.sh).
-# build.sh ve uygulama-chroot-derle.sh kullanır. Dosyanın yolunu yazar.
+# Pardus depo imza anahtarını doğrular (depoda sabitli anahtar + parmak izi, ağdan
+# doğrulamasız TOFU indirme yapılmaz). Dosyanın yolunu yazar.
+# build.sh, indeks-guncelle.sh ve uygulama-chroot-derle.sh kullanır.
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
 source "$KOK/config/pardusm.conf"
 
-MIMARI="${PARDUSM_MIMARI:-$MIMARI}"
-D_DEPO="${DERLEME_AYNASI:+$DERLEME_AYNASI/pardus}"; D_DEPO="${D_DEPO:-$DEPO}"
-DIZIN_INDEKS="$PARDUSM_VERI/indeks/$MIMARI"
-[ -f "$DIZIN_INDEKS/$SURUM-main.gz" ] || DIZIN_INDEKS="$PARDUSM_VERI/indeks"
-ANAHTAR_DIZINI="$PARDUSM_VERI/anahtar"
+ANAHTAR="$KOK/depo/dis-anahtarlar/pardus.gpg"
+[ -s "$ANAHTAR" ] || { echo "HATA: Pardus depo anahtarı yok: $ANAHTAR" >&2; exit 1; }
+command -v gpg >/dev/null || { echo "HATA: gpg yok" >&2; exit 1; }
 
-if [ ! -s "$ANAHTAR_DIZINI/pardus.gpg" ]; then
-    rm -rf "$ANAHTAR_DIZINI"; mkdir -p "$ANAHTAR_DIZINI"
-    # awk'ta "exit" kullanma: zcat SIGPIPE alır, pipefail betiği durdurur
-    YOL=$(zcat "$DIZIN_INDEKS/$SURUM-main.gz" | awk '/^Package: pardus-archive-keyring$/{f=1} f&&!y&&/^Filename: /{print $2; y=1}')
-    [ -n "$YOL" ] || { echo "HATA: pardus-archive-keyring depoda bulunamadı" >&2; exit 1; }
-    curl -fsSL "$D_DEPO/$YOL" -o "$ANAHTAR_DIZINI/keyring.deb"
-    dpkg-deb -x "$ANAHTAR_DIZINI/keyring.deb" "$ANAHTAR_DIZINI/x"
-    # Tüm anahtarları tek bir dosyada birleştir
-    find "$ANAHTAR_DIZINI/x" -name '*.gpg' -type f -exec cat {} + > "$ANAHTAR_DIZINI/pardus.gpg"
-    [ -s "$ANAHTAR_DIZINI/pardus.gpg" ] || { echo "HATA: anahtar paketinde .gpg yok" >&2; exit 1; }
-fi
-echo "$ANAHTAR_DIZINI/pardus.gpg"
+FPRS=$(gpg --batch --with-colons --show-keys "$ANAHTAR" 2>/dev/null \
+    | awk -F: '$1=="pub"{p=1} $1=="sub"{p=0} p&&$1=="fpr"{print $10}')
+[ "$FPRS" = "$PARDUS_ANAHTAR_PARMAK" ] \
+    || { echo "HATA: $ANAHTAR parmak izi uyuşmuyor (beklenen: $PARDUS_ANAHTAR_PARMAK, bulunan: $FPRS)" >&2; exit 1; }
+
+echo "$ANAHTAR"

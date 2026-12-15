@@ -33,35 +33,64 @@ GucDugmesi::GucDugmesi(QObject *ebeveyn) : QObject(ebeveyn)
             ::close(fd);
             continue;
         }
+        const std::size_t sira = aygitlar_.size();
         auto *b = new QSocketNotifier(fd, QSocketNotifier::Read, this);
-        connect(b, &QSocketNotifier::activated, this, [this, fd] { oku(fd); });
-        aygitlar_.push_back({fd, b});
+        connect(b, &QSocketNotifier::activated, this, [this, sira] { oku(sira); });
+        aygitlar_.push_back({fd, b, {}});
     }
 }
 
 GucDugmesi::~GucDugmesi()
 {
-    for (const Aygit &a : aygitlar_) {
-        a.bildirici->setEnabled(false);
-        ::close(a.fd);
+    for (Aygit &a : aygitlar_) {
+        if (a.bildirici)
+            a.bildirici->setEnabled(false);
+        if (a.fd >= 0) {
+            ::close(a.fd);
+            a.fd = -1;
+        }
     }
 }
 
-void GucDugmesi::oku(int fd)
+void GucDugmesi::oku(std::size_t sira)
 {
+    if (sira >= aygitlar_.size())
+        return;
+    Aygit &a = aygitlar_[sira];
+    if (a.fd < 0)
+        return;
     input_event olay{};
     for (;;) {
-        const ssize_t n = ::read(fd, &olay, sizeof olay);
+        const ssize_t n = ::read(a.fd, &olay, sizeof olay);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK)
+                break;
+            // Aygıt söküldü (ENODEV vb.): bildiriciyi kapatıp sonsuz döngüyü önle
+            a.bildirici->setEnabled(false);
+            ::close(a.fd);
+            a.fd = -1;
+            a.basili.invalidate();
+            break;
+        }
+        if (n == 0) {
+            a.bildirici->setEnabled(false);
+            ::close(a.fd);
+            a.fd = -1;
+            a.basili.invalidate();
+            break;
+        }
         if (n != static_cast<ssize_t>(sizeof olay))
-            break;  // EAGAIN: okunacak olay kalmadı
+            break;
         if (olay.type != EV_KEY || olay.code != KEY_POWER)
             continue;
         if (olay.value == 1) {
-            basili_.start();
+            a.basili.start();
             Q_EMIT basildi();
-        } else if (olay.value == 0 && basili_.isValid()) {
-            Q_EMIT birakildi(basili_.elapsed());
-            basili_.invalidate();
+        } else if (olay.value == 0 && a.basili.isValid()) {
+            Q_EMIT birakildi(a.basili.elapsed());
+            a.basili.invalidate();
         }
     }
 }

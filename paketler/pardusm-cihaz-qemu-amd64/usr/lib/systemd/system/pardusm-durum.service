@@ -1,11 +1,38 @@
 [Unit]
 Description=Pardus Mobil: açılış durum raporu (seri konsol, x86_64 QEMU)
-After=graphical.target phosh.service pardusm-genislet.service
+After=graphical.target phosh.service pardusm-kabuk.service pardusm-genislet.service pardusm-parola-denetle.service pardusm-guvenlik-duvari.service getty.target
 
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/pardusm/durum-raporu
 StandardOutput=journal+console
+# S1.09 servis yalıtımı
+RuntimeDirectory=pardusm
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @clock @module @reboot @swap @raw-io
+IPAddressDeny=any
+UMask=0077
 
 [Install]
 WantedBy=graphical.target

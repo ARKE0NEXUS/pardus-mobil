@@ -52,7 +52,9 @@ void GezinmeCubugu::izle(const QPointF &yol)
 void GezinmeCubugu::baslat(const QPointF &nokta, double zaman_ms)
 {
     zaman_.stop();
-    iz_.emplace(nokta.x(), nokta.y(), zaman_ms);
+    hareket_saati_.start();
+    const double t = zaman_ms > 0.0 ? zaman_ms : 0.0;
+    iz_.emplace(nokta.x(), nokta.y(), t);
     gunluk(QStringLiteral("PARDUSM-GEZINME basıldı: x=%1 y=%2").arg(nokta.x()).arg(nokta.y()));
     update();
 }
@@ -61,7 +63,8 @@ void GezinmeCubugu::tasi(const QPointF &nokta, double zaman_ms)
 {
     if (!iz_)
         return;
-    iz_->ekle(nokta.x(), nokta.y(), zaman_ms);
+    const double t = zaman_ms > 0.0 ? zaman_ms : static_cast<double>(hareket_saati_.elapsed());
+    iz_->ekle(nokta.x(), nokta.y(), t);
     const auto [dx, dy] = iz_->yol();
     izle(QPointF(dx, dy));
 }
@@ -70,7 +73,8 @@ void GezinmeCubugu::bitir(const QPointF &nokta, double zaman_ms)
 {
     if (!iz_)
         return;
-    iz_->ekle(nokta.x(), nokta.y(), zaman_ms);
+    const double t = zaman_ms > 0.0 ? zaman_ms : static_cast<double>(hareket_saati_.elapsed());
+    iz_->ekle(nokta.x(), nokta.y(), t);
     birak();
     iz_.reset();
     sifirla_tutamac();
@@ -113,22 +117,27 @@ bool GezinmeCubugu::event(QEvent *olay)
             olay->accept();
             return true;
         }
-        const QEventPoint *secilen = &noktalar.first();
         if (olay->type() == QEvent::TouchBegin) {
-            dokunus_id_ = secilen->id();
-            baslat(secilen->position(), static_cast<double>(te->timestamp()));
+            const QEventPoint &ilk = noktalar.first();
+            dokunus_id_ = ilk.id();
+            baslat(ilk.position(), static_cast<double>(te->timestamp()));
         } else {
+            const QEventPoint *secilen = nullptr;
             for (const QEventPoint &nokta : noktalar) {
                 if (nokta.id() == dokunus_id_) {
                     secilen = &nokta;
                     break;
                 }
             }
-            if (olay->type() == QEvent::TouchUpdate) {
-                tasi(secilen->position(), static_cast<double>(te->timestamp()));
-            } else {
+            if (!secilen) {
+                iz_.reset();
+                dokunus_id_ = -1;
+                sifirla_tutamac();
+            } else if (olay->type() == QEvent::TouchEnd || secilen->state() == QEventPoint::State::Released) {
                 bitir(secilen->position(), static_cast<double>(te->timestamp()));
                 dokunus_id_ = -1;
+            } else {
+                tasi(secilen->position(), static_cast<double>(te->timestamp()));
             }
         }
         olay->accept();
@@ -171,7 +180,7 @@ void GezinmeCubugu::leaveEvent(QEvent *olay)
     const auto [dx, dy] = iz_->yol();
     if (std::abs(dx) > 30.0 && std::abs(dx) > std::max(0.0, -dy) * 1.2) {
         birak();
-    } else {
+    } else if (dy <= 0.0) {
         gunluk(QStringLiteral("PARDUSM-GEZINME bırakıldı: niyet=ana-ekran (üst-kenar) "
                               "dx=%1 dy=%2 pencere=%3")
                    .arg(dx, 0, 'f', 0)

@@ -6,16 +6,19 @@
 set -uo pipefail
 HEDEF="${1:?kök dizin ya da .img dosyası}"
 BAGLANDI=""
+GECICI_K=""
 ESLEME=""
 LOOP=""
 temizle() {
-    [ -z "$BAGLANDI" ] || { umount "$BAGLANDI" 2>/dev/null || true; rmdir "$BAGLANDI" 2>/dev/null || true; }
+    [ -z "$BAGLANDI" ] || umount "$BAGLANDI" 2>/dev/null || true
+    [ -z "$GECICI_K" ] || rmdir "$GECICI_K" 2>/dev/null || true
     [ -z "$ESLEME" ] || cryptsetup close "$ESLEME" 2>/dev/null || true
     [ -z "$LOOP" ] || losetup -d "$LOOP" 2>/dev/null || true
 }
 if [ -f "$HEDEF" ]; then
     trap temizle EXIT
     K=$(mktemp -d)
+    GECICI_K="$K"
     AYGIT="$HEDEF"; SECENEK=loop,ro
     if [ "$(blkid -o value -s PTTYPE "$HEDEF" 2>/dev/null || true)" = "gpt" ]; then
         # GPT disk imajı (ör. amd64-uefi): 2. bölüm kök dosya sistemidir
@@ -48,10 +51,10 @@ denetle() { local ad="$1"; shift; if "$@" >/dev/null 2>&1; then gec "$ad"; else 
 
 echo "== Sistem dili ve klavye"
 denetle "LANG=tr_TR.UTF-8 (/etc/default/locale)" grep -q '^LANG="\?tr_TR.UTF-8' "$K/etc/default/locale"
-denetle "tr_TR.UTF-8 yerel ayarı üretilmiş" bash -c "grep -q '^tr_TR.UTF-8' '$K/etc/locale.gen'"
+denetle "tr_TR.UTF-8 yerel ayarı üretilmiş" grep -q '^tr_TR.UTF-8' "$K/etc/locale.gen"
 denetle "konsol klavyesi tr (/etc/default/keyboard)" grep -q '^XKBLAYOUT="\?tr' "$K/etc/default/keyboard"
-denetle "saat dilimi Europe/Istanbul" bash -c "[ \"\$(readlink '$K/etc/localtime')\" = /usr/share/zoneinfo/Europe/Istanbul ]"
-denetle "GNOME giriş kaynağı xkb tr" bash -c "grep -rqs \"sources=\\[('xkb', 'tr')\\]\" '$K/usr/share/glib-2.0/schemas/'"
+denetle "saat dilimi Europe/Istanbul" bash -c '[ "$(readlink "$1/etc/localtime")" = /usr/share/zoneinfo/Europe/Istanbul ]' _ "$K"
+denetle "GNOME giriş kaynağı xkb tr" grep -rqs "sources=\\[('xkb', 'tr')\\]" "$K/usr/share/glib-2.0/schemas/"
 
 echo "== Ekran klavyesi (squeekboard)"
 SQ=$(ls "$K"/usr/bin/squeekboard 2>/dev/null)
@@ -89,7 +92,7 @@ done
 denetle "phosh Türkçe çevirisi (zorunlu)" test -f "$K/usr/share/locale/tr/LC_MESSAGES/phosh.mo"
 
 echo "== Yazım denetimi"
-denetle "hunspell tr_TR sözlüğü" bash -c "ls '$K'/usr/share/hunspell/tr_TR.dic '$K'/usr/share/hunspell/tr-TR.dic 2>/dev/null | grep -q ."
+denetle "hunspell tr_TR sözlüğü" bash -c 'ls "$1"/usr/share/hunspell/tr_TR.dic "$1"/usr/share/hunspell/tr-TR.dic 2>/dev/null | grep -q .' _ "$K"
 
 echo "SONUÇ: $GECTI geçti, $KALDI kaldı, $UYARI uyarı"
 [ "$KALDI" -eq 0 ]

@@ -6,6 +6,8 @@
 #   disk-anahtari-yenile: disk parolası standart girdiden; LUKS birim anahtarı yenilenir
 #   disk-parolasi-degistir: şimdiki ve yeni disk parolası standart girdiden (iki satır)
 set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 LC_ALL=C; export LC_ALL   # karakter aralıkları ([!!-~]) yerelden bağımsız olsun
 
 BIRIM=pardusm-guvenlik-duvari.service
@@ -64,11 +66,16 @@ case "${1:-}" in
         IFS= read -r PAROLA || true
         [ -n "$PAROLA" ] || { echo "disk parolası boş" >&2; exit 3; }
         mkdir -p /run/pardusm /var/lib/pardusm
+        exec 9>/run/pardusm/disk.lock
+        flock -n 9 || { echo "başka bir disk şifreleme işlemi sürüyor" >&2; exit 5; }
+        trap 'echo hata > /run/pardusm/disk-anahtari-durum' INT TERM HUP
         echo calisiyor > /run/pardusm/disk-anahtari-durum
         if printf '%s' "$PAROLA" | cryptsetup reencrypt --resilience checksum --key-file=- "$AYGIT"; then
+            trap - INT TERM HUP
             touch /var/lib/pardusm/disk-anahtari-yenilendi
             echo bitti > /run/pardusm/disk-anahtari-durum
         else
+            trap - INT TERM HUP
             echo hata > /run/pardusm/disk-anahtari-durum
             echo "yeniden şifreleme yapılamadı (disk parolası yanlış olabilir)" >&2
             exit 4
@@ -78,10 +85,14 @@ case "${1:-}" in
         AYGIT=$(kok_luks_aygiti) || { echo "kök dosya sistemi şifreli değil" >&2; exit 2; }
         IFS= read -r ESKI || true
         IFS= read -r YENI || true
+        [ -n "$ESKI" ] || { echo "şimdiki disk parolası boş" >&2; exit 3; }
         disk_parolasi_gecerli "$YENI" \
             || { echo "yeni disk parolası en az 6 karakter olmalı; yalnızca İngilizce harf, rakam ve noktalama" >&2; exit 3; }
+        mkdir -p /run/pardusm
+        exec 9>/run/pardusm/disk.lock
+        flock -n 9 || { echo "başka bir disk şifreleme işlemi sürüyor" >&2; exit 5; }
         GECICI=$(mktemp -d /run/pardusm-disk.XXXXXX)
-        trap 'rm -rf "$GECICI"' EXIT
+        trap 'rm -rf "$GECICI"' EXIT INT TERM HUP
         printf '%s' "$ESKI" > "$GECICI/eski"
         printf '%s' "$YENI" > "$GECICI/yeni"
         cryptsetup luksChangeKey --key-file="$GECICI/eski" "$AYGIT" "$GECICI/yeni" \

@@ -31,6 +31,10 @@ bool destekleniyor()
         return false;
     bool var = false;
     wl_registry *kayit = wl_display_get_registry(ekran);
+    if (!kayit) {
+        wl_display_disconnect(ekran);
+        return false;
+    }
     wl_registry_add_listener(kayit, &DINLEYICI, &var);
     wl_display_roundtrip(ekran);
     wl_registry_destroy(kayit);
@@ -40,7 +44,7 @@ bool destekleniyor()
 
 bool kur(QWidget *pencere, Yuzey yuzey)
 {
-    if (QGuiApplication::platformName() != QLatin1String("wayland") || !destekleniyor())
+    if (!QGuiApplication::platformName().startsWith(QLatin1String("wayland")) || !destekleniyor())
         return false;
     pencere->winId();  // QWindow oluşsun (henüz gösterilmeden)
     auto *k = LayerShellQt::Window::get(pencere->windowHandle());
@@ -94,8 +98,14 @@ void one_al(QWidget *pencere, bool ustte)
     const W::Layer hedef = ustte ? W::LayerTop : W::LayerBottom;
     if (k->layer() == hedef)
         return;
+    // phoc canlı set_layer değişimini her zaman yeniden çizime yansıtmadığından yüzeyi
+    // yeni katmanla yeniden eşlemek bütün compositor'lerde deterministik sonuç verir
+    const bool gorunur = pencere->isVisible();
+    if (gorunur)
+        pencere->hide();
     k->setLayer(hedef);
-    pencere->update();
+    if (gorunur)
+        pencere->show();
 }
 
 }  // namespace katman

@@ -9,6 +9,7 @@
 #include "yol.h"
 
 #include <algorithm>
+#include <clocale>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -55,6 +56,16 @@ struct Kayit {
             std::fprintf(stderr, "    KALDI %s:%d: %s == %s\n", __FILE__, __LINE__, #a, #b);    \
             ++hatalar;                                                                            \
         }                                                                                         \
+    } while (0)
+
+#define YAKIN(a, b, tol)                                                                                  \
+    do {                                                                                                  \
+        const double a_ = (a);                                                                            \
+        const double b_ = (b);                                                                            \
+        if (!(std::abs(a_ - b_) <= (tol))) {                                                              \
+            std::fprintf(stderr, "    KALDI %s:%d: |%s - %s| <= %g\n", __FILE__, __LINE__, #a, #b, tol); \
+            ++hatalar;                                                                                    \
+        }                                                                                                 \
     } while (0)
 
 using namespace kabuk;
@@ -512,6 +523,29 @@ TEST(masaustu_wm_sinifi)
     const auto u = masaustu::coz("[Desktop Entry]\nType=Application\nName=F\nExec=firefox\nStartupWMClass=firefox-esr\n",
                                  "firefox.desktop", "/x", test_ortami());
     DENETLE(u.has_value() && u->wm_sinifi == "firefox-esr");
+}
+
+TEST(yol_ondalik_yerelden_bagimsiz)
+{
+    // Türkçe yerel (LC_NUMERIC virgül) ayarlı olsa da SVG noktalı ondalıkları bozulmamalı
+    const char *eski = std::setlocale(LC_NUMERIC, nullptr);
+    const std::string yedek = eski ? eski : "C";
+    std::setlocale(LC_NUMERIC, "tr_TR.UTF-8");
+    const auto p = yol::coz("M2.5 3.75L+10.25 -4.5a1.5 2.5 0 0 1 3.0 0");
+    std::setlocale(LC_NUMERIC, yedek.c_str());
+    DENETLE(p.size() >= 3);
+    YAKIN(p[0].a.x, 2.5, 1e-6);
+    YAKIN(p[0].a.y, 3.75, 1e-6);
+    YAKIN(p[1].a.x, 10.25, 1e-6);
+    YAKIN(p[1].a.y, -4.5, 1e-6);
+}
+
+TEST(pencere_desktop_eki_ve_sifir_olcek)
+{
+    PencereListesi l;
+    l.guncelle(7, "org.gnome.Calls.desktop", "Çağrılar", true, false);
+    ESIT(l.uygulamanin("org.gnome.Calls.desktop"), std::optional<std::uint32_t>(7));
+    YAKIN(hareket::uygulama_olcegi(50.0, 0.0), 1.0, 1e-9);
 }
 
 }  // namespace

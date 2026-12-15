@@ -25,8 +25,10 @@ ARA="$CIKTI/ekran-ara"
 mkdir -p "$HEDEF" "$ARA"
 rm -f "$HEDEF"/*.png "$ARA"/*.png
 : > "$GUNLUK"
-# İlk açılış genişletmesi denenebilsin (qemu-test.sh ile aynı; seyrek dosya)
-[ "$(stat -c %s "$IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$IMAJ"
+# İlk açılış genişletmesi denenebilsin (asıl imaja dokunma; seyrek geçici kopya)
+TEST_IMAJ="$IS/disk.img"
+cp --sparse=always "$IMAJ" "$TEST_IMAJ"
+[ "$(stat -c %s "$TEST_IMAJ")" -ge $((8*1024*1024*1024)) ] || truncate -s 8G "$TEST_IMAJ"
 
 HIZLANDIRMA=(-cpu max)
 if [ "$CIHAZ" = qemu-amd64 ]; then
@@ -43,7 +45,7 @@ fi
     "${MAKINE[@]}" "${HIZLANDIRMA[@]}" -smp 4 -m "${PARDUSM_RAM:-1536}" \
     -kernel "$CIKTI/vmlinuz" -initrd "$CIKTI/initrd.img" \
     -append "$(cat "$CIKTI/cmdline.txt")" \
-    -drive if=virtio,format=raw,file="$IMAJ",snapshot=on \
+    -drive if=virtio,format=raw,file="$TEST_IMAJ",snapshot=on \
     -netdev user,id=ag0 -device virtio-net-pci,netdev=ag0 \
     -device virtio-gpu-pci,xres=720,yres=1440 -display none \
     -device virtio-keyboard-pci -device virtio-tablet-pci \
@@ -52,7 +54,7 @@ fi
     -device virtserialport,chardev=qga0,name=org.qemu.guest_agent.0 \
     -serial file:"$GUNLUK" -qmp unix:"$SOKET",server,nowait -nodefaults &
 QEMU_PID=$!
-trap 'kill $QEMU_PID 2>/dev/null || true; rm -rf "$IS"' EXIT
+trap 'kill "$QEMU_PID" 2>/dev/null || true; sleep 1; kill -9 "$QEMU_PID" 2>/dev/null || true; rm -rf "$IS"' EXIT
 
 echo "QEMU başladı (pid $QEMU_PID); Phosh'un açılması bekleniyor…"
 BASLA=$(date +%s)
@@ -62,7 +64,7 @@ if [ "$(head -c 4 "$IMAJ" | tr -d '\0')" = "LUKS" ]; then
     python3 "$KOK/scripts/qemu_qmp.py" disk-ac "$SOKET" "$QGA" "$PIN" "$ARA" \
         || { echo "HATA: disk kilidi açılamadı (ara ekranlar: $ARA)"; exit 4; }
 fi
-until grep -aq 'PARDUSM-DURUM' "$GUNLUK"; do
+until grep -aq 'PARDUSM-DURUM-SON' "$GUNLUK"; do
     kill -0 "$QEMU_PID" 2>/dev/null || { echo "HATA: QEMU kapandı"; tail -n 30 "$GUNLUK"; exit 1; }
     [ $(( $(date +%s) - BASLA )) -lt "$SURE" ] || { echo "HATA: zaman aşımı"; exit 1; }
     sleep 5
@@ -175,6 +177,7 @@ def kaydet(im, ad):
 
 
 try:
+    uyanik_tut()
     # 1. Phosh kilit saat ekranının tamamen çizilmesini bekle: aydınlık VE iki ardışık
     #    çekimde sabit (CI 49525826757'de ilk aydınlık kare yarım çizilmişti: üst panel
     #    açık, saat yok; sonraki tuşlar o panele gitti).
@@ -192,7 +195,6 @@ try:
             break
         onceki = im1
     kaydet(im1, "01_Kilit ekranı")
-    uyanik_tut()
     if ajan:
         print(f"  (tanı) ScreenSaver.GetActive kilit ekranında: {kilit_durumu(qga, kullanici)}", flush=True)
 
@@ -509,7 +511,7 @@ try:
 
             hazir = bekle("PARDUSM-KABUK hazır", 300)
             print("  " + (hazir or "HATA: kabuğun 'hazır' satırı gelmedi"), flush=True)
-            panel = gunluk("PARDUSM-PANEL hazır")
+            panel = bekle("PARDUSM-PANEL hazır", 30)
             print("  " + (panel or "HATA: durum çubuğunun 'hazır' satırı gelmedi"), flush=True)
             if "layer-shell=evet" not in panel:
                 hatalar.append("durum_cubugu")
@@ -579,34 +581,42 @@ try:
                     # 8. Gezinme çubuğu (ayrı süreç): alt kenardan hızlı yukarı fırlatma ana
                     #    ekrana döndürür. Ölçüt: pencere küçültüldü (wlrctl ya da çubuğun
                     #    günlüğü) VE ekran yeniden ana ekran.
-                    gez = gunluk("PARDUSM-GEZINME hazır")
+                    gez = bekle("PARDUSM-GEZINME hazır", 30)
                     print("  " + (gez or "HATA: gezinme çubuğunun 'hazır' satırı gelmedi"), flush=True)
                     if "pencere-yönetimi=evet" not in gez:
                         hatalar.append("gezinme_cubugu")
                     else:
                         cx = gen / 2
                         y0 = yuk - 11 * olcek  # çubuk 22 mantıksal px
-                        q.tasi(cx * 32767 / gen, y0 * 32767 / yuk)
-                        time.sleep(0.3)
-                        q.dugme(True)
-                        time.sleep(0.05)
-                        for adim in range(1, 9):
-                            q.tasi(cx * 32767 / gen, max(0.0, y0 - adim * 40 * olcek) * 32767 / yuk)
-                            time.sleep(0.015)
-                        q.dugme(False)
+
+                        def firlat():
+                            q.tasi(cx * 32767 / gen, y0 * 32767 / yuk)
+                            time.sleep(0.3)
+                            q.dugme(True)
+                            time.sleep(0.05)
+                            for adim in range(1, 9):
+                                q.tasi(cx * 32767 / gen, max(0.0, y0 - adim * 40 * olcek) * 32767 / yuk)
+                                time.sleep(0.015)
+                            q.dugme(False)
+
                         im_don = None
-                        for tur in range(20):
-                            time.sleep(3)
-                            im = q.cek()
-                            d = fark(im, im_ana)
-                            kucuk = oturumda("wlrctl toplevel find state:minimized")[0] == 0 if wl else False
-                            eylem = gunluk("PARDUSM-GEZINME ana ekran")
-                            kucultuldu = kucuk or any(f" {n} pencere" in eylem for n in range(1, 10))
-                            print(f"  ana ekrana dönüş #{tur + 1}: küçültüldü={kucultuldu}, ana ekrandan fark={d:.2f}",
-                                  flush=True)
-                            if kucultuldu and d < 6.0:
-                                im_don = im
+                        for deneme in range(2):
+                            firlat()
+                            for tur in range(12):
+                                time.sleep(2.5)
+                                im = q.cek()
+                                d = fark(im, im_ana)
+                                kucuk = oturumda("wlrctl toplevel find state:minimized")[0] == 0 if wl else False
+                                eylem = gunluk("PARDUSM-GEZINME ana ekran")
+                                kucultuldu = kucuk or ("pencere küçültüldü" in eylem and " 0 pencere" not in eylem)
+                                print(f"  ana ekrana dönüş #{deneme + 1}.{tur + 1}: küçültüldü={kucultuldu}, ana ekrandan fark={d:.2f}",
+                                      flush=True)
+                                if kucultuldu and d < 6.0:
+                                    im_don = im
+                                    break
+                            if im_don is not None:
                                 break
+                            print("  fırlatma tekrar deneniyor...", flush=True)
                         print("  " + (gunluk("PARDUSM-GEZINME") or "gezinme günlüğü yok"), flush=True)
                         if im_don is None:
                             r = qga.calistir(

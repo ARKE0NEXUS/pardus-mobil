@@ -28,11 +28,11 @@ Q_SIGNALS:
 
 private:
     struct Aygit {
-        int fd;
-        QSocketNotifier *bildirici;
+        int fd = -1;
+        QSocketNotifier *bildirici = nullptr;
+        QElapsedTimer basili;
     };
-    void oku(int fd);
+    void oku(std::size_t sira);
 
     std::vector<Aygit> aygitlar_;
-    QElapsedTimer basili_;
 };
