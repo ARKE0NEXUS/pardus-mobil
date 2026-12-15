@@ -198,6 +198,8 @@ if [ -f "$CIHAZ_DIZINI/ozellestir.sh" ]; then
         --customize-hook="chroot \"\$1\" /bin/bash /tmp/cihaz-ozellestir.sh"
     )
 fi
+# Şifreleme kancası ozellestir.sh'den ÖNCE çalışmalı: o betik sonunda apt
+# listelerini siler, sonrasında apt-get install paket bulamaz.
 SIFRELEME_KANCASI=()
 SIFRELI_UUID=""
 if [ "$SIFRELI" = 1 ]; then
@@ -226,10 +228,10 @@ mmdebstrap \
     --dpkgopt='path-include=/usr/share/doc/*/copyright' \
     --customize-hook="chroot \"\$1\" env DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold dist-upgrade" \
     "${OVERLAY[@]}" \
+    "${SIFRELEME_KANCASI[@]}" \
     --customize-hook="cp '$KOK/hooks/ozellestir.sh' \"\$1/tmp/ozellestir.sh\"" \
     --customize-hook="chroot \"\$1\" env KULLANICI='$KULLANICI' PAROLA='$PAROLA' MAKINE_ADI='$MAKINE_ADI' DIL='$DIL' SAAT_DILIMI='$SAAT_DILIMI' KLAVYE='$KLAVYE' KOK_ETIKET='$KOK_ETIKET' CIHAZ='$CIHAZ' /bin/bash /tmp/ozellestir.sh" \
     "${CIHAZ_KANCASI[@]}" \
-    "${SIFRELEME_KANCASI[@]}" \
     --hook-dir=/usr/share/mmdebstrap/hooks/file-mirror-automount \
     "$SURUM-deb" "$ROOTFS" "${DERLEME_KAYNAKLARI[@]}" &
 # Arka planda + wait: betik durdurulursa (TERM/INT) wait hemen döner, EXIT

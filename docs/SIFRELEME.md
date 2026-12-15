@@ -15,7 +15,7 @@ GitHub Actions'ta: **Actions → İmaj → cihaz=qemu, sifreli=true**.
 
 | Adım | Nerede | Ne yapar |
 |---|---|---|
-| Paketler | `hooks/sifreleme.sh` | `cryptsetup-initramfs` ve `unl0kr` ana kurulumdan sonra eklenir (unl0kr'nin initramfs kancası paket yapılandırılmadan çalışırsa çöktüğü için) |
+| Paketler | `hooks/sifreleme.sh` | `cryptsetup-initramfs` ve `unl0kr` ana kurulumdan sonra, `ozellestir.sh` apt listelerini silmeden önce eklenir (unl0kr'nin initramfs kancası paket yapılandırılmadan çalışırsa çöktüğü için) |
 | `hooks/sifreleme.sh` | imaj içinde | `/etc/crypttab` (`pardusm_kok`, unl0kr anahtar betiği), `CRYPTSETUP=y`, QEMU için initramfs'e virtio ekran/klavye sürücüleri; initramfs yeniden üretilir ve içinde cryptsetup, unl0kr ve crypttab olduğu denetlenir |
 | 5b/6 adımı | `build.sh` | küçültülmüş ext4 imaj, LUKS2 kabına (aes-xts-plain64, 512 bit, argon2id 4 tur / 256 MB) şifrelenerek yazılır |
 | İlk açılış | `pardusm-genislet` | önce `cryptsetup resize`, sonra `resize2fs` |
