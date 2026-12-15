@@ -1,11 +1,11 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-15): 556 etkin ana madde (33 yapıldı, 16 doğrulanıyor, 507 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.15` tasarımlarıyla toplam ≈ 950 etkin iş kalemi.
+**Madde sayısı (2026-12-15): 582 etkin ana madde (34 yapıldı, 16 doğrulanıyor, 532 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.17` tasarımlarıyla toplam ≈ 980 etkin iş kalemi.
 
 Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
-(`KABUK-TASARIM.md`, `KADEME4-HALIUM.md`, `ORTA-VADE.md`, `SIFRELEME.md`, `CIHAZLAR.md`);
-bu plan onları birbirine bağlar ve eksiklerini kapatır.
+(`KABUK-TASARIM.md`, `ORTA-VADE.md`, `SIFRELEME.md`, `CIHAZLAR.md`, `MIMARI.md`; tarihî arşiv:
+`KADEME4-HALIUM.md`); bu plan onları birbirine bağlar ve eksiklerini kapatır.
 
 Madde kimlikleri kalıcıdır (`A3.01`, `K3.07` …): commit iletilerinde, sorunlarda ve
 `YOL_HARITASI.md`'de bunlarla anılır. Her maddenin işareti:
@@ -82,6 +82,23 @@ kalır.
 5. Türkçe öncelikli; yerelleştirme, erişilebilirlik ve gizlilik baştan tasarıma girer.
 6. **Yalnızca ana hat Linux ve özgür sürücü yığını:** donanım farkı yalnızca cihaz katmanında (`CK`) ve çekirdekte (`MÇ`) kalır, üst katmanlara sızdırılmaz.
 
+### 0.5 Mimari karar: `PID 1 = systemd` (çekirdek-userland arasında kapsayıcı reddi)
+
+Çekirdekle kullanıcı alanı (userland) arasına `devd`/firmware geçiş bölümü koyup `systemd` yerine
+tüm userland'i bir kapsayıcı (container) içinde çalıştırma önerisi **değerlendirildi ve reddedildi**:
+
+- **`systemd` doğrudan `PID 1` kalır:** `logind`, `journald`, `systemd-oomd`, `systemd-repart`,
+  `dm-verity`, A/B sağlık denetimi ve geri dönüş (`S2`), `s2idle`/cgroupv2 `freezer` (`S1.12`) ve
+  servis yalıtımı (`S1.09`) doğrudan `PID 1` entegrasyonu gerektirir. Aradaki ekstra geçiş bölümü
+  bu zinciri ikiye böler; açılış süresinde, güç yönetiminde, modem/kamera izinlerinde ve hata
+  ayıklamada `Halium`'da kaçınılan türden gereksiz katman üretir.
+- **Kapsayıcı doğru katmana konur:** Sistem düz ana hat Linux + `systemd` üzerinde yalın çalışır;
+  yalıtım **uygulama katmanında** (`Flatpak` + portallar: `MS1.10`) ve isteğe bağlı **geliştirici
+  ortamında** (`distrobox`/`systemd-nspawn`: `S2.08`) sunulur.
+- **OEM/üretici ayrımı yine temizdir:** 1–2. katman (ince BSP: `cihaz.yaml` + ana hat çekirdek,
+  DTB, UCM2, firmware politikası) ile 3–6. katman (tek genel rootfs) standart Linux ABI'siyle ayrılır
+  (`CK2`, `DR5.16`).
+
 ---
 
 ## Katmanlı mimari (özet)
@@ -120,6 +137,16 @@ Cihaz farkı yalnızca 1-2. katmanlardadır; 3-6. katmanlar her cihazda aynı ik
 - [ ] CK1.17 USB-C port yetenekleri ve gadget bileşimi: PD/QC/OTG rolleri, DisplayPort Alt Mode desteği, MTP + USB ağı + UAC/MIDI bileşik aygıt profilleri (`GL8.03`).
 - [ ] CK1.18 Aygıt ağacı (Device Tree `.dts`/`.dtsi`) geliştirme ve doğrulama: `dt-validate` / `dtbs_check` YAML binding CI kapısı; her yeni cihaz düğümünün yukarı akış Linux standartlarına uyumu (`A3.01`).
 - [ ] CK1.19 Açık önyükleyici katmanı (`U-Boot` / `lk2nd` / `UEFI` BLS): destekleyen cihazlarda Android `boot.img` 64 MB sınırını kaldırarak standart UEFI/`systemd-boot` ve temiz A/B geçişi sağlama (`A3.03`).
+
+### CK2. OEM / üretici ve ince BSP sözleşmesi (1–2. katman ↔ 3–6. katman)
+Ayrıntı: `DR5.16`. Üretici ya da bağımsız cihaz bakımcısı yalnızca ince BSP katmanını sağlar; 3–6. katman
+(tek genel rootfs) değiştirilmeden her uyumlu cihaza kurulabilir.
+- [ ] CK2.01 Sürümlü BSP arayüz sözleşmesi (`pardusm-bsp-abi` v1): çekirdek `Kconfig` zorunlulukları (`PSI`, `MGLRU`, `dm-verity`, `binderfs`, `nftables`, `cgroups` v2), `/dev`/`sysfs` yolları, `udev`/`hwdb` etiketleri, `UCM2` ve `libcamera` dizin yerleşimi.
+- [ ] CK2.02 OEM teslim paketi ve manifesti: imzalı `pardusm-cihaz-<kod>` + `linux-image-*-pardusm-<aile>` + `cihaz.yaml` + lisans/GPL kaynak beyanı (`Y1.14`) tek arşivde CI'dan geçer.
+- [ ] CK2.03 Üretici fabrika imajı ve üretim hattı testi (FCT): ilk önyüklemede `CK2.01` uyumluluk taraması, ekran/dokunmatik/modem/ses/sensör/şarj otomatik doğrulama raporu (`S3.05`).
+- [ ] CK2.04 Cihaz-özel Secure Boot ve imza anahtarı enjeksiyonu: kök dosya sistemi Pardus Mobil anahtarıyla, önyükleyici/çekirdek OEM veya kullanıcı anahtarıyla (`db`/`MOK`) imzalanabilir (`E25.01`).
+- [ ] CK2.05 Rootfs değiştirme sınırı ve güncelleme ayrımı: OEM özel bileşenleri 3–6. katman ikililerini yamalayamaz; yalnızca `systemd-sysext`/`confext` (`S2.11`) ve `cihaz.yaml` ile genişletir; böylece genel OTA güncellemeleri bozulmaz.
+- [ ] CK2.06 OEM güvenlik yaması ve destek süresi SLA şablonu: en az 5 yıl çekirdek LTS/güvenlik yaması teslimi, CVE müdahale süresi (`DR2`) ve uyumluluk yenileme süreci (`E12.05`).
 
 ## MÇ. Mobil çekirdek alt sistemleri (ana hat Linux)
 
@@ -269,6 +296,15 @@ politikası (`droid-juicer`/`linux-firmware`) · kurulum belgesi · `dtbs_check`
 - [ ] A3.09 **Türkiye'de erişilebilir ana hat cihaz kataloğu:** ikinci el bulunabilirlik, kilit açma kolaylığı, ana hat olgunluğu ve destek düzeyi matrisi (`E13.02`).
 - [ ] A3.10 **Arşivlenen Halium iskeletinin depodan temizlenmesi:** `build.sh`, `imaj.yml`, `paketler/pardusm-cihaz-halium-miatoll`, `cihazlar/halium-miatoll`, `config/halium/` ve `scripts/halium-kapanis.py`'nin ayrı bir temizlik commit'iyle kaldırılması; `pardusm-temel`'de saf PipeWire bağımlılığına dönüş; `./tests/hepsi.sh` + CI doğrulaması.
 
+### A4. `x86_64` hızlı doğrulama ve referans platform kulvarı
+Ayrıntı: `DR5.17`. Telefon donanımı beklemeden 3–6. katmanların tamamını günlük geliştirmede ve CI'da
+doğrulayan hızlı çapraz mimari referans kulvarı.
+- [ ] A4.01 KVM hızlandırmalı günlük geliştirici VM profili (`qemu-amd64`): tek komutla açılan, ses/ağ/dokunmatik ekranlı ve paylaşım klasörlü yerel test ortamı (`E11.02` ile uyumlu).
+- [ ] A4.02 `amd64-uefi` canlı/kurulabilir GPT + `systemd-boot` referans imajı: `OVMF` CI açılış denetimi, `dm-verity` ve Secure Boot/`UKI` (`E25.01`) ön denemeleri (`A2.27`).
+- [ ] A4.03 `x86_64` grafik ve video hızlandırma doğrulaması: `intel` (`i915`/`xe`), `amdgpu`, `VA-API`/`V4L2` ve dokunmatik 2'si-1 arada tablet/eski dizüstü profilleri (`E16.08`).
+- [ ] A4.04 Çapraz mimari eşitlik kapısı (CI): `amd64` ve `arm64` imajlarının aynı paket kümesini, aynı kabuk/servis sürümlerini ve aynı `DR2` işlevsel senaryolarını geçtiğinin otomatik karşılaştırılması.
+- [ ] A4.05 Geliştirici hızlı döngü belgesi (`docs/X86-GELISTIRME.md`): `x86_64`'te kabuk/compositor/OTA geliştirip ardından aynı kaynakla `arm64` (`sdm845`) paketine geçiş akışı.
+
 ---
 
 ## H. Arşiv: Halium yolu (kapsam dışı — karar H1.04, 2026-12-15)
@@ -394,14 +430,14 @@ politikası (`droid-juicer`/`linux-firmware`) · kurulum belgesi · `dtbs_check`
 Ayrıntı: `docs/KABUK-TASARIM.md`. Kabuk süreçlerinin hiçbiri `libQt6Qml`/`libQt6Quick`'e bağlanmaz (CI denetimi).
 
 ### K1. Yapılanlar (0.5.0)
-- [~] K1.01 (CI derleme + clang-tidy + Pardus arm64 paketi yeşil: Denetim 49606884745; QEMU 0.5.0: 49611241143 sürüyor) Ana ekran: Türkçe arama, kinetik ızgara, yaylı giriş ve açılış geçişi, Pardus Mobil
+- [~] K1.01 (CI `Denetim` yeşil: `49630600922`; QEMU `49630606052`: ana ekran + 25 uygulama + dokunarak açma geçti) Ana ekran: Türkçe arama, kinetik ızgara, yaylı giriş ve açılış geçişi, Pardus Mobil
   vektör simgeleri, süperelips kutular, kendi `.desktop` okuyucusu, açık uygulamayı öne getirme.
-- [~] K1.02 (CI 49605173048: çubuk hazır, fırlatma kararı QEMU'da üretilmedi; tanı GL3.04, QEMU 49611241143 sürüyor) Gezinme çubuğu: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir.
-- [x] K1.03 (CI 49605173048: açılışta kilitli, yanlış PIN açmadı, doğru PIN açtı) Kilit ekranı: PIN/PAM, harfli parola, logind Lock, katlanan bekleme, çökmede kilitli dönüş.
-- [~] K1.04 (CI 49605173048: durum çubuğu hazır, ağ "kablolu") Durum çubuğu: saat, ağ, pil. Güç düğmesi: kısa = kilit, uzun = kapat.
-- [~] K1.05 (QEMU 49611241143: `qemu-tahta.sh` sürüyor) Uyarlanır düzen: telefon / tablet / akıllı tahta.
-- [~] K1.06 Telefonda Phosh ↔ kabuk geçişi (`polkit` kuralı); `PARDUSM_KABUK=1` imaj seçeneği.
-- [x] K1.07 Qt'siz çekirdek kütüphane (`kabuk_cekirdek`), 35 birim testi; CI'da `-Werror` + `clang-tidy` temiz (Denetim 49606884745).
+- [~] K1.02 (QEMU `49630606052`: çubuk hazır, `phoc` katman geçişi `5df0dc2` ile düzeltildi, yeniden CI doğrulaması bekliyor; tanı `GL3.04`) Gezinme çubuğu: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir.
+- [x] K1.03 (CI `49605173048` ve `49630606052`: açılışta kilitli, yanlış PIN açmadı, doğru PIN açtı, `loginctl` yeniden kilit geçti) Kilit ekranı: PIN/PAM, harfli parola, logind Lock, katlanan bekleme, çökmede kilitli dönüş.
+- [~] K1.04 (CI `49605173048` ve `49630606052`: durum çubuğu hazır, ağ "kablolu") Durum çubuğu: saat, ağ, pil. Güç düğmesi: kısa = kilit, uzun = kapat.
+- [~] K1.05 (QEMU `49630606052`: `denetim-tahta.log` ve `09_Akıllı tahta ve tablet (yatay).png` geçti) Uyarlanır düzen: telefon / tablet / akıllı tahta.
+- [~] K1.06 Telefonda Phosh ↔ kabuk geçişi (`polkit` kuralı, `auth_admin` sertleştirmesi `5df0dc2`); `PARDUSM_KABUK=1` imaj seçeneği.
+- [x] K1.07 Qt'siz çekirdek kütüphane (`kabuk_cekirdek`), 37 birim testi; CI'da `-Werror` + `clang-tidy` temiz (`Denetim` `49638906419` `pardusm-kabuk` yeşil).
 
 ### K2. Telefon için zorunlular (G1)
 - [ ] K2.01 Bildirim sunucusu (`org.freedesktop.Notifications` 1.2, ayrı `--bildirim` süreci; `DR5.4`): bildirim kartları, gruplama,
@@ -491,11 +527,12 @@ Ayrıntı: `docs/KABUK-TASARIM.md`. Kabuk süreçlerinin hiçbiri `libQt6Qml`/`l
 
 ---
 
-## T. Akıllı tahta ve dokunmatik cihazlar
+## T. Akıllı tahta ve dokunmatik cihazlar (ikincil hedef — ETAP yerine geçmez)
 
-Aynı kabuk büyük dokunmatik ekranlarda kendini uyarlar (`K1.05`). Bu bölüm onu okul
-tahtaları ve tabletler için tam ürüne dönüştürür (`DR5.15`).
-- [~] T1.01 1920x1080 yatay akıllı tahta düzeni QEMU'da (`scripts/qemu-tahta.sh`; CI 49611241143 sürüyor).
+Aynı kabuk büyük dokunmatik ekranlarda kendini uyarlar (`K1.05`). **Karar (`T1.11`, 2026-12-15):**
+ana odak telefon ve tablettir; bu bölüm Pardus ETAP'ın rakibi değil, bağımsız okullar/kiosk/tabletli
+sınıflar için isteğe bağlı modül ve ETAP'la ortak bileşen paylaşımı (`E6.04`) olarak tutulur (`DR5.15`).
+- [~] T1.01 1920x1080 yatay akıllı tahta düzeni QEMU'da (`scripts/qemu-tahta.sh`; QEMU `49630606052`: geçti, yeniden doğrulama `49642064328` sürüyor).
 - [~] T1.02 `amd64` imaj: x86 akıllı tahta bilgisayarları ve tabletler için önyüklenebilir GPT + `systemd-boot` UEFI disk imajı (`cihazlar/amd64-uefi`, `scripts/qemu-uefi-test.sh`) ve hızlı KVM öykünücüsü (`cihazlar/qemu-amd64`), aynı kök dosya sistemi (`A2.27`; CI doğrulaması sürüyor, Secure Boot araştırması ayrı).
 - [ ] T1.03 (C) Tahta dokunmatik çerçeveleri (IR/kapasitif): çoklu dokunma (≥ 10–20 nokta), kalibrasyon aracı (`SY7.04`),
   avuç içi reddi; Türkiye okullarındaki etkileşimli tahta donanım envanteri.
@@ -506,7 +543,7 @@ tahtaları ve tabletler için tam ürüne dönüştürür (`DR5.15`).
 - [ ] T1.08 Ekran klavyesi büyük ekran düzeni (iki el, bölünmüş, sürüklenebilir yüzen klavye, Türkçe Q ve F).
 - [ ] T1.09 Sınıf araçları: ekran dondurma, her uygulamanın üstünde kalemle işaretleme, beyaz tahta kipi, ekran yansıtma (Miracast/yerel WebRTC; `SY7.02`).
 - [ ] T1.10 Tablet ailesi (`A2.26`) ile ortak paketler, yatay/dikey uyarlama ve çoklu pencere profili.
-- [ ] **T1.11 (K)** Pardus ETAP ve MEB okul altyapısıyla bütünleşme kararı: ortak bileşen paylaşımı, MEB Fatih ağı ve kurumsal kök sertifika uyumu (`E6.04`).
+- [x] **T1.11 (Karar 2026-12-15, proje sahibi)** Pardus ETAP'ın yerine geçilmez; `T` bölümü ikincil hedef (ortak bileşen paylaşımı, kiosk ve tabletli sınıf kipi) olarak düşürüldü; MEB/ETAP ile isteğe bağlı bileşen paylaşımı (`E6.04`).
 - [ ] T1.12 Sıfır-dokunuş QR kurulumu: Hoş Geldin başlangıcında (`SY2.10`) yönetici QR kodu okutularak Wi-Fi, MDM kaydı, sertifika ve okul uygulama setinin otomatik yüklenmesi.
 - [ ] T1.13 Öğretmen/sınıf yönetim konsolu (`SY7.05`): sınıf içi bağlı tahta/tabletlerin görülmesi, dosya dağıtma/toplama, ekran paylaşımı ve sınav kilidi yönetimi.
 
@@ -771,6 +808,25 @@ Gözden geçirmede bulunan boşluklar ve ileri düzey mobil işletim sistemi yet
 - [ ] E24.02 Cihaz içi geliştirici ve tanı araçları: canlı `journalctl` süzgeci, Wayland/D-Bus izleyici, CPU/RAM/pil/uyanma profili, FPS ve dokunma noktası HUD'ı (`K6.05`, `SY4.25`).
 - [ ] E24.03 **Öykünücü donanım benzetimi (`E11.02`):** QEMU/öykünücüde sahte modem (gelen arama, SMS, AFAD hücre yayını enjeksiyonu), GPS rota simülasyonu, pil/şarj/sıcaklık/sensör (döndürme, yakınlık) ve çentik benzetimi — CI ve geliştiriciler için.
 - [ ] E24.04 Güvenli geliştirici kilidi: USB üzerinden yalnızca açık anahtarlı SSH, tek oturumluk yetki onayı, geliştirici seçenekleri varsayılan kapalı (`SY5.14`).
+
+### E25. İleri düzey açılış zinciri, dosya sistemi, tedarik zinciri ve gözlemlenebilirlik (S, G, Ç, Q)
+- [ ] E25.01 **UKI (`systemd-stub`/`systemd-ukify`) + Measured Boot + TPM 2.0:** tek imzalı birleşik çekirdek imajı, PCR ölçümlü açılış ve `TPM 2.0` bağlı `LUKS2` / `systemd-creds` donanım sırları (`x86_64` hemen; ARM64 `fTPM`/`OP-TEE` araştırması).
+- [ ] E25.02 **Salt okunur imaj formatı kıyaslaması:** `EROFS` / `squashfs` + `composefs` vs `ext4` + `dm-verity` (`S1.04`): imaj boyutu, rastgele okuma gecikmesi, açılış süresi ve RAM önbellek etkisi (`DR2`).
+- [ ] E25.03 **Tedarik zinciri imzalama ve doğrulama hattı:** `cosign`/`sigstore` veya çevrimdışı `minisign` imza + `in-toto` derleme kanıtı (`SLSA`) + `diffoscope` tekrarlanabilirlik fark raporu (`E5.10`, `Ç1.04`, `Ç1.11`).
+- [ ] E25.04 **`eBPF` tabanlı düşük ek yüklü gözlemlenebilirlik:** isteğe bağlı geliştirici profilinde `bpftool` ile uyandırma, güç, dosya G/Ç, ağ ve syscall anomalisi izleme (`E24.02`).
+- [ ] E25.05 **Zorunlu erişim denetimi (MAC) karar notu:** `AppArmor` + `Landlock` + `seccomp` vs `SELinux` — Pardus 25 / Debian 13 uyumu, politika bakım yükü ve mobil kapsayıcı izolasyonu karşılaştırması.
+- [ ] E25.06 **`systemd-homed` / taşınabilir şifreli kullanıcı profili araştırması:** imzalı/şifreli kullanıcı ev dizininin cihazlar arası taşınabilirliği ve `MS1.25` çoklu profille ilişkisi.
+- [ ] E25.07 **İsteğe bağlı köksüz (rootless) `XWayland` uyumluluk katmanı:** eski X11 Linux uygulamaları için yalnızca talep üzerine açılan yalıtılmış `XWayland` (`Flatpak` dahil); ayrıca yerel X11 masaüstü kullanmama kararının kaydı.
+- [ ] E25.08 **Alt seviye donanım kurtarma ve flashlamadan çekirdek sınama:** geliştirici kipinde **`kexec`** ile mevcut sistemden test çekirdeği/initrd yükleme (üretim imajında kapalı, `lockdown`) + **EDL (Qualcomm 9008)**, **DFU**, **Maskrom (Rockchip)** ve **UUU (NXP)** kurtarma rehberleri (`S3.03`, `A3.01`).
+- [ ] E25.09 **Kare-süresi ve güç profili izleme hattı:** `Perfetto` / `ftrace` iz yakalama, compositor kare-bütçesi profillemesi ve CI regresyon grafikleri (`DR2`, `K4.08`).
+
+### E26. Modern bağlantı, içerik standartları ve isteğe bağlı yerel YZ (MS, U, E)
+- [ ] E26.01 **UWB (Ultra Wideband) araştırması:** çekirdek/sürücü durumu, hassas mesafe ölçümü ve güvenli yakın paylaşım olasılığı.
+- [ ] E26.02 **Qi kablosuz şarj ve ters şarj:** çekirdek/PMIC desteği, termal sınırlar ve `%80` şarj limiti (`E17.01`) uyumu.
+- [ ] E26.03 **USB4 / Thunderbolt / DisplayPort Alt Mode:** `amd64` 2'si-1 arada ve üst sınıf tablet/telefonlarda tek kablo güç + ekran + ağ (`E7.01`, `CK1.17`).
+- [ ] E26.04 **Bulutsuz eşitleme ve mesh VPN:** **Syncthing** (cihazlar arası şifreli fotoğraf/belge eşitleme) ve isteğe bağlı **Headscale/Tailscale** uyumlu mesh VPN (`E5.03` WireGuard üstünde).
+- [ ] E26.05 **İçerik ve iletişim standartları:** açık **IMAP/SMTP/JMAP** e-posta doğrulaması, **podcast** oynatıcı ve **EPUB/PDF** e-kitap okuyucu (`SY6` uygulamaları).
+- [ ] E26.06 **İsteğe bağlı cihaz-içi (yerel) yapay zekâ araştırması:** NPU / Vulkan compute hızlandırma (`llama.cpp` vb.), tamamen çevrimdışı Türkçe metin özetleme/arama/sesli not transkripsiyonu (**varsayılan kapalı**, telemetrisiz, `opt-in`).
 
 ## GL. Yapılmış parçaların geliştirilmesi
 
@@ -1054,7 +1110,7 @@ Her sürümde ölçülür, `E12.07` panosunda yayımlanır. "Hedef" sürüm 1.0 
 
 | Hafta | İş | Çıktı / kanıt |
 |---|---|---|
-| 1 | Kabuk 0.5 QEMU (`49611241143`) incelemesi; gezinme hareketinin (`GL3.04`) düzeltilmesi | 05–10 ekranları yeşil, `[x]` K1.01–K1.06 |
+| 1 | Kabuk 0.5 QEMU (`49630606052`) incelemesi; `phoc` katman geçişi (`5df0dc2`) ve `1e8bfc9` CI yeşil doğrulaması (`GL3.04`, `amd64-uefi`, `qemu-amd64`) | 05–10 ekranları yeşil, `[x]` K1.01–K1.07 |
 | 1–2 | (C) OnePlus 6'ya kurulum: Mobian çekirdeği ve kendi çekirdeğimizle (`A2.04`, `A2.12`) | açılış fotoğrafı + `pardusm-tani` raporu |
 | 2 | (C) Wi-Fi, ses, modem ve 464XLAT/APN tanısı (`A2.05`–`A2.07`) | `docs/CIHAZLAR.md` satırı doldurulur |
 | 2–3 | Bildirim sunucusu (`K2.01`) + çekmece (`K2.02`) + panel sürükleme (`GL2.04`) | QEMU senaryosu: `notify-send` → kart → eylem |
@@ -1068,7 +1124,7 @@ Her sürümde ölçülür, `E12.07` panosunda yayımlanır. "Hedef" sürüm 1.0 
 | 10–11 | `pardusm-kur` ortak çekirdek + Windows kurucu ilk sürüm (`E15.01`, `DR5.14`) | Windows'ta gerçek sürücü ve doğrulama testi (C) |
 | 11–12 | `pardusm-compositor` iskeleti (`K4.01`–`K4.02`) QEMU'da Pixman ile | kabuk `phoc` yerine kendi compositor'ümüzde açılır |
 
-#### Aşama 2: Hafta 13–24 (1:1 hareketler, mağaza, güvenlik, Halium/tahta)
+#### Aşama 2: Hafta 13–24 (1:1 hareketler, mağaza, güvenlik, ana hat genişleme/tahta)
 
 | Hafta | İş | Çıktı / kanıt |
 |---|---|---|
@@ -1304,20 +1360,48 @@ Tek bir ana hat Linux çekirdeği, her SoC ailesindeki onlarca telefon ve tablet
 - **Okul ve ETAP (`T1.06`–`T1.13`):** Hoş Geldin'de QR ile sıfır-dokunuş kayıt (`SY2.10`) → MEB Fatih/okul Wi-Fi + yerel LAN OTA/Flatpak aynası (`S2.10`) + imzalı MDM profili (`E10.02`); sınav kipinde ağ beyaz listesi, USB engeli ve oturum sonu otomatik temizleme.
 - **Yakınsama (`E7.01`):** Telefon harici ekrana (USB-C DP Alt Mode) bağlandığında `pardusm-compositor` ikinci çıktıda masaüstü görev çubuğunu ve pencere yöneticisini açar; telefon ekranı isteğe bağlı dokunmatik yüzey ve ekran klavyesi olarak çalışır; aynı uygulamalar veri kaybı olmadan pencere kipine geçer.
 
+#### DR5.16 OEM / BSP arayüz ve sürüm sözleşmesi (`CK2`, `0.5`)
+
+Üretici veya bağımsız cihaz bakımcısı **yalnızca 1–2. katmanı** teslim eder; 3–6. katman tek genel
+rootfs olarak değişmeden kurulur:
+
+| Katman / Bileşen | Sağlayan | Zorunlu arayüz / içerik | Yasak / sınır |
+|---|---|---|---|
+| `cihaz.yaml` (`DR5.1`) | OEM / bakımcı | Şema v1 doğrulamalı ekran, dokunmatik, UCM2, kamera, termal, şarj, bilinen sorunlar | 3–6. katman paket adı/davranışı ezilemez |
+| Ana hat çekirdek + `.dtb` | OEM / bakımcı | LTS 6.x+, `dtbs_check` temiz, `PSI`/`MGLRU`/`dm-verity`/`nftables`/cgroupv2 açık | Kapalı blob / eski Android KMI köprüsü yok (`H1.04`) |
+| Firmware politikası | OEM / bakımcı | `droid-juicer` tanımı veya özgür `linux-firmware` listesi + SHA256 | İmajda yeniden dağıtımı yasak kapalı firmware yok |
+| Açılış / kurtarma | OEM / bakımcı | `U-Boot`/`lk2nd`/UEFI BLS veya `boot.img` parametreleri; A/B bayrağı ve kurtarma kipi | Üretimde açık `kexec` / varsayılan açık SSH yok |
+| Ek yapılandırma / uzantı | OEM (gerekirse) | Yalnızca imzalı `systemd-sysext` / `confext` (`S2.11`) | Rootfs ikilisi yamalanamaz; OTA ayrımı bozulmaz |
+
+- **Uyum kapısı:** Yeni her OEM/BSP teslimi `CK2.01` taramasını, `Q1.11` güvenlik tabanını ve `S3.05`
+  donanım tanılama kontrolünü geçmeden "Pardus Mobil uyumlu" (`E13.01`) etiketi almaz.
+
+#### DR5.17 `x86_64` hızlı doğrulama ve çapraz mimari geliştirme kulvarı (`A4`, `A2.27`)
+
+- **Amaç:** Telefon donanımı (`(C)`) beklemeden 3–6. katmanların tamamını (kabuk, compositor, bildirim,
+  hızlı ayarlar, OTA, `dm-verity`, `UKI`/TPM2, mağaza, akıllı tahta) hızlı geliştirme döngüsüyle doğrulamak.
+- **İki `x86_64` hedefi:**
+  1. `qemu-amd64`: KVM hızlandırmalı geliştirici ve CI duman/ekran testi (`qemu-ekran.sh`, `qemu-tahta.sh`).
+  2. `amd64-uefi`: GPT + 512 MB ESP + `systemd-boot` + `OVMF` CI açılış denetimi (`qemu-uefi-test.sh`),
+     gerçek x86 tablet, 2'si-1 arada ve okul akıllı tahtalarına kurulabilir referans imaj.
+- **Eşitlik kuralı:** `x86_64`'te geçen her özellik `uygulamalar/` ve `paketler/` düzeyinde tek kaynaktır;
+  `arm64` chroot derlemesi (`Denetim` `uygulamalar-arm64`) ve `sdm845` imajı aynı CI hattında doğrulanır.
+
 ## Zaman çizelgesi ve kilometre taşları
 
 Süreler bir kişilik çekirdek ekip + yapay zekâ desteği varsayımıyla, gerçekçi aralıklardır.
 
 | Taş | İçerik | Ön koşul | Çıkış ölçütü | Tahmini |
 |---|---|---|---|---|
-| M0 | Kabuk 0.5 QEMU'da tam doğrulama (`GL3.04` dahil); kendi `sdm845` ana hat çekirdeği derlemesi | — | 05–10 ekranları yeşil; `K1.01`–`K1.07` `[x]` | günler |
+| M0 | Kabuk 0.5 + `5df0dc2`/`1e8bfc9` QEMU doğrulaması (`GL3.04` dahil); kendi `sdm845` ana hat çekirdeği derlemesi | — | 05–10 ekranları yeşil; `K1.01`–`K1.07` `[x]` | günler |
+| M0.5 | `x86_64` hızlı doğrulama kulvarı (`A4`): `qemu-amd64` + `amd64-uefi` (`OVMF`/`systemd-boot`/GPT) CI yeşil, geliştirici VM akışı | M0 | `A2.27` + `A4.01`–`A4.04` yeşil | 3–7 gün |
 | M1 | **OnePlus 6'da ilk açılış** (`A2.04`) ve temel telefon işlevleri (`A2.05`–`A2.07`, `A2.12`) | (C) cihaz | arama + SMS + mobil veri + Wi-Fi + ses (C) | 2-6 hafta |
 | M2 | Kabuk G1–G2 (bildirim, hızlı ayarlar, gelen arama, karartma, son uygulamalar, ses odağı) | M0 | `SY4.06`–`SY4.10` QEMU + 1 hafta günlük test | 1-2 ay |
 | M3 | İmaj tabanlı sistem, `dm-verity`, A/B OTA, bootloop koruması ve kurtarma (`S1`–`S3`) | (K) `S1.03` | 100× güç kesilmesi (`E12.02`) + 3× bootloop testi %100 | 2-3 ay |
 | M4 | **Ana hat genişleme 1:** `sdm845` 3 model (`A2.15`), `cihaz.yaml`, `U-Boot`/`lk2nd`, `libcamera` SoftISP, `venus` video, 2. ana hat SoC (`sm7225`/`sm8250`) | M1, (C) | 2 SoC ailesinde günlük kullanım + SoftISP kamera + donanım video | 2-4 ay |
 | M5 | Kendi compositor'ümüz (`K4`, saf DRM/KMS + Mesa) + 1:1 hareketler + `ext-session-lock` + direct scanout | M2 | 60 fps, < %1 kaçan kare, < 50 ms gecikme (`DR2`) | 3-6 ay |
 | M6 | **Mainline Bringup fabrikası:** çoklu SoC çekirdek matrisi (`A3.02`), cihaz laboratuvarı (`Q1.02`), Türkiye'de yaygın ana hat aileleri (`sm7125`, `msm8953`, `sm8150`–`sm8450`) + yukarı akış yamaları (`A3.08`) | M4 | 5+ ana hat SoC ailesi `cihaz.yaml`'dan otomatik derlenir ve laboratuvarda açılır | 3-6 ay |
-| M7 | Akıllı tahta ürünü (`T`, `amd64` UEFI, MDM, sınav kipi) ve okul pilotu (`D1.05`) | M2, (K) `T1.11` | gerçek okul sınıfında 4 haftalık pilot raporu | 3-6 ay |
+| M7 | *(İkincil)* Büyük ekran / tabletli sınıf / kiosk kipi (`T`, ETAP yerine geçmeden ortak bileşen: `T1.11`) | M2 | isteğe bağlı pilot veya ETAP bileşen paylaşımı raporu | talep oldukça |
 | M8 | **1.0 Sürümü:** bağımsız güvenlik denetimi (`G1.07`), yayımlanmış depo, Windows/WebUSB kurucu, 10+ "günlük/altın" ana hat cihaz | hepsi | `DR2` tüm hedefleri yeşil; 7 gün kesintisiz test (`E12.03`) | 12-18 ay |
 
 **Kritik yol:** M1 (OnePlus 6'da ilk açılış ve temel telefon işlevleri). Kabuk ve sistem
@@ -1341,15 +1425,16 @@ tabanı ne kadar iyi olursa olsun, gerçek bir telefonda arama ve mobil veri do�
 | Ad/marka sorunu | orta | yüksek | `Y1.01` kararı erken; karar verilene dek "resmî ürün değildir" uyarısı |
 | Tek geliştirici yükü (otobüs faktörü) | yüksek | yüksek | açık süreç (`Y1.26`), `DEVAM-REHBERI.md`, küçük ve test edilmiş adımlar, üniversite/topluluk katılımı (`E14`) |
 | Banka/kamu uygulamalarının çalışmaması (Play Integrity) | kesin | orta | baştan dürüst beyan; yalıtılmış PWA paketi (`E9.01`, `U1.09`) |
+| OEM / BSP çatallanması ve rootfs'in cihazlara göre bozulması | orta | yüksek | `CK2.01` sürümlü BSP sözleşmesi (`DR5.16`), rootfs değiştirme yasağı, `systemd-sysext`/`confext` (`S2.11`) |
+| Çekirdek-userland arasında gereksiz kapsayıcı/katman karmaşası | düşük | yüksek | `0.5` mimari kararı: `PID 1 = systemd` korunur; kapsayıcı yalnızca `Flatpak` (`MS1.10`) ve geliştirici ortamı (`S2.08`) |
 
 ## Bekleyen kararlar (proje sahibi)
 
-Planda `(K)` ile işaretli tüm açık karar maddeleri burada toplanır *(kapatılan karar: `H1.04` — 2026-12-15, Halium kapsam dışı bırakıldı, yalnızca ana hat Linux seçildi)*:
+Planda `(K)` ile işaretli tüm açık karar maddeleri burada toplanır *(kapatılan kararlar: `H1.04` — 2026-12-15, Halium kapsam dışı bırakıldı, yalnızca ana hat Linux seçildi; `T1.11` — 2026-12-15, ETAP yerine geçilmeyecek, `T` ikincil hedef/ortak bileşen olarak düşürüldü)*:
 
 1. **`Y1.01`** Proje adı ve marka (TÜBİTAK ULAKBİM ile resmî işbirliği mi, bağımsız ad + "Pardus tabanlı" mı).
 2. **`S1.03`** İmaj ve A/B güncelleme aracı (`systemd-sysupdate` + `systemd-repart` vs `RAUC` vs `OSTree`; `DR5.8` karşılaştırma raporuyla).
 3. **`S2.09`** `apt` / Flatpak deposu ve OTA güncelleme sunucusu yayın yeri (öneri: GitHub Pages + üniversite aynası).
-4. **`T1.11`** Akıllı tahta (`T` bölümü) için Pardus ETAP ve MEB işbirliği kapsamı.
-5. **`U1.11`** Varsayılan kamera uygulaması seçimi (`Megapixels` / `Snapshot` / özgün mobil kamera — `libcamera` `SoftISP` üstünde).
-6. **`E11.04`** Kabuk eklenti politikası (öneri: güvenlik için üçüncü taraf kabuk eklentisi yok).
-7. **Gerçek cihaza yazma zamanları** (`A2.04`–`A2.16`, yeni ana hat aileleri; her biri ayrı onay ve `docs/CIHAZLAR.md` süreciyle).
+4. **`U1.11`** Varsayılan kamera uygulaması seçimi (`Megapixels` / `Snapshot` / özgün mobil kamera — `libcamera` `SoftISP` üstünde).
+5. **`E11.04`** Kabuk eklenti politikası (öneri: güvenlik için üçüncü taraf kabuk eklentisi yok).
+6. **Gerçek cihaza yazma zamanları** (`A2.04`–`A2.16`, yeni ana hat aileleri; her biri ayrı onay ve `docs/CIHAZLAR.md` süreciyle).
