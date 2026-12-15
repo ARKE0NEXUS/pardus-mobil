@@ -1,7 +1,7 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-15): 258 ana madde: 24 yapıldı, 7 doğrulanıyor, 227 yapılacak.** Cihaz aileleri,
-Halium paketleri ve Halium cihazları için tanımlı alt madde şablonlarıyla toplam ≈ 650 iş kalemi.
+**Madde sayısı (2026-12-15): 337 ana madde: 24 yapıldı, 7 doğrulanıyor, 306 yapılacak.** Cihaz aileleri,
+Halium paketleri ve Halium cihazları için tanımlı alt madde şablonlarıyla toplam ≈ 750 iş kalemi.
 
 Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
@@ -251,6 +251,10 @@ Touch aynı yolun farklı uygulamalarıdır; biz bütün parçaları kaynaktan k
 - [ ] H1.05 Halium sürümü seçimi: Halium 12/13 (LineageOS 19.1/20 tabanı) önce; 9-11 yalnızca
   eski cihazlar için. Gerekçe: GSI tabanlı genel sistem kabı 12+ ile olgun.
 - [ ] **H1.06 (K)(S)** Derleme sunucusu: Android kaynağı ~150 GB disk, 32+ GB RAM, çok
+  Not (2026-12-15): önerilen 6 çekirdek / 6 GB RAM / 110 GB disk paylaşımlı web sunucusu bu iş için
+  yetersiz (Android derlemesi ~16-32 GB RAM, ~300 GB disk ister) ve üzerinde çalışan siteyi riske
+  atar; açık depoya bağlı kendi derleyici güvenlik riskidir. Öneri: yalnızca derleme günlerinde
+  saatlik bulut sunucusu; bugünkü işler GitHub Actions arm64'ta kalır.
   çekirdek ister; GitHub'ın ücretsiz sunucuları yetmez. Seçenekler: kendi sunucu, üniversite /
   kurum altyapısı, GitHub büyük sunucuları (ücretli). Sunucu hazır olana dek H3 ertelenir,
   Droidian'ın imzalı ikilileriyle (bugünkü düzen) ilerlenir.
@@ -544,6 +548,131 @@ sahibinin kararıdır.)
 - [ ] D1.05 Okul pilotu (T bölümüyle): bir okulda sınıf içi deneme ve geri bildirim.
 
 ---
+
+## E. Genişletme: eksik kalan iş kolları
+
+Gözden geçirmede bulunan boşluklar. Her madde ilgili katmana bağlıdır (parantez içinde).
+
+### E1. Telefon ve mesajlaşmanın ayrıntıları (MS)
+- [ ] E1.01 Çift SIM: SIM seçimi (arama/veri/SMS için ayrı), SIM adları ve renkleri.
+- [ ] E1.02 eSIM: cihaz ve modem desteği araştırması (lpac / ModemManager eSIM), profil yönetimi.
+- [ ] E1.03 USSD kodları (bakiye, paket sorgulama) ve operatör menüleri.
+- [ ] E1.04 Arama yönlendirme, arama bekletme, numara gizleme (ModemManager/ofono SS arayüzü).
+- [ ] E1.05 Sesli mesaj (voicemail) numarası ve bildirimi.
+- [ ] E1.06 Numara engelleme ve istenmeyen arama/SMS süzgeci (yerel liste, isteğe bağlı topluluk listesi).
+- [ ] E1.07 **Hücre yayını (Cell Broadcast) acil durum uyarıları:** AFAD/operatör uyarıları; deprem
+  ve afet uyarısı tam ekran, sessiz kipi aşan sesle (Türkiye için kritik; operatör desteği araştırılır).
+- [ ] E1.08 **112 konum bildirimi (AML):** acil aramada konumun SMS/veri ile otomatik iletilmesi;
+  Türkiye'deki 112 altyapısı ve yasal çerçeve araştırması.
+- [ ] E1.09 Arama sesinde yankı ve gürültü giderme (PipeWire WebRTC AEC), HD ses (AMR-WB).
+- [ ] E1.10 SMS yedeği ve dışa aktarımı; Android'den SMS içe aktarma.
+- [ ] E1.11 Matrix (chatty) ve isteğe bağlı XMPP; RCS yok (açık uygulaması yok; dürüst not).
+- [ ] E1.12 WhatsApp/Telegram durumu: Telegram'ın Linux istemcisi (mobil uyum ölçülür), WhatsApp
+  yalnızca web; Waydroid seçeneği (U1.08). Kullanıcı belgesinde dürüst tablo.
+
+### E2. Bildirim ve arka plan (MS, K)
+- [ ] E2.01 **Google'sız anlık bildirim (push):** UnifiedPush dağıtıcısı (ntfy uyumlu; kendi sunucusu
+  ya da isteğe bağlı topluluk sunucusu); destekleyen uygulamalar (Matrix, Mastodon, e-posta).
+- [ ] E2.02 Arka plan politikası: görünmeyen uygulamanın askıya alınması (S1.12) ile bildirim
+  alabilmesi arasındaki denge; uygulama başına "arka planda çalışabilir" izni.
+- [ ] E2.03 Zamanlanmış uyanma: alarm, takvim hatırlatıcısı, e-posta eşitleme (systemd zamanlayıcıları + RTC).
+
+### E3. Klavye, giriş ve ses (K)
+- [ ] E3.01 Türkçe sözcük tahmini ve otomatik düzeltme (squeekboard + presage / hunspell-tr sözlüğü).
+- [ ] E3.02 Türkçe F ve Q klavye düzenleri, emoji paneli, imleç kaydırma (boşluk çubuğunda).
+- [ ] E3.03 Çevrimdışı Türkçe konuşmadan yazıya (açık model, cihazda; başarım ve boyut ölçülür) — araştırma.
+- [ ] E3.04 El yazısı girişi (tablet ve akıllı tahta, kalemle) — araştırma.
+- [ ] E3.05 Donanım klavyesi ve fare ile kullanım (masaüstü kipi, E7).
+
+### E4. Ekran ve deneyim (K, CK)
+- [ ] E4.01 Gece ışığı (mavi ışık azaltma), saat ya da gün batımına göre.
+- [ ] E4.02 Karanlık tema her yerde (GTK, Qt, Flatpak portalı), uygulama başına zorlama.
+- [ ] E4.03 Yazı boyutu ve ekran ölçeği ayarı (kabuk + uygulamalar birlikte).
+- [ ] E4.04 Değişken yenileme hızı (destekleyen panellerde 90/120 Hz), pil kipinde 60 Hz.
+- [ ] E4.05 Her zaman açık ekran (AOD) — OLED panellerde, pil etkisi ölçülerek.
+- [ ] E4.06 Duvar kâğıdı seçimi ve Pardus duvar kâğıtları; kilit ekranı duvar kâğıdı.
+- [ ] E4.07 Tek elle kullanım kipi (ekranı aşağı indirme).
+- [ ] E4.08 Ses ve titreşim profilleri (normal / titreşim / sessiz), zil sesleri (özgür Türk ezgileri).
+
+### E5. Güvenlik ve gizlilik derinleştirme (G)
+- [ ] E5.01 Gizlilik paneli: hangi uygulama ne zaman kamera/mikrofon/konum kullandı.
+- [ ] E5.02 Wi-Fi MAC rastgeleleştirme (ağ başına), Bluetooth görünürlüğü zaman aşımı.
+- [ ] E5.03 VPN: WireGuard ve OpenVPN (NetworkManager), her zaman açık VPN.
+- [ ] E5.04 Şifreli DNS (DNS-over-TLS, systemd-resolved) ve isteğe bağlı izleyici engelleme listesi.
+- [ ] E5.05 Uygulama başına ağ izni (nftables + cgroup) — araştırma.
+- [ ] E5.06 Kullanıcı verisinin dosya düzeyinde şifrelenmesi (fscrypt) ile "kilitliyken bile alarm
+  çalar, ama veri kapalı" ayrımı (Android'in doğrudan açılış kipine karşılık) — araştırma.
+- [ ] E5.07 Kilitliyken USB'de yalnızca şarj (USB veri kapalı), adb benzeri erişim yok.
+- [ ] E5.08 Güvenli silme ve fabrika ayarı (şifreleme anahtarını yok etme).
+- [ ] E5.09 Ekran görüntüsü ve ekran paylaşımında gizli alanlar (parola alanları) korunur.
+- [ ] E5.10 Tedarik zinciri: yeniden üretilebilir derleme raporları, imzalı commit'ler, SBOM (Y2.16).
+
+### E6. Pardus ekosistemiyle bütünleşme (MS, U)
+- [ ] E6.01 **Telefon ↔ Pardus masaüstü:** KDE Connect / GSConnect uyumlu servis: bildirim eşitleme,
+  dosya gönderme, pano paylaşımı, telefondan SMS yazma, uzaktan kumanda.
+- [ ] E6.02 Pardus uygulamalarının (Pardus Yazılım Merkezi, Pardus Hata Bildirici, Pardus Kalem vb.)
+  mobil uyumluluk taraması ve uyarlaması.
+- [ ] E6.03 Pardus deposu ile ortak paket bakımı: mobil düzeltmelerin Pardus'a geri gönderilmesi.
+- [ ] E6.04 ETAP (akıllı tahta) ile ortak bileşenler: kabuğun tahta kipi, sınıf yönetimi (T bölümü).
+
+### E7. Masaüstü kipi ve çok ekran (K4)
+- [ ] E7.01 Harici ekran (USB-C DisplayPort) takılınca masaüstü kipi: görev çubuğu, pencereler,
+  klavye ve fare; aynı uygulamalar (yakınsama).
+- [ ] E7.02 Tablette ve tahtada pencere kipi (bölünmüş ekran, yüzen pencere: K3.06).
+
+### E8. Android'den geçiş ve veri (U, MS)
+- [ ] E8.01 **Geçiş yardımcısı:** Android telefondan kişiler (VCF), takvim (ICS), fotoğraf ve
+  belgeler (MTP/USB), SMS (yedek dosyası) aktarımı; Türkçe adım adım sihirbaz.
+- [ ] E8.02 Hoş Geldin'e "Eski telefonumdan aktar" adımı.
+- [ ] E8.03 Bulut: Nextcloud ve WebDAV (GNOME Çevrimiçi Hesaplar), isteğe bağlı kendi sunucu.
+
+### E9. Türkiye'ye özgü (U, MS)
+- [ ] E9.01 e-Devlet, MHRS, EBA, e-Nabız, HES vb. için mobil uyumlu web uygulaması kısayolları
+  (PWA; uygulama gibi açılır).
+- [ ] E9.02 T.C. kimlik kartı NFC okuma ve e-imza (akıllı kart) desteği — araştırma (yasal çerçeve dahil).
+- [ ] E9.03 Türk operatörleri için doğrulanmış APN, MMS ve IMS ayarları (MS1.03).
+- [ ] E9.04 Namaz vakitleri, resmî tatiller ve Türkçe takvim bilgileri (takvim abonelikleri).
+- [ ] E9.05 Türkçe erişilebilirlik: Türkçe ekran okuyucu sesi (espeak-ng / özgür Türkçe ses).
+- [ ] E9.06 Kayıtlı IMEI (BTK) gerekliliği ve yurt dışından getirilen cihazlar için kullanıcı bilgisi.
+- [ ] E9.07 Wi-Fi düzenleme alanı TR (kanal ve güç sınırları).
+
+### E10. Eğitim ve kurumlar (T)
+- [ ] E10.01 Çocuk profili: yaşa göre uygulama izinleri, ekran süresi, içerik süzgeci (ebeveyn PIN'i).
+- [ ] E10.02 Okul cihaz yönetimi (MDM): toplu kayıt, uygulama dağıtımı, uzaktan kilit/silme, raporlar.
+- [ ] E10.03 Sınav kipi (T1.06) ve sınıf kipi (öğretmen ekranı yansıtma, öğrenci ekranını dondurma).
+- [ ] E10.04 Kurumsal: sertifika yükleme, kurumsal Wi-Fi ve VPN profilleri.
+
+### E11. Geliştirici deneyimi (D, Ç)
+- [ ] E11.01 **Pardus Mobil SDK:** uygulama şablonları (Qt Widgets, GTK4/libadwaita, Rust), mobil
+  uyumluluk kontrol listesi, simge ve paketleme (Flatpak manifesti) rehberi.
+- [ ] E11.02 **Öykünücü:** QEMU imajımız tek komutla (`pardusm-oykunucu`), geliştiricinin
+  bilgisayarında telefon gibi açılır (dokunmatik, ekran boyutları, akıllı tahta boyutu).
+- [ ] E11.03 Telefonla geliştirme aracı (`pardusm-cli`): USB ağı üzerinden uygulama yükleme, günlük
+  okuma, ekran görüntüsü, kabuk komutları.
+- [ ] E11.04 Kabuk için eklenti yok politikası (güvenlik) ya da imzalı eklenti arayüzü — karar.
+- [ ] E11.05 Uygulama yazarlarına "Pardus Mobil uyumlu" rozeti ve otomatik uyumluluk testi (CI).
+
+### E12. Kalite, sürüm ve destek (Q, Ç)
+- [ ] E12.01 Sürüm politikası: kararlı sürüm başına destek süresi; cihaz başına destek bitiş tarihi (EOL).
+- [ ] E12.02 Güncelleme sırasında güç kesilmesi testi (yüzlerce kez; A/B güvenliği kanıtı).
+- [ ] E12.03 Uzun süre testi: 7 gün kesintisiz kullanım (bellek sızıntısı, pil, kararlılık).
+- [ ] E12.04 Çökme raporlama: yerel `systemd-coredump` + isteğe bağlı, kullanıcının onayladığı rapor gönderimi.
+- [ ] E12.05 Tanı paketi: Merkez'den tek dokunuşla günlük ve donanım raporu (kişisel veri ayıklanmış).
+- [ ] E12.06 Hata takip ve özellik isteği süreci (GitHub sorunları şablonları, Türkçe).
+- [ ] E12.07 Başarım panosu: açılış süresi, bellek, pil tüketimi her sürümde ölçülür ve yayımlanır.
+
+### E13. Donanım programı (A, H, Q)
+- [ ] E13.01 "Pardus Mobil uyumlu" cihaz sertifikası: test süreci (CIHAZLAR.md) + laboratuvar sonucu.
+- [ ] E13.02 Önerilen cihaz listesi (ikinci el fiyat ve bulunabilirlikle; Türkiye pazarı).
+- [ ] E13.03 Yerli üretici ile görüşme (uzun vade): kilidi açık, ana hat destekli cihaz — araştırma.
+- [ ] E13.04 Bağış/ödünç cihaz havuzu (geliştiriciler için).
+
+### E14. Sürdürülebilirlik ve topluluk (Y, D)
+- [ ] E14.01 Finansman seçenekleri: kamu Ar-Ge destekleri, üniversite projeleri, bağış — araştırma.
+- [ ] E14.02 Çeviri platformu (Weblate) ve gönüllü çevirmenler.
+- [ ] E14.03 Katkı merdiveni: ilk katkı için kolay sorunlar, rehberlik, bakımcılık.
+- [ ] E14.04 Etkinlikler: üniversite atölyeleri, yarışmalar, "port günü".
+- [ ] E14.05 Yıllık şeffaflık raporu: ne yapıldı, ne yapılamadı, güvenlik olayları.
 
 ## Zaman çizelgesi ve kilometre taşları
 

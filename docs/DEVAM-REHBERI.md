@@ -1,6 +1,6 @@
 # Devam rehberi (başka bir araçla ya da başka bir geliştiriciyle sürdürmek için)
 
-Son güncelleme: 2026-12-15. Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
+Son güncelleme: 2026-12-15 (ana plan: 337 madde). Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
 zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için gereken her şeyi içerir.
 Önce [`ANA-PLAN.md`](ANA-PLAN.md) (ne yapılacak), [`MIMARI.md`](MIMARI.md) (katmanlar) ve
 [`../YOL_HARITASI.md`](../YOL_HARITASI.md) (kısa durum) okunmalı.
