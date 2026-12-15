@@ -50,6 +50,7 @@ void GezinmeCubugu::mousePressEvent(QMouseEvent *olay)
     zaman_.stop();
     const QPointF n = olay->position();
     iz_.emplace(n.x(), n.y(), static_cast<double>(olay->timestamp()));
+    gunluk(QStringLiteral("PARDUSM-GEZINME basıldı: x=%1 y=%2").arg(n.x()).arg(n.y()));
     update();
 }
 
@@ -88,6 +89,16 @@ void GezinmeCubugu::birak()
         istenen = yon;
         return liste.komsu(yon).has_value();
     });
+    const auto [dx, dy] = iz_->yol();
+    const auto [vx, vy] = iz_->hiz();
+    static const char *const ADLAR[] = {"ana-ekran", "son-uygulamalar", "değiştir", "iptal"};
+    gunluk(QStringLiteral("PARDUSM-GEZINME bırakıldı: niyet=%1 dx=%2 dy=%3 vx=%4 vy=%5 pencere=%6")
+               .arg(QString::fromUtf8(ADLAR[static_cast<int>(niyet)]))
+               .arg(dx, 0, 'f', 0)
+               .arg(dy, 0, 'f', 0)
+               .arg(vx, 0, 'f', 2)
+               .arg(vy, 0, 'f', 2)
+               .arg(liste.gorunenler().size()));
     switch (niyet) {
     case Niyet::AnaEkran:
     case Niyet::SonUygulamalar: {

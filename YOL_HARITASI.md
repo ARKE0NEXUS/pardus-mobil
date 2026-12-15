@@ -86,7 +86,8 @@ Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit 
       akıllı tahta için uyarlanır düzen; Qt'siz çekirdek 35 birim testi
 - [x] Telefonda: Phosh ızgarasında "Pardus Mobil kabuğu" ↔ kabukta "Phosh'a dön" (polkit:
       yalnızca iki servis); İmaj iş akışında `kabuk` seçeneği (açılışta kabuk, Phosh yedekte)
-- [ ] QEMU'da tam sınama: kilit (yanlış PIN açmaz, doğru açar), ana ekran, dokunarak uygulama
+- [~] QEMU'da tam sınama (CI 49605173048: kilit, ana ekran, dokunarak uygulama açma GEÇTİ; hareketle
+      ana ekrana dönüş kaldı, tanı eklendi): kilit (yanlış PIN açmaz, doğru açar), ana ekran, dokunarak uygulama
       açma, hareketle ana ekrana dönüş, loginctl ile yeniden kilit; 1920x1080 akıllı tahta
       düzeni (`qemu-ekran.sh`, `qemu-tahta.sh`). CI 49598137151'de oturum açıldı ama günlük
       okunamadı (stderr session scope'ta kayboluyordu); syslog'a yazacak biçimde düzeltildi

@@ -1,7 +1,7 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-15): 402 ana madde: 24 yapıldı, 7 doğrulanıyor, 371 yapılacak.** Cihaz aileleri,
-Halium paketleri ve Halium cihazları için tanımlı alt madde şablonlarıyla toplam ≈ 850 iş kalemi.
+**Madde sayısı (2026-12-15): 477 ana madde: 31 yapıldı, 13 doğrulanıyor, 433 yapılacak.** Cihaz aileleri,
+Halium paketleri ve Halium cihazları için tanımlı alt madde şablonlarıyla toplam ≈ 950 iş kalemi (ekran envanteri SY ve Ayarlar alt sayfalarıyla).
 
 Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
@@ -398,8 +398,8 @@ Ayrıntı: `docs/KABUK-TASARIM.md`.
 ### K1. Yapılanlar (0.5.0)
 - [~] K1.01 (CI derleme + clang-tidy + Pardus arm64 paketi yeşil: Denetim 49606884745) Ana ekran: Türkçe arama, kinetik ızgara, yaylı giriş ve açılış geçişi, Pardus Mobil
   vektör simgeleri, süperelips kutular, kendi `.desktop` okuyucusu, açık uygulamayı öne getirme.
-- [~] K1.02 Gezinme çubuğu: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir.
-- [~] K1.03 Kilit ekranı: PIN/PAM, harfli parola, logind Lock, katlanan bekleme, çökmede kilitli dönüş.
+- [~] K1.02 (CI 49605173048: çubuk hazır, fırlatma kararı QEMU'da üretilmedi; tanı GL3.04) Gezinme çubuğu: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir.
+- [x] K1.03 (CI 49605173048: açılışta kilitli, yanlış PIN açmadı, doğru PIN açtı) Kilit ekranı: PIN/PAM, harfli parola, logind Lock, katlanan bekleme, çökmede kilitli dönüş.
 - [~] K1.04 Durum çubuğu: saat, ağ, pil. Güç düğmesi: kısa = kilit, uzun = kapat.
 - [~] K1.05 Uyarlanır düzen: telefon / tablet / akıllı tahta.
 - [~] K1.06 Telefonda Phosh ↔ kabuk geçişi; `PARDUSM_KABUK=1` imaj seçeneği.
@@ -747,6 +747,8 @@ Bugün çalışan (ya da yazılmış) parçalar için sıradaki iyileştirmeler.
 - [ ] GL3.01 Hareket sırasında dokunsal geri bildirim (feedbackd).
 - [ ] GL3.02 Gizlenebilir çubuk (tam ekran uygulamalarda yalnızca kenar hareketi).
 - [ ] GL3.03 Sürükle-bırak = son uygulamalar (K3.01 gelince), kenar hareketi protokolüne geçiş (K4.03).
+- [ ] GL3.04 QEMU'da fırlatma hareketi karar üretmedi (CI 49605173048): basma/bırakma ayrıntılı günlüğü
+  eklendi; QMP olaylarının çubuğa ulaşıp ulaşmadığı ve hız ölçümü incelenecek.
 
 ### GL4. Ana ekran
 - [ ] GL4.01 Bileşenler (widget): saat, hava durumu, takvim, müzik; kendi düzeninde.
@@ -770,6 +772,327 @@ Bugün çalışan (ya da yazılmış) parçalar için sıradaki iyileştirmeler.
 - [ ] GL6.03 ccache ve paket önbelleği (CI süresini kısaltmak).
 - [ ] GL6.04 Her çalışmanın ekranlarını depoya özet sayfası olarak yayımlama (ad/yayın kararından sonra).
 - [ ] GL6.05 Sanitizer (ASan/UBSan) ve libFuzzer işleri (Q1.06).
+
+## SY. Ekran ve sayfa envanteri (işletim sistemindeki her ekran)
+
+Her ekranın kimliği, sahibi (süreç ya da uygulama) ve durumu. Ekranlar Türkçe adlarıyla;
+her biri DR1 tamamlanma tanımına göre (QEMU ekran görüntüsü + Türkçe metin + erişilebilirlik).
+
+### SY1. Açılış ve kurtarma
+- [ ] SY1.01 Önyükleme logosu (plymouth; cihaz katmanına göre çözünürlük).
+- [x] SY1.02 Disk şifresi ekranı (unl0kr; şifreli kök; CI 49532150529).
+- [ ] SY1.03 Güncelleme uygulanıyor / geri dönüldü bildirimi (OTA, S2).
+- [ ] SY1.04 Kurtarma ortamı: ana menü, veri yedeği, fabrika ayarı (onaylı), USB ağı bilgisi, günlükler.
+- [ ] SY1.05 "Pil çok düşük, şarja takın" ve kapalıyken şarj animasyonu.
+
+### SY2. İlk kurulum sihirbazı (Hoş Geldin)
+- [x] SY2.01 Karşılama ve dil (Hoş Geldin, Rust; QEMU 03 ekranı).
+- [x] SY2.02 Zorunlu PIN/parola değişimi (CI 49532150529).
+- [x] SY2.03 Disk şifrelemesi adımı (yalnızca şifreli kökte).
+- [ ] SY2.04 Wi-Fi ve mobil veri (SIM PIN dahil) adımı.
+- [ ] SY2.05 Tarih, saat ve bölge (otomatik / elle).
+- [ ] SY2.06 Gizlilik tercihleri (konum, çökme raporu: varsayılan kapalı).
+- [ ] SY2.07 Eski telefondan aktarma (E8.02).
+- [ ] SY2.08 Kabuk seçimi (Phosh / Pardus Mobil kabuğu) ve hareket öğreticisi (etkileşimli).
+- [ ] SY2.09 Erişilebilirlik hızlı açma (yazı boyu, ekran okuyucu) sihirbazın başında.
+
+### SY3. Kilit ekranı (`--kilit`)
+- [x] SY3.01 Kilit ve PIN tuş takımı (CI 49605173048: yanlış PIN açmaz, doğru açar; 05 ekranı).
+- [~] SY3.02 Harfli parola kipi (ekran klavyesiyle).
+- [~] SY3.03 Çok yanlışta bekleme ekranı.
+- [ ] SY3.04 Kilitli bildirim özeti, medya denetimi (GL1.02), kamera/fener kısayolu (GL1.03).
+- [ ] SY3.05 Acil arama tuş takımı ve tıbbi bilgi kartı (K2.05).
+- [ ] SY3.06 Gelen arama (kilitliyken) (K2.04).
+- [ ] SY3.07 Acil durum uyarısı tam ekran (AFAD, E1.07).
+- [ ] SY3.08 SIM PIN / PUK ekranı (K2.06).
+
+### SY4. Kabuk ekranları
+- [x] SY4.01 Ana ekran: saat, tarih, arama, ızgara (CI 49605173048, 06 ekranı; uygulama açma 07).
+- [~] SY4.02 Arama sonuçları ve "uygulama yok" durumu.
+- [~] SY4.03 Uygulama açılış geçişi ve "açılamadı" bildirimi.
+- [~] SY4.04 Durum çubuğu (saat, ağ, pil; CI 49605173048 "hazır").
+- [~] SY4.05 Gezinme çubuğu (hareket kararı QEMU'da henüz doğrulanamadı: GL3.04).
+- [ ] SY4.06 Bildirim çekmecesi ve bildirim kartları (K2.01-K2.02).
+- [ ] SY4.07 Hızlı ayarlar ızgarası ve ayrıntı açılır sayfaları (Wi-Fi listesi, Bluetooth aygıtları) (K2.03).
+- [ ] SY4.08 Son uygulamalar (K3.01).
+- [ ] SY4.09 Güç menüsü (uzun basma seçeneği: kapat, yeniden başlat, kurtarma, acil durum) (E18.01).
+- [ ] SY4.10 Ses / parlaklık göstergesi (düğmelere basınca) (K2.12).
+- [ ] SY4.11 Ekran görüntüsü önizlemesi ve paylaş (K2.14, E16.01).
+- [ ] SY4.12 polkit yetki penceresi (K2.10).
+- [ ] SY4.13 Paylaş menüsü (E16.01) ve dosya seçici (E16.02).
+- [ ] SY4.14 Ana ekran bileşenleri, klasör görünümü, uzun basma menüsü (GL4).
+- [ ] SY4.15 Ekran klavyesi düzenleri ve emoji paneli (E3).
+- [ ] SY4.16 Pil düşük / aşırı ısınma / depolama dolu uyarıları.
+- [ ] SY4.17 Masaüstü kipi görev çubuğu (E7.01).
+
+### SY5. Ayarlar (tek uygulama; Merkez ile birleşik: U1.04)
+Her sayfa için alt maddeler: tasarım · D-Bus bağlantısı · QEMU senaryosu · Türkçe metin.
+- [ ] SY5.01 Ağ ve internet: Wi-Fi (liste, gizli ağ, kurumsal/eduroam, QR ile katılma), mobil ağ
+  (SIM'ler, APN, dolaşım, ağ türü), sıcak nokta, VPN (WireGuard/OpenVPN), uçak kipi, veri kullanımı.
+- [ ] SY5.02 Bağlı cihazlar: Bluetooth (eşleştirme, ses profilleri), USB (şarj/MTP/USB ağı), yazıcılar,
+  Pardus bilgisayar bağlantısı (E6.01), NFC.
+- [ ] SY5.03 Ekran: parlaklık (otomatik), karanlık tema, gece ışığı, yazı boyutu, ölçek, yenileme
+  hızı, döndürme, ekran zaman aşımı, AOD, duvar kâğıdı.
+- [ ] SY5.04 Ses ve titreşim: ses düzeyleri, zil/bildirim sesleri, profiller, dokunma titreşimi.
+- [ ] SY5.05 Bildirimler: uygulama başına izin, kilit ekranı gizliliği, rahatsız etme çizelgesi.
+- [ ] SY5.06 Uygulamalar: liste, izinler (portallar), varsayılan uygulamalar, depolama, pil, arka plan izni.
+- [ ] SY5.07 Pil: yüzde, kullanım (uygulama başına), şarj sınırı, tasarruf kipi, pil sağlığı.
+- [ ] SY5.08 Depolama: kullanım, temizleme, SD kart.
+- [ ] SY5.09 Gizlilik: gizlilik paneli (E5.01), konum, kamera/mikrofon izinleri, pano, çökme raporu.
+- [ ] SY5.10 Güvenlik: kilit (PIN/parola/parmak izi), güvenlik duvarı (Merkez'deki), şifreleme durumu,
+  USB veri kilidi, kilitliyken kapatma, acil SOS, güncelleme durumu.
+- [ ] SY5.11 Hesaplar: çevrimiçi hesaplar (CalDAV/CardDAV, Nextcloud), e-posta.
+- [ ] SY5.12 Erişilebilirlik: ekran okuyucu, büyüteç, renk filtreleri, hareketleri azaltma, tek elle.
+- [ ] SY5.13 Dijital denge ve çocuk profili (E10.01).
+- [ ] SY5.14 Sistem: dil ve bölge, klavye, tarih ve saat, kullanıcılar (misafir), yedekleme, geliştirici
+  seçenekleri (SSH, USB ağı, günlükler), kabuk seçimi, fabrika ayarı.
+- [ ] SY5.15 Sistem güncellemesi: kanal, indirme, sürüm notları, geri dönüş bilgisi (MS1.11).
+- [ ] SY5.16 Telefon hakkında: model, cihaz katmanı (A/B), çekirdek, sürüm, IMEI, yasal bilgiler,
+  kaynak kodu (GPL) bağlantısı, bilinen sorunlar (CK1.12), tanı raporu (E12.05).
+
+### SY6. Temel uygulamaların ekranları
+- [ ] SY6.01 Telefon: tuş takımı, son aramalar, kişiler, arama sırasında (sessiz, hoparlör, bekletme,
+  tuş takımı, konferans), sesli mesaj. (gnome-calls uyarlaması; Çağrılar QEMU'da açılıyor: 07 ekranı)
+- [ ] SY6.02 Mesajlar: konuşma listesi, konuşma, MMS ek, engellenenler.
+- [ ] SY6.03 Kişiler: liste, kişi kartı, içe/dışa aktarma (VCF, SIM).
+- [ ] SY6.04 Kamera: fotoğraf, video, QR, ayarlar; Galeri: albümler, görüntüleyici, düzenleme.
+- [ ] SY6.05 Dosyalar: konumlar, SD/USB, paylaş.
+- [ ] SY6.06 Saat: alarm, dünya saati, kronometre, zamanlayıcı (askıdan uyandırma E2.03).
+- [ ] SY6.07 Takvim, Harita (çevrimdışı E19.01), Hava, Hesap makinesi, Not/Metin, Müzik, Video, Belge.
+- [ ] SY6.08 Web tarayıcı (mobil kipi, PWA kısayolları E9.01).
+- [ ] SY6.09 Pardus Mağaza: keşfet, kategori, arama, uygulama sayfası (izinler, rozetler), güncellemeler,
+  kurulu uygulamalar, okul kipi (MS1.10, DR5.3).
+- [ ] SY6.10 Pardus Mobil Merkezi: sistem, güvenlik, şifreleme, tanı (Rust; QEMU 04 ekranı) → Ayarlar ile birleşme.
+- [ ] SY6.11 Geçiş yardımcısı (E8.01), Yedekleme (MS1.12).
+
+### SY7. Akıllı tahta / tablet ekranları
+- [~] SY7.01 Yatay ana ekran ve kilit ekranı (qemu-tahta.sh, 09-10 ekranları).
+- [ ] SY7.02 Öğretmen paneli: ekran dondurma, beyaz tahta, yansıtma (T1.09).
+- [ ] SY7.03 Sınav kipi giriş/çıkış ekranı (T1.06), misafir/öğrenci oturumu (T1.05).
+- [ ] SY7.04 Dokunmatik kalibrasyon aracı (T1.03).
+
+### SY8. Bilgisayar tarafı ekranlar
+- [ ] SY8.01 Windows kurulum programı: cihaz bulma, model, imaj seçimi, doğrulama, onay, yazma, sonuç (E15.01).
+- [ ] SY8.02 Tarayıcıdan kurulum sayfası (E15.02).
+- [ ] SY8.03 Pardus masaüstünde telefon bağlantısı (E6.01).
+- [ ] SY8.04 Öykünücü penceresi (E11.02).
+
+## DR. Derinleştirme: tamamlanma tanımı, ölçütler, bağımlılıklar, ayrıntılı tasarımlar
+
+### DR1. Tamamlanma tanımı (bir madde ne zaman `[x]` olur)
+
+Bütün maddeler için: kod depoda · CI yeşil (Denetim + ilgili İmaj/Çekirdek iş akışı) ·
+otomatik test ya da QEMU senaryosu eklendi · belgelendi (kullanıcıya dokunuyorsa
+`KULLANICI.md`) · kanıt (CI numarası / ekran / cihaz) maddenin yanına yazıldı.
+Katmana göre ek koşullar:
+
+| Katman | Ek koşul |
+|---|---|
+| CK cihaz | tanım dosyası şema denetiminden geçti; cihazda (C) `CIHAZLAR.md` satırı dolduruldu |
+| MÇ çekirdek | ilgili alt sistem cihazda doğrulandı; güç tüketimi ölçüldü; yapılandırma farkı belgelendi |
+| S temel | QEMU'da güç kesilmesi / geri dönüş senaryosu geçti; `systemd-analyze security` puanı düşmedi |
+| MS servis | D-Bus arayüzü belgelendi; servis yalıtımı (S1.09) uygulandı; QEMU'da duman testi |
+| K kabuk | Qt'siz mantık birim testli; QEMU'da ekran görüntülü senaryo; erişilebilirlik adı ve odak sırası; Türkçe ve İngilizce metin |
+| U uygulama | mobil uyum (360 px genişlik), karanlık tema, Türkçe çeviri, Flatpak ya da Pardus paketi |
+| H Halium | kaynaktan derlendi (Y2.14 GPL); dalga 1 cihazında (C) doğrulandı |
+
+### DR2. Ölçülebilir hedefler
+
+Her sürümde ölçülür, `E12.07` panosunda yayımlanır. "Hedef" sürüm 1.0 içindir.
+
+| Ölçü | Nasıl ölçülür | Hedef | Bugün |
+|---|---|---|---|
+| Açılış süresi (güç → kilit ekranı) | `systemd-analyze` + kilit "hazır" satırı | < 15 sn (cihaz), < 90 sn (QEMU, KVM'siz) | ölçülmedi |
+| Kilit açma (PIN onayı → ana ekran) | günlük zaman damgaları | < 400 ms (PAM bekletmesi hariç) | ölçülmedi |
+| Dokunma gecikmesi | yüksek hızlı kamera / presentation-time | < 50 ms | ölçülmedi |
+| Hareket akıcılığı | presentation-time, kaçan kare | 60 fps, kaçan kare < %1 | ölçülmedi |
+| Uygulama açılışı (dokunma → ilk kare) | günlük + toplevel olayı | < 1,5 sn (GTK4 uygulamaları) | ölçülmedi |
+| Boşta bellek (kabuk + servisler) | `systemd-cgtop` / PSS | < 600 MB (3 GB RAM'li cihazda) | ölçülmedi |
+| Bekleme pil tüketimi (ekran kapalı) | UPower geçmişi | < %1 / saat (modem bağlı) | ölçülmedi |
+| Gelen aramada uyanma | askıdan aramaya zil | < 2 sn | ölçülmedi |
+| İmaj boyutu | sıkıştırılmış rootfs | < 2 GB | ölçülecek |
+| OTA delta | ardışık sürümler | < 200 MB (tipik), indirme sürdürülebilir | yok |
+| Güncelleme güvenliği | güç kesilmesi testi (E12.02) | %100 açılır (yeni ya da eski yuva) | yok |
+| Kritik güvenlik açığı düzeltme | CVE yayımından imaja | < 7 gün | süreç yok |
+| Çekirdek yaşı (A katmanı) | yukarı akış LTS'ye fark | en çok 1 ara sürüm | 6.12.117 (Mobian ile aynı) |
+| Erişilebilirlik | otomatik denetim (etiketsiz öğe) | 0 etiketsiz etkileşimli öğe | ölçülmedi |
+
+### DR3. Bağımlılık zinciri (kritik yollar)
+
+```
+Telefon olarak kullanılabilirlik (M1):
+  A2.04 ilk açılış ─▶ MÇ1.04 modem ─▶ MS1.01 arama / MS1.02 SMS / MS1.03 veri ─▶ K2.04 gelen arama ekranı
+                   └▶ MÇ1.08 ses (arama yönlendirmesi CK1.07) ─────────────────┘
+                   └▶ MÇ1.02 güç (askı/uyanma) ─▶ DR2 bekleme ve uyanma hedefleri
+
+Güvenli sistem (M3):
+  S1.03 araç kararı ─▶ S1.04 salt okunur kök ─▶ S1.05 şifreli veri ─▶ S2.01-S2.04 A/B OTA ─▶ MS1.11 OTA servisi
+                                                                                         └▶ E12.02 güç kesilmesi testi
+
+1:1 hareketler ve güçlü kilit (M5):
+  K4.01 compositor ─▶ K4.02 protokoller ─▶ K4.03 pardusm-hareket-v1 ─▶ K4.04 1:1 hareketler
+                                       └▶ K4.05 ext-session-lock ─▶ GL1.01 kilit ekranı geçişi
+                                       └▶ K4.06 hwcomposer arka ucu ─▶ H5.01
+
+Çok cihaz (M4, M6):
+  H1.04 karar + H1.06 sunucu ─▶ H2 kaynaktan paketler (H2.18 flatpak engeli önce) ─▶ H3 genel sistem kabı
+                              ─▶ CK1.03 cihaz tanımı ─▶ H4.01-H4.05 otomatik çekirdek/paket ─▶ H6 dalgalar
+```
+
+### DR4. İlk 12 hafta (öneri; her hafta sonunda CI kanıtı)
+
+| Hafta | İş | Çıktı / kanıt |
+|---|---|---|
+| 1 | Kabuk 0.5 QEMU sonuçları; başarısız adımların düzeltilmesi | 05-10 ekranları, `[x]` K1.01-K1.06 |
+| 1 | (C) OnePlus 6'ya kurulum: Mobian çekirdeğiyle ve kendi çekirdeğimizle | A2.04 açılış fotoğrafı/günlüğü |
+| 2 | (C) Wi-Fi, ses, modem tanısı (`pardusm-tani --rapor`) | `CIHAZLAR.md` satırı |
+| 2-3 | Bildirim sunucusu (K2.01) + çekmece (K2.02) | QEMU senaryosu: `notify-send` → kart → eylem |
+| 3-4 | Hızlı ayarlar (K2.03) + parlaklık/ses (K2.08, K2.12) | QEMU ekranı; NM/BlueZ D-Bus testleri |
+| 4-5 | Gelen arama ekranı (K2.04) + acil arama (K2.05) | (C) gerçek arama; QEMU'da sahte arama |
+| 5-6 | Boşta karartma ve kilit (K2.07), güç profilleri (E17.03) | pil ölçümü (C) |
+| 6-7 | Son uygulamalar (K3.01) screencopy ile | QEMU: 3 uygulama, kaydır, kapat |
+| 7-8 | Cihaz tanımı şeması ve üretici (CK1.03-CK1.04), sdm845 tanıma taşınması | şema testi, aynı boot.img |
+| 8-9 | İmaj aracı kararı (S1.03) ve QEMU'da salt okunur kök denemesi | karşılaştırma raporu |
+| 9-10 | A/B OTA ilk sürüm (S2.01-S2.04) QEMU'da | güç kesilmesi testi (E12.02) |
+| 10-11 | Windows kurulum programı ilk sürüm (E15.01) | Windows'ta deneme (C) |
+| 11-12 | Compositor iskeleti (K4.01) QEMU'da Pixman ile | kabuk phoc yerine kendi compositor'ümüzde |
+
+### DR5. Ayrıntılı tasarımlar
+
+#### DR5.1 Cihaz tanımı şeması (CK1.03) — örnek
+
+```yaml
+# cihazlar/oneplus-enchilada/cihaz.yaml
+kimlik: oneplus-enchilada
+ad: "OnePlus 6"
+aile: sdm845
+katman: A                     # A: ana hat, B: Halium
+destek: deneysel              # deneysel | gunluk | emekli
+cekirdek:
+  paket: linux-image-pardusm-sdm845
+  ek: config/cekirdek/sdm845.ek
+  dtb: qcom/sdm845-oneplus-enchilada.dtb
+acilis:
+  bicim: android-bootimg      # android-bootimg | uboot | uefi
+  surum: 2
+  sayfa: 4096
+  taban: 0x00000000
+  cmdline: "console=ttyMSM0,115200 quiet splash"
+  ab: true
+  araclar: [qbootctl]
+ekran:
+  cozunurluk: [1080, 2280]
+  olcek: 2.5
+  koseler: 28                 # px, yuvarlak köşe yarıçapı
+  centik: {x: 420, y: 0, gen: 240, yuk: 80}
+dokunmatik: {donus: 0, avuc_reddi: true, kenar_olu_bolge: 6}
+ses: {ucm: "sdm845/OnePlus6", arama_yolu: "q6voice"}
+modem: {bicim: qmi-qrtr, ims: arastirilacak}
+sensorler: {ivme_donusumu: "1,0,0;0,-1,0;0,0,1"}
+guc: {sarj_sinir_ma: 3000, termal: varsayilan}
+firmware: {kaynak: droid-juicer}
+bilinen_sorunlar:
+  - "Kamera: libcamera desteği sınırlı"
+  - "Parmak izi: sürücü yok"
+```
+
+Doğrulama: JSON Schema (CI), alanların tamamı için birim testi; üretilen dosyalar
+(boot.img parametreleri, hwdb, UCM bağlantısı, compositor ayarı) altın dosyalarla karşılaştırılır.
+
+#### DR5.2 OTA protokolü (S2, MS1.11)
+
+- **Sunucu:** salt statik dosyalar (CDN/ayna dostu). `kanal/<kararlı|deneme|gece>/<aile>/dizin.json`
+  (imzalı: minisign/OpenPGP ayrık imza), içinde sürüm, en düşük kaynak sürüm, tam imaj ve delta
+  adresleri, SHA256, boyut, sürüm notları, aşamalı dağıtım yüzdesi, geri çekme bayrağı.
+- **İstemci (`pardusm-guncelle` servisi):** zamanlayıcıyla denetler; ölçülü ağda ve pil < %30'da
+  indirmez (ayarlanabilir); indirmeyi sürdürülebilir yapar (HTTP Range); imzayı ve SHA256'yı
+  doğrular; etkin olmayan yuvaya yazar; "bir kez dene" işaretler; yeniden başlatmayı kullanıcıya bırakır
+  (gece kipi isteğe bağlı).
+- **Sağlık denetimi:** açılıştan sonra 5 dk içinde kabuk hazır + ağ + (telefonsa) modem; geçerse
+  yuva kalıcı, geçmezse önceki yuvaya otomatik dönüş ve kullanıcıya bildirim.
+- **Aşamalı dağıtım:** cihaz kimliğinden türetilmiş (anonim) sayı ile %1 → %10 → %50 → %100.
+- **Gizlilik:** sunucuya yalnızca dosya isteği gider; kimlik, telemetri yok.
+- **Test:** QEMU'da A/B, güç kesilmesi (E12.02), bozuk imza reddi, geri çekme.
+
+#### DR5.3 Pardus Mağaza (MS1.10)
+
+- Kaynaklar: Pardus Mobil Flatpak deposu (imzalı, kendi derlememiz) + isteğe bağlı Flathub
+  (kullanıcı açar); sistem bileşenleri mağazada görünmez (OTA ile gelir).
+- Her uygulama için: mobil uyum etiketi (360 px, dokunma; otomatik test E11.05), izinler
+  (portallar) kurulumdan önce Türkçe gösterilir, yaş/okul profili etiketi, kaynak kodu bağlantısı.
+- "Pardus onaylı" etiketi: kaynaktan derlenmiş, gözden geçirilmiş, izinleri gerekçeli.
+- Okul kipi: yönetici listesi dışındaki uygulamalar kurulamaz (E10.02).
+- Güncellemeler arka planda, ölçülü ağda bekler; geri alma (Flatpak önceki sürüm).
+
+#### DR5.4 Bildirim sunucusu (K2.01) ve çekmece (K2.02)
+
+- Belirtim: freedesktop Notifications 1.2: eylemler, gövde biçimlendirmesi, simge/görsel,
+  aciliyet, kalıcılık; ek: satır içi yanıt (`x-pardusm-inline-reply`), gruplama (uygulama
+  ve konuşma), "sonra hatırlat".
+- Süreç: kabukta ayrı süreç (`--bildirim`), D-Bus adını alır; geçmiş şifreli veri bölümünde.
+- Kilit ekranında: gizlilik ayarına göre (tam / yalnızca uygulama adı / hiç).
+- Rahatsız etme: zaman çizelgesi, istisnalar (yıldızlı kişiler, alarmlar, acil uyarılar E1.07
+  her zaman geçer).
+- Çekmece: üst kenardan yaylı aşağı çekme; üstte hızlı ayarlar, altta bildirimler; kartı
+  yana atarak kapatma (yay), uzun basınca uygulama bildirim ayarı.
+- Test: QEMU'da `notify-send` ile aciliyet, eylem, kilit ekranı gizliliği senaryoları.
+
+#### DR5.5 Hızlı ayarlar (K2.03)
+
+- Her kutu bir D-Bus servisine bağlı: NetworkManager (Wi-Fi, mobil veri, uçak), BlueZ,
+  geoclue/portal (konum), feedbackd (sessiz/titreşim), iio-sensor-proxy + compositor
+  (döndürme kilidi), logind/backlight (parlaklık), PipeWire (ses), feneri (LED sınıfı).
+- Dokun = aç/kapa, uzun bas = ayrıntı sayfası (ör. Wi-Fi ağları listesi kabuk içinde).
+- Durum değişimleri D-Bus sinyalleriyle (yoklama yok); kutu düzeni kullanıcıyla düzenlenebilir.
+
+#### DR5.6 Son uygulamalar (K3.01)
+
+- Kaynak: wlr-foreign-toplevel (liste) + ext-image-copy-capture / wlr-screencopy (kart görüntüsü;
+  uygulama arka plana geçerken son kare saklanır).
+- Ayrı süreç (`--son`), overlay katmanı; gezinme çubuğunda sürükle-bırak ile açılır
+  (`hareket::Niyet::SonUygulamalar`).
+- Kartlar yatay, yay fizikli kaydırma; yukarı atınca `close`; dokununca `activate`; "Tümünü kapat".
+- Kendi compositor'ümüzde (K4.04) kartlar canlı pencerelerin kendisi olur (pardusm-hareket-v1 sahnesi).
+
+#### DR5.7 Compositor (K4)
+
+- wlroots 0.18 sahne grafiği (`wlr_scene`), tek çıktı öncelikli; çıktı döndürme ve ölçek
+  CK tanımından; layer-shell katmanları; xdg-activation ile odak hırsızlığına karşı koruma.
+- Kabuk süreçleri compositor tarafından başlatılır ve ayrıcalıklı protokoller (`pardusm-hareket-v1`,
+  ext-session-lock, foreign-toplevel yönetimi) yalnızca onlara açılır (`WAYLAND_SOCKET` ile).
+- Hareket: kenar dokunuşu `pardusm_kenar_v1`'e; sahne durumu çift tamponlu.
+- Çökme kurtarma: compositor çökerse systemd yeniden başlatır; kilit ekranı ext-session-lock
+  sayesinde yeniden kilitli açılır; açık uygulamalar kaybedilir (Wayland sınırı; belgelenir).
+- Test: QEMU'da Pixman ile, birim testleri (sahne yerleşimi), protokol uyumluluk testleri.
+
+#### DR5.8 İmaj aracı karar ölçütleri (S1.03)
+
+| Ölçüt | Ağırlık | Soru |
+|---|---|---|
+| Pardus 25'te paketli mi | yüksek | dış bağımlılık gerekir mi |
+| A/B ve geri dönüş | yüksek | yuva yönetimi yerleşik mi |
+| Delta güncelleme | orta | indirme boyutu |
+| İmza ve doğrulama | yüksek | dm-verity / imzalı paket |
+| Android boot.img ve U-Boot cihazları | yüksek | önyükleyiciyle uyum |
+| Halium (rootfs.img düzeni) | orta | B katmanında kullanılabilir mi |
+| Kurtarma ve fabrika ayarı | orta | veri bölümü ayrımı |
+| Bakım ve topluluk | orta | uzun vade |
+
+Adaylar: `systemd-sysupdate` + `systemd-repart`, RAUC, OSTree. Karar bir karşılaştırma raporuyla
+(QEMU'da her birinin denemesi) proje sahibine sunulur.
+
+#### DR5.9 Halium sürüm eşlemesi (H1.05)
+
+| Android vendor sürümü (cihazın) | API | Halium | Genel sistem kabı | Not |
+|---|---|---|---|---|
+| 9 | 28 | 9 | ayrı (eski) | yalnızca talep olursa |
+| 10 | 29 | 10 | ayrı | `miatoll` (dalga 1) |
+| 11 | 30 | 11 | ayrı | |
+| 12 / 12L | 31 / 32 | 12 | GSI tabanlı | öncelik |
+| 13 | 33 | 13 | GSI tabanlı | öncelik |
+| 14 | 34 | (topluluk) | araştırma | Droidian API 34 paketleri var |
+
+Cihazın vendor bölümü sürümü (H4.06 uyumluluk denetleyicisi) hangi kabın kullanılacağını belirler.
 
 ## Zaman çizelgesi ve kilometre taşları
 

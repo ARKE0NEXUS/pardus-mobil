@@ -1,6 +1,6 @@
 # Devam rehberi (başka bir araçla ya da başka bir geliştiriciyle sürdürmek için)
 
-Son güncelleme: 2026-12-15 (ana plan: 402 madde). Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
+Son güncelleme: 2026-12-15 (ana plan: 477 madde). Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
 zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için gereken her şeyi içerir.
 Önce [`ANA-PLAN.md`](ANA-PLAN.md) (ne yapılacak), [`MIMARI.md`](MIMARI.md) (katmanlar) ve
 [`../YOL_HARITASI.md`](../YOL_HARITASI.md) (kısa durum) okunmalı.
@@ -90,7 +90,7 @@ QEMU sonucu (`pardusm-qemu-sonuc`) içindeki ekranlar **açılıp gözle bakılm
 
 | Ne | Çalışma | Bakılacak |
 |---|---|---|
-| Kabuk 0.4.0 QEMU sınaması (kilit/PAM, panel, gezinme, ana ekran) | İmaj 49605173048 | `denetim-ekran.log` ve 05-08 ekranları; kabuk kilit sınaması GEÇTİ mi |
+| Kabuk 0.4.0 QEMU sınaması | İmaj 49605173048: **kilit (yanlış PIN açmaz, doğru açar), ana ekran (25 uygulama), dokunarak uygulama açma GEÇTİ**; durum çubuğu hazır; **gezinme fırlatması karar üretmedi** | gezinmeye basma/bırakma günlüğü eklendi (GL3.04): yeni QEMU çalışmasında `PARDUSM-GEZINME bırakıldı` satırına bak |
 | Kendi sdm845 çekirdeğimiz | Çekirdek 49606637932: **derlendi** (6.12.117-pardusm-sdm845, OnePlus 6 aygıt ağacı var) | telefonda deneme (proje sahibi); imaja seçilebilir çekirdek olarak ekleme (A2.12) |
 | Kabuk 0.5.0 + akıllı tahta | henüz başlatılmadı | `imaj.yml cihaz=qemu`; 09-10 ekranları |
 
@@ -99,7 +99,8 @@ Pardus 25 arm64 paketi internetsiz derleniyor (Denetim 49605172698, 49606884745)
 
 ## 6. Sıradaki işler (öncelik sırasıyla)
 
-1. **Kabuk QEMU sonuçları:** 49605173048'i incele; kabuk adımı kaldıysa günlükteki
+1. **Kabuk QEMU:** 49605173048 kilit, ana ekran ve uygulama açmayı doğruladı; gezinme fırlatması
+   kaldı (GL3.04). Yeni QEMU çalışması başlat (0.5.0 + tanı günlüğü); kabuk adımı kaldıysa günlükteki
    `(tanı)` dökümünden nedeni bul, düzelt. Sonra 0.5.0 için yeni QEMU çalışması (tahta dahil).
    Hepsi geçince `KABUK-TASARIM.md` G0-G2 ve `ANA-PLAN.md` K1 maddelerini `[x]` yap.
 2. **Çekirdek:** 49606637932 derlendi. Sıradaki: imajda seçilebilir çekirdek (`PARDUSM_CEKIRDEK`), paketi
