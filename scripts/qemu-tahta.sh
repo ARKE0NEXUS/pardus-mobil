@@ -17,7 +17,7 @@ YUK="${PARDUSM_TAHTA_YUK:-1080}"
 KULLANICI="$(sed -n 's/^KULLANICI=//p' "$KOK/config/pardusm.conf" | tr -d '"' || true)"
 KULLANICI="${KULLANICI:-pardus}"
 [ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh qemu)"; exit 1; }
-if [ "$(head -c 4 "$IMAJ")" = "LUKS" ]; then
+if [ "$(head -c 4 "$IMAJ" | tr -d '\0')" = "LUKS" ]; then
     echo "Şifreli imaj: akıllı tahta sınaması yalnızca şifresiz imajda yapılır (atlandı)"
     exit 0
 fi
@@ -55,12 +55,12 @@ until grep -aq 'PARDUSM-DURUM' "$GUNLUK"; do
     sleep 5
 done
 
-python3 - "$SOKET" "$IS" "$HEDEF" "$QGA" "$KULLANICI" "$KOK/scripts" <<'PY'
+python3 - "$SOKET" "$IS" "$HEDEF" "$QGA" "$KULLANICI" "$KOK/scripts" "$GEN" "$YUK" <<'PY'
 import os
 import sys
 import time
 
-soket_yolu, is_dizini, hedef, qga_yolu, kullanici, betikler = sys.argv[1:7]
+soket_yolu, is_dizini, hedef, qga_yolu, kullanici, betikler, gen, yuk = sys.argv[1:9]
 sys.path.insert(0, betikler)
 from qemu_qmp import Qga, Qmp, fark, parlaklik  # noqa: E402
 
@@ -102,6 +102,16 @@ try:
         if kabuk("test -e /run/pardusm/varsayilan-parola")[0] != 0:
             break
         time.sleep(2)
+    # Debian phosh'un /usr/share/phosh/phoc.ini dosyası QEMU Virtual-1 çıktısını
+    # 720x1440 scale=2 telefon boyutuna zorlar; akıllı tahta sınaması için (yalnızca
+    # snapshot misafirde) /etc/phosh/phoc.ini ile 1920x1080 scale=1 ayarlanır.
+    cikti_kodu, cikti_adi = kabuk(
+        "out=$(ls -1 /sys/class/drm 2>/dev/null | grep -E '^card[0-9]+-' | head -n1 | sed 's/^card[0-9]*-//'); "
+        "out=${out:-Virtual-1}; mkdir -p /etc/phosh; "
+        f"printf '[core]\\nxwayland = false\\n\\n[output:%s]\\nmode = {gen}x{yuk}\\nscale = 1\\n' \"$out\" "
+        "> /etc/phosh/phoc.ini; echo \"$out\""
+    )
+    print(f"  phoc tahta ayarı: çıktı={cikti_adi or '?'} mod={gen}x{yuk} ölçek=1 (kod={cikti_kodu})", flush=True)
     bas = kabuk("date +%s")[1] or "0"
     kabuk("systemctl start pardusm-kabuk.service", 120)
     print("  kabuk başlatıldı (Phosh durdu)", flush=True)

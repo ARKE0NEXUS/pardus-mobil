@@ -94,7 +94,7 @@ QEMU sonucu (`pardusm-qemu-sonuc`) içindeki ekranlar **açılıp gözle bakılm
 |---|---|---|
 | Kabuk 0.4.0 QEMU sınaması | İmaj 49605173048: **kilit (yanlış PIN açmaz, doğru açar), ana ekran (25 uygulama), dokunarak uygulama açma GEÇTİ**; durum çubuğu hazır; **gezinme fırlatması karar üretmedi** | gezinmeye basma/bırakma günlüğü eklendi (GL3.04): yeni QEMU çalışmasında `PARDUSM-GEZINME bırakıldı` satırına bak |
 | Kendi sdm845 çekirdeğimiz | Çekirdek 49606637932: **derlendi** (6.12.117-pardusm-sdm845, OnePlus 6 aygıt ağacı var) | telefonda deneme (proje sahibi); imaja seçilebilir çekirdek olarak ekleme (A2.12) |
-| Kabuk 0.5.0 + akıllı tahta + gezinme tanısı | İmaj 49611241143 (başlatıldı) | 05-10 ekranları; `PARDUSM-GEZINME bırakıldı` satırı (niyet, dx, dy, vy); `denetim-tahta.log` |
+| Kabuk 0.5.0 + akıllı tahta + gezinme tanısı | İmaj 49611241143: **kilit, ana ekran (25 uyg.), uygulama açma, `loginctl` yeniden kilit GEÇTİ**; 2 kök neden bulundu: (1) `gezinme` `basıldı` geldi ama `phoc` 22 px şeritten çıkınca `wl_pointer.leave` yolladığından `bırakıldı` gelmedi (`GL3.04`); (2) `qemu-tahta.sh`'de `/usr/share/phosh/phoc.ini` `Virtual-1`'i `720x1440` `scale=2`'ye zorladı | Her iki hata düzeltildi (`gezinme.cpp` `QTouchEvent`+`leaveEvent`, `qemu-tahta.sh` `/etc/phosh/phoc.ini` `1920x1080` `scale=1`); yeni QEMU çalışması doğrulanıyor |
 
 Derlemeler (Denetim) yeşil: kabuk 0.4.0 ve 0.5.0 Debian 13'te -Werror + clang-tidy temiz,
 Pardus 25 arm64 paketi internetsiz derleniyor (Denetim 49605172698, 49606884745).

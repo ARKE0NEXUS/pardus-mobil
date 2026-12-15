@@ -48,7 +48,7 @@ trap 'kill $QEMU_PID 2>/dev/null || true; rm -rf "$IS"' EXIT
 echo "QEMU başladı (pid $QEMU_PID); Phosh'un açılması bekleniyor…"
 BASLA=$(date +%s)
 # LUKS şifreli imaj (PARDUSM_SIFRELI=1): önce unl0kr ekranında disk kilidini aç
-if [ "$(head -c 4 "$IMAJ")" = "LUKS" ]; then
+if [ "$(head -c 4 "$IMAJ" | tr -d '\0')" = "LUKS" ]; then
     echo "Şifreli imaj: unl0kr disk kilidi açılıyor…"
     python3 "$KOK/scripts/qemu_qmp.py" disk-ac "$SOKET" "$QGA" "$PIN" "$ARA" \
         || { echo "HATA: disk kilidi açılamadı (ara ekranlar: $ARA)"; exit 4; }
@@ -600,6 +600,13 @@ try:
                                 break
                         print("  " + (gunluk("PARDUSM-GEZINME") or "gezinme günlüğü yok"), flush=True)
                         if im_don is None:
+                            r = qga.calistir(
+                                f"journalctl -b --since @{bas} -o cat -t pardusm-kabuk "
+                                "| grep -a 'PARDUSM-GEZINME' | tail -n 8"
+                            )
+                            if r and r[1].strip():
+                                print("  (tanı) gezinme günlükleri:\n    "
+                                      + r[1].strip().replace("\n", "\n    "), flush=True)
                             hatalar.append("gezinme_ana_ekran")
                         else:
                             kaydet(im_don, "08_Hareketle ana ekrana dönüş")

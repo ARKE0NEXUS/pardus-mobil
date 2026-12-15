@@ -1,6 +1,6 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-15): 556 etkin ana madde (33 yapıldı, 13 doğrulanıyor, 510 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.15` tasarımlarıyla toplam ≈ 950 etkin iş kalemi.
+**Madde sayısı (2026-12-15): 556 etkin ana madde (33 yapıldı, 14 doğrulanıyor, 509 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.15` tasarımlarıyla toplam ≈ 950 etkin iş kalemi.
 
 Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
@@ -794,8 +794,7 @@ Bugün çalışan (ya da yazılmış) her parça için sıradaki somut iyileşti
 - [ ] GL3.01 Hareket eşik geçişlerinde dokunsal geri bildirim (`feedbackd`, `CK1.16`).
 - [ ] GL3.02 Tam ekran uygulamalarda (video/oyun) otomatik gizlenme ve yalnızca kenar kaydırmayla belirme; tek elle kipi için aşağı kaydırma (`E4.07`).
 - [ ] GL3.03 Sürükle-bırak = son uygulamalar (`K3.01`), kenar geri hareketi (`K3.07`) ve `pardusm-hareket-v1` protokolüne geçiş (`K4.03`).
-- [ ] GL3.04 QEMU'da fırlatma hareketi karar üretmedi (CI 49605173048): basma/bırakma ayrıntılı günlüğü
-  eklendi; CI 49611241143 `PARDUSM-GEZINME bırakıldı` çıktısıyla QMP olay ulaşımı ve hız ölçümü incelenip düzeltilecek.
+- [~] GL3.04 (CI 49611241143 kök neden bulundu: `phoc` 22 px şeritten yukarı çıkınca `wl_pointer.leave` yollayıp `mouseReleaseEvent`'i üstteki pencereye iletiyordu) Gezinme çubuğuna gerçek dokunmatik için yerel `QTouchEvent` ve fare/`phoc` için aktif sürüklemede üst kenar `leaveEvent` desteği eklendi; yeni QEMU çalışmasında doğrulanıyor.
 
 ### GL4. Ana ekran
 - [ ] GL4.01 Bileşenler (widget): saat, hava durumu, takvim, müzik, hızlı not; uyarlanır ızgarada yeniden boyutlandırılabilir.

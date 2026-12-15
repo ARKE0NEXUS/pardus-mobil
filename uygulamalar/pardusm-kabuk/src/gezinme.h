@@ -25,13 +25,20 @@ public:
     void katmanli(bool k) { katmanli_ = k; }
 
 protected:
+    bool event(QEvent *olay) override;
     void paintEvent(QPaintEvent *) override;
     void mousePressEvent(QMouseEvent *olay) override;
     void mouseMoveEvent(QMouseEvent *olay) override;
     void mouseReleaseEvent(QMouseEvent *olay) override;
+    void leaveEvent(QEvent *olay) override;
     void showEvent(QShowEvent *olay) override;
 
 private:
+    void baslat(const QPointF &nokta, double zaman_ms);
+    void tasi(const QPointF &nokta, double zaman_ms);
+    void bitir(const QPointF &nokta, double zaman_ms);
+    void sifirla_tutamac();
+    void ana_ekrana_don();
     void izle(const QPointF &yol);
     void birak();
     void adim();
@@ -43,6 +50,7 @@ private:
     kabuk::Deger x_, y_, uzama_;  // tutamacın kayması ve boyu
     QTimer zaman_;
     QElapsedTimer saat_;
+    int dokunus_id_ = -1;
     bool katmanli_ = false;
     bool ilk_ = true;
 };
