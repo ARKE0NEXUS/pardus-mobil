@@ -109,24 +109,50 @@ try:
 
     # Kilit durumu misafirden okunabiliyorsa (kilitliyken 'yes') kesin ölçüt odur
     ilk_kilit, kilit_kaynagi = kilit_kaynakli(qga, kullanici) if ajan else (None, "-")
+    if ajan and ilk_kilit != "yes":
+        # Tanı: oturum D-Bus'ında kilitle ilgili kim var?
+        r = qga.calistir(kullanici_komutu(
+            kullanici, "busctl --user list --no-pager --no-legend") + " 2>&1 | "
+            "grep -iE 'screensaver|phosh|gnome.shell|sessionmanager' | awk '{print $1, $3}'")
+        for satir in (r[1].strip().splitlines() if r else []):
+            print(f"    dbus: {satir}", flush=True)
+        # Phosh açılış kilidinde GetActive 'false' döner (CI 49517833867); ScreenSaver
+        # yoluyla kilitlenince ekran koruyucu etkin sayılır ve açılınca sıfırlanır.
+        ekrani_kilitle(qga, kullanici)
+        time.sleep(3)
+        q.tus("shift")
+        time.sleep(3)
+        ikinci, kaynak2 = kilit_kaynakli(qga, kullanici)
+        print(f"  ScreenSaver.Lock sonrası kilit durumu: {ikinci or 'bilinmiyor'} [{kaynak2}]",
+              flush=True)
+        if ikinci == "yes":
+            ilk_kilit, kilit_kaynagi = ikinci, kaynak2
+            im1 = q.cek()
     ipucu = ilk_kilit == "yes"
     print(f"  kilit durumu (kilit ekranında): {ilk_kilit or 'bilinmiyor'} [{kilit_kaynagi}] -> "
           + (f"kilit açılışı {kilit_kaynagi} ile doğrulanacak" if ipucu else "ekran sezgisi kullanılacak"),
           flush=True)
 
     # 2. Return ile PIN tuş takımını aç, PIN gir ve oturumun açılmasını bekle
+    # Tuş takımı saat ekranından belirgin parlaktır (≈4.0-4.4'e karşı ≈2.3). Fark tek
+    # başına güvenilmez: CI 49517833867'de tuş takımı fark=1.75 ile göründü, eşik (2.0)
+    # tutmadı ve Phosh birkaç saniye sonra saat ekranına döndü.
+    p_saat = parlaklik(im1)
+
     def tus_takimi_ac():
         q.tus("ret")
         son = im1
         for tur in range(12):
-            time.sleep(2.5)
+            time.sleep(2.0)
             son = q.cek()
             d = fark(son, im1)
             p = parlaklik(son)
             print(f"  tuş takımı bekleme #{tur + 1}: fark={d:.2f}, parlaklık={p:.1f}", flush=True)
-            if d >= 2.0 and p >= 3.3:
-                time.sleep(1.5)
+            if d >= 1.2 and p >= max(3.3, p_saat + 1.2):
+                time.sleep(0.5)
                 return q.cek(), True
+            if tur % 4 == 3:
+                q.tus("ret")   # tuş takımı açılmadı ya da saat ekranına döndü
         return son, False
 
     def pin_gir_ve_onayla(taban_im, girilecek=pin):
