@@ -173,7 +173,17 @@ class Qmp:
         self.is_dizini = is_dizini or tempfile.mkdtemp(prefix="pardusm-qmp-")
         self.s = socket.socket(socket.AF_UNIX)
         self.s.settimeout(60)
-        self.s.connect(yol)
+        # QEMU soketi başladıktan biraz sonra oluşturur (CI 49529804597'de
+        # disk-ac yardımcısı ondan önce bağlanmaya çalıştı)
+        son = time.time() + 60
+        while True:
+            try:
+                self.s.connect(yol)
+                break
+            except (FileNotFoundError, ConnectionRefusedError):
+                if time.time() > son:
+                    raise
+                time.sleep(1)
         self.f = self.s.makefile("rwb", buffering=0)
         self._oku()
         self.komut("qmp_capabilities")
