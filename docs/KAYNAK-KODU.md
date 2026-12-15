@@ -58,6 +58,17 @@ imajın `kaynak-paketler.txt` dosyasında yazılıdır.
 Kaynak indirmeyi geçici olarak kapatmak için (yalnızca yerel deneme):
 `PARDUSM_KAYNAK_AL=0 ./scripts/dis-paket-al.sh`. Böyle bir depo dağıtılmamalıdır.
 
+**Droidian'ın bozuk kaynakları (Halium, 2026-12-15):** Droidian aynı adlı orig
+tarball'ı farklı derlemelerde farklı içerikle yayımlamış; havuzda yalnızca biri
+duruyor. Örnek: `audiosystem-passthrough_1.3.0.orig.tar.xz` — ikili paketin
+sürümü (`1.3.0-1+droidian1+…f49813c`) `098c55…` bekliyor, havuzdaki dosya eski
+derlemenin `180923…` değeriyle eşleşiyor. Bu sürümün birebir kaynağı Droidian
+sunucusunda yok. Deneysel Halium derlemesi `PARDUSM_KAYNAK_ESNEK=1` ile çalışır:
+ikili paketler yine katı doğrulanır, sağlaması tutmayan kaynak depoya **alınmaz**
+ve `$PARDUSM_VERI/depo/eksik-kaynaklar.txt` dosyasına yazılır. Bu listede satır
+olan bir depo ya da imaj **dağıtılmaz**; önce kaynak Droidian'dan (git deposu ve
+sürüm etiketi) istenmeli ya da paket kaynaktan yeniden derlenmelidir.
+
 ## 3. Pardus / Debian paketleri
 
 İmajdaki diğer bütün paketler Pardus 25 (`yirmibes`) deposundan değiştirilmeden

@@ -100,6 +100,15 @@ cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILES
     fi
     # GPL: dağıttığımız her ikilinin kaynağı da depomuzda olmalı
     if [ "${PARDUSM_KAYNAK_AL:-1}" = 1 ]; then
-        kaynak_al "$D" "$URL" "$DAL" "$BILESEN" "$KAYNAK_AD" "$KAYNAK_SURUM" || exit 1
+        if ! kaynak_al "$D" "$URL" "$DAL" "$BILESEN" "$KAYNAK_AD" "$KAYNAK_SURUM"; then
+            # PARDUSM_KAYNAK_ESNEK=1 (yalnızca deneysel Halium derlemeleri): kaynak
+            # yayımlayan tarafta bozuksa (ör. Droidian aynı adlı farklı orig tarball'ı
+            # yeniden yayımlamış) ikili yine katı doğrulanır, kaynak depoya ALINMAZ ve
+            # eksik-kaynaklar.txt'ye yazılır. Böyle bir depo/imaj dağıtılmamalıdır.
+            [ "${PARDUSM_KAYNAK_ESNEK:-0}" = 1 ] || exit 1
+            echo "$KAYNAK_AD $KAYNAK_SURUM ($KAYNAK)" >> "$PARDUSM_VERI/depo/eksik-kaynaklar.txt"
+            echo "   UYARI: kaynak $KAYNAK_AD $KAYNAK_SURUM alınamadı; eksik-kaynaklar.txt'ye yazıldı (DAĞITILAMAZ)"
+            rm -rf "$D/k"
+        fi
     fi
 done

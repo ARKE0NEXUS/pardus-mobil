@@ -76,7 +76,9 @@ jobs:
           CIHAZ="${{ inputs.cihaz }}"
           case "$CIHAZ" in
             sdm845) bash scripts/dis-paket-al.sh ;;
-            halium-*) bash scripts/dis-paket-al.sh "config/halium/${CIHAZ#halium-}.conf" ;;
+            # Deneysel: Droidian bazı kaynakları bozuk yayımlıyor; eksikler listelenir (dağıtılmaz)
+            halium-*) PARDUSM_KAYNAK_ESNEK=1 bash scripts/dis-paket-al.sh "config/halium/${CIHAZ#halium-}.conf"
+                      cat /srv/pardusm/depo/eksik-kaynaklar.txt 2>/dev/null || true ;;
           esac
           bash scripts/paket-derle.sh
           bash scripts/uygulama-depoya-ekle.sh uygulama/*.deb
