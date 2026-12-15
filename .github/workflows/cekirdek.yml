@@ -1,0 +1,43 @@
+name: Çekirdek
+
+# Pardus Mobil sdm845 çekirdeğini kaynağından derler (deneysel): Mobian'ın sdm845-mainline
+# yamalı kaynak paketi (imza + SHA256 doğrulamalı), aynı sürümün telefonda çalışan
+# yapılandırması + Pardus Mobil eki, Pardus 25 araç zinciri. Elle tetiklenir.
+# Çıktı imaja girmez ve telefona yazılmaz: gerçek cihazda denenene dek Mobian çekirdeği
+# varsayılandır.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sdm845:
+    name: sdm845 çekirdeği (kaynaktan, Pardus 25 araç zinciri)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v5
+      - name: Araçlar
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mmdebstrap reprepro gnupg curl ca-certificates dpkg-dev
+          nproc; free -h; df -h /
+      - name: Mobian kaynak ve ikili paketleri (doğrulamalı)
+        run: |
+          sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
+          bash scripts/depo-hazirla.sh
+          bash scripts/dis-paket-al.sh
+      - name: Kaynaktan derle (bindeb-pkg)
+        run: sudo -E bash scripts/cekirdek-derle.sh cekirdek
+      - name: Paket denetimi
+        run: |
+          sudo chown -R "$(id -un):" cekirdek
+          for d in cekirdek/linux-image-*.deb; do
+            dpkg-deb -I "$d" | sed -n '/Package:/,/Description:/p'
+            dpkg-deb -c "$d" | grep -E 'boot/(vmlinuz|config)|dtbs?/qcom/sdm845-(oneplus|xiaomi)' | head -20
+            dpkg-deb -c "$d" | grep -q 'sdm845-oneplus-enchilada.dtb' && echo "OnePlus 6 aygıt ağacı: var"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pardusm-cekirdek-sdm845
+          path: cekirdek/
+          retention-days: 14

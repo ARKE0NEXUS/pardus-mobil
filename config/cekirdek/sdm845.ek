@@ -1,0 +1,18 @@
+# Pardus Mobil sdm845 çekirdeği: Mobian yapılandırmasının (aynı sürümün, telefonda çalıştığı
+# bilinen /boot/config-*) ÜSTÜNE uygulanan ek. Yalnızca donanımdan bağımsız, ana hat Linux'ta
+# yerleşmiş seçenekler; sürücü ve aygıt ağacı ayarlarına dokunulmaz.
+# Biçim: scripts/config argümanları (satır başına bir).
+
+# Sürüm etiketi: paket adı linux-image-<sürüm>-pardusm-sdm845
+--set-str LOCALVERSION -pardusm-sdm845
+--disable LOCALVERSION_AUTO
+
+# Çok kuşaklı LRU (MGLRU): az RAM'li telefonlarda sayfa geri kazanımı daha isabetli
+--enable LRU_GEN
+--enable LRU_GEN_ENABLED
+
+# Basınç bilgisi (PSI): bellek/G-Ç baskısı ölçülür (systemd-oomd ve izleme araçları)
+--enable PSI
+
+# BBR tıkanıklık denetimi: mobil ağda daha kararlı TCP (varsayılan değil, seçilebilir)
+--module TCP_CONG_BBR
