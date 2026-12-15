@@ -231,20 +231,21 @@ pub fn pin_denetle(pin: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// PIN'i yetkili yardımcıyla ayarlar; PIN komut satırında değil standart
-/// girdiden gider (işlem listesinde görünmesin).
-pub fn pin_ayarla(pin: String) -> Result<(), String> {
-    pin_denetle(&pin).map_err(str::to_string)?;
+/// Yardımcıyı pkexec ile çalıştırır; gizli bilgiler komut satırında değil
+/// standart girdiden, satır satır gider (işlem listesinde görünmesin).
+fn yetkili_girdiyle(islem: &str, satirlar: &[&str]) -> Result<(), String> {
     let mut surec = Command::new("pkexec")
         .arg(YARDIMCI)
-        .arg("pin-ayarla")
+        .arg(islem)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("pkexec çalıştırılamadı: {e}"))?;
     if let Some(mut girdi) = surec.stdin.take() {
-        writeln!(girdi, "{pin}").map_err(|e| e.to_string())?;
+        for satir in satirlar {
+            writeln!(girdi, "{satir}").map_err(|e| e.to_string())?;
+        }
     }
     let cikti = surec.wait_with_output().map_err(|e| e.to_string())?;
     match cikti.status.code() {
@@ -252,6 +253,77 @@ pub fn pin_ayarla(pin: String) -> Result<(), String> {
         Some(126) | Some(127) => Err("yetki verilmedi".into()),
         _ => Err(String::from_utf8_lossy(&cikti.stderr).trim().to_string()),
     }
+}
+
+pub fn pin_ayarla(pin: String) -> Result<(), String> {
+    pin_denetle(&pin).map_err(str::to_string)?;
+    yetkili_girdiyle("pin-ayarla", &[&pin])
+}
+
+// --- disk şifreleme (PARDUSM_SIFRELI=1 imajları; docs/SIFRELEME.md) ---------
+
+const ANAHTAR_YENILENDI: &str = "/var/lib/pardusm/disk-anahtari-yenilendi";
+
+/// Şifreli kök dosya sistemi: LUKS kabını taşıyan aygıt (ör. /dev/vda).
+pub struct SifreliKok {
+    pub aygit: String,
+}
+
+/// device-mapper UUID'si LUKS kabını mı gösteriyor? ("CRYPT-LUKS2-...")
+pub fn luks_uuid_mu(uuid: &str) -> bool {
+    uuid.trim().starts_with("CRYPT-LUKS")
+}
+
+/// Kök dosya sistemi LUKS üzerindeyse altındaki aygıt. Root yetkisi
+/// gerektirmez: /sys/block/dm-N/dm/uuid ve slaves/ okunur.
+pub fn sifreli_kok() -> Option<SifreliKok> {
+    let kaynak = calistir("findmnt", &["-no", "SOURCE", "/"])?;
+    let gercek = fs::canonicalize(kaynak).ok()?;
+    let dm = gercek.file_name()?.to_str()?.to_string();
+    if !luks_uuid_mu(&oku(&format!("/sys/block/{dm}/dm/uuid"))?) {
+        return None;
+    }
+    let alt = fs::read_dir(format!("/sys/block/{dm}/slaves"))
+        .ok()?
+        .filter_map(Result::ok)
+        .next()?
+        .file_name()
+        .into_string()
+        .ok()?;
+    Some(SifreliKok {
+        aygit: format!("/dev/{alt}"),
+    })
+}
+
+pub fn disk_anahtari_yenilendi() -> bool {
+    Path::new(ANAHTAR_YENILENDI).exists()
+}
+
+/// Disk parolası kuralları (yardımcıdaki disk_parolasi_gecerli ile aynı).
+/// Açılıştaki unl0kr ekran klavyesi "us" düzenindedir: Türkçe harf yazılamaz.
+pub fn disk_parolasi_denetle(parola: &str) -> Result<(), &'static str> {
+    if parola.chars().count() < 6 {
+        return Err("Disk parolası en az 6 karakter olmalı");
+    }
+    if !parola.chars().all(|c| c.is_ascii_graphic()) {
+        return Err(
+            "Yalnızca İngilizce harf, rakam ve noktalama kullanın (açılış ekranı klavyesinde Türkçe harf yok)",
+        );
+    }
+    if parola == "147147" {
+        return Err("Herkesçe bilinen varsayılan parolayı kullanmayın");
+    }
+    Ok(())
+}
+
+/// Birim anahtarını yeniler (cryptsetup reencrypt, sistem açıkken). Sürer.
+pub fn disk_anahtarini_yenile(parola: String) -> Result<(), String> {
+    yetkili_girdiyle("disk-anahtari-yenile", &[&parola])
+}
+
+pub fn disk_parolasini_degistir(eski: String, yeni: String) -> Result<(), String> {
+    disk_parolasi_denetle(&yeni).map_err(str::to_string)?;
+    yetkili_girdiyle("disk-parolasi-degistir", &[&eski, &yeni])
 }
 
 pub fn tani_raporu() -> String {
@@ -333,6 +405,25 @@ mod testler {
         assert!(pin_denetle("123456").is_err());
         assert!(pin_denetle("000000").is_err());
         assert!(pin_denetle("٤٨٢٩١٣").is_err());
+    }
+
+    #[test]
+    fn luks_uuid() {
+        assert!(luks_uuid_mu(
+            "CRYPT-LUKS2-0f3c9a7e2b5d4c1e8a6f9b0d1c2e3f4a-pardusm_kok\n"
+        ));
+        assert!(!luks_uuid_mu("LVM-abc"));
+        assert!(!luks_uuid_mu(""));
+    }
+
+    #[test]
+    fn disk_parolasi_kurallari() {
+        assert!(disk_parolasi_denetle("482913").is_ok());
+        assert!(disk_parolasi_denetle("Kale-2026!").is_ok());
+        assert!(disk_parolasi_denetle("12345").is_err());
+        assert!(disk_parolasi_denetle("147147").is_err());
+        assert!(disk_parolasi_denetle("şifre123").is_err());
+        assert!(disk_parolasi_denetle("iki kelime").is_err());
     }
 
     #[test]

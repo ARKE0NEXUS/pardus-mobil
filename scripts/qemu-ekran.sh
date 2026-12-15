@@ -308,12 +308,35 @@ try:
                 if sonuc["yeni_pin_acti"] == "evet":
                     break
                 print("  yeni PIN ile açılmadı; yeniden deneniyor…", flush=True)
+
+        # 5. Şifreli imaj: Merkez yardımcısıyla birim anahtarını yenile (sistem açıkken
+        #    cryptsetup reencrypt) ve disk parolasını değiştir; yeni parolayı doğrula.
+        sifreli = kabuk("findmnt -no SOURCE / | grep -q '^/dev/mapper/'")[0] == 0
+        sonuc["sifreli_kok"] = "evet" if sifreli else "hayir"
+        if sifreli and kabuk(f"test -x {yardimci}")[0] == 0:
+            print("  birim anahtarı yenileniyor (cryptsetup reencrypt; öykünmede uzun sürer)…", flush=True)
+            bas = time.time()
+            kod, _ = kabuk(f"printf '%s\\n' {pin} | {yardimci} disk-anahtari-yenile", zaman=3000)
+            sonuc["disk_anahtari"] = "yenilendi" if kod == 0 else f"hata({kod})"
+            sonuc["yenileme_sn"] = int(time.time() - bas)
+            yeni_disk = "Kale-2026x"
+            kod, _ = kabuk(f"printf '%s\\n%s\\n' {pin} {yeni_disk} | {yardimci} disk-parolasi-degistir")
+            sonuc["disk_parolasi"] = "degisti" if kod == 0 else f"hata({kod})"
+            aygit = "/dev/$(ls /sys/block/$(basename $(readlink -f $(findmnt -no SOURCE /)))/slaves | head -n1)"
+            kod_yeni, _ = kabuk(f"printf %s {yeni_disk} | cryptsetup open --test-passphrase --key-file=- {aygit}")
+            kod_eski, _ = kabuk(f"printf %s {pin} | cryptsetup open --test-passphrase --key-file=- {aygit}")
+            sonuc["yeni_disk_parolasi"] = "acar" if kod_yeni == 0 else "acmaz"
+            sonuc["eski_disk_parolasi"] = "acmaz" if kod_eski != 0 else "acar"
+
         satir = "PARDUSM-PAROLA-TEST " + " ".join(f"{k}={v}" for k, v in sonuc.items())
         print("  " + satir, flush=True)
         with open(os.path.join(ara, "..", "parola-test.txt"), "w", encoding="utf-8") as f:
             f.write(satir + "\n")
         beklenen = {"isaret_once": "var", "isaret_sonra": "yok", "kilitlendi": "evet",
                     "yeni_pin_acti": "evet"}
+        if sonuc.get("sifreli_kok") == "evet":
+            beklenen.update({"disk_anahtari": "yenilendi", "disk_parolasi": "degisti",
+                             "yeni_disk_parolasi": "acar", "eski_disk_parolasi": "acmaz"})
         kalan = [k for k, v in beklenen.items() if sonuc.get(k) != v]
         if sonuc.get("yardimci", "").startswith("hata") or \
                 sonuc.get("basit_pin_reddi", "evet") != "evet":

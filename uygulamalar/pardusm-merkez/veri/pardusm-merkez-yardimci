@@ -3,7 +3,10 @@
 # sabit işlemleri yapar; pkexec ve polkit kuralıyla çağrılır:
 #   pkexec /usr/libexec/pardusm-merkez-yardimci <işlem>
 #   pin-ayarla: yeni PIN standart girdiden okunur, çağıran kullanıcıya yazılır
+#   disk-anahtari-yenile: disk parolası standart girdiden; LUKS birim anahtarı yenilenir
+#   disk-parolasi-degistir: şimdiki ve yeni disk parolası standart girdiden (iki satır)
 set -eu
+LC_ALL=C; export LC_ALL   # karakter aralıkları ([!!-~]) yerelden bağımsız olsun
 
 BIRIM=pardusm-guvenlik-duvari.service
 KULLANICI_AYARI=/etc/apt/apt.conf.d/53pardusm-kullanici
@@ -19,6 +22,20 @@ pin_gecerli() { # pin -> 0 geçerli; aynı kurallar Rust tarafında da var (sist
     # Hep aynı rakam (111111 gibi)
     [ -n "$(printf '%s' "$1" | tr -d "$(printf '%s' "$1" | cut -c1)")" ] || return 1
     return 0
+}
+
+kok_luks_aygiti() { # kök dosya sistemi LUKS kabındaysa altındaki aygıt (/dev/vda gibi)
+    dm=$(basename "$(readlink -f "$(findmnt -no SOURCE /)")")
+    case "$(cat "/sys/block/$dm/dm/uuid" 2>/dev/null)" in CRYPT-LUKS*) ;; *) return 1 ;; esac
+    alt=$(ls "/sys/block/$dm/slaves" 2>/dev/null | head -n1)
+    [ -n "$alt" ] && echo "/dev/$alt"
+}
+
+disk_parolasi_gecerli() { # aynı kurallar Rust tarafında da var (sistem::disk_parolasi_denetle)
+    [ ${#1} -ge 6 ] || return 1
+    # Yalnızca boşluksuz yazdırılabilir ASCII ('!'..'~'): açılıştaki unl0kr klavyesi "us"
+    case "$1" in *[!!-~]*) return 1 ;; esac
+    [ "$1" != 147147 ]
 }
 
 case "${1:-}" in
@@ -39,6 +56,36 @@ case "${1:-}" in
         IFS= read -r PIN || true
         pin_gecerli "$PIN" || { echo "PIN 6-12 rakam olmalı ve basit bir dizi olmamalı" >&2; exit 3; }
         printf '%s:%s\n' "$KULLANICI" "$PIN" | chpasswd
+        ;;
+    disk-anahtari-yenile)
+        # Bütün imajlar aynı birim anahtarıyla gelir: sistem açıkken yeniden şifrele.
+        # Yarıda kalırsa bir sonraki açılışta/çağrıda kaldığı yerden sürer.
+        AYGIT=$(kok_luks_aygiti) || { echo "kök dosya sistemi şifreli değil" >&2; exit 2; }
+        IFS= read -r PAROLA || true
+        [ -n "$PAROLA" ] || { echo "disk parolası boş" >&2; exit 3; }
+        mkdir -p /run/pardusm /var/lib/pardusm
+        echo calisiyor > /run/pardusm/disk-anahtari-durum
+        if printf '%s' "$PAROLA" | cryptsetup reencrypt --resilience checksum --key-file=- "$AYGIT"; then
+            touch /var/lib/pardusm/disk-anahtari-yenilendi
+            echo bitti > /run/pardusm/disk-anahtari-durum
+        else
+            echo hata > /run/pardusm/disk-anahtari-durum
+            echo "yeniden şifreleme yapılamadı (disk parolası yanlış olabilir)" >&2
+            exit 4
+        fi
+        ;;
+    disk-parolasi-degistir)
+        AYGIT=$(kok_luks_aygiti) || { echo "kök dosya sistemi şifreli değil" >&2; exit 2; }
+        IFS= read -r ESKI || true
+        IFS= read -r YENI || true
+        disk_parolasi_gecerli "$YENI" \
+            || { echo "yeni disk parolası en az 6 karakter olmalı; yalnızca İngilizce harf, rakam ve noktalama" >&2; exit 3; }
+        GECICI=$(mktemp -d /run/pardusm-disk.XXXXXX)
+        trap 'rm -rf "$GECICI"' EXIT
+        printf '%s' "$ESKI" > "$GECICI/eski"
+        printf '%s' "$YENI" > "$GECICI/yeni"
+        cryptsetup luksChangeKey --key-file="$GECICI/eski" "$AYGIT" "$GECICI/yeni" \
+            || { echo "disk parolası değiştirilemedi (şimdiki parola yanlış olabilir)" >&2; exit 4; }
         ;;
     *) echo "pardusm-merkez-yardimci: bilinmeyen işlem: ${1:-}" >&2; exit 2 ;;
 esac

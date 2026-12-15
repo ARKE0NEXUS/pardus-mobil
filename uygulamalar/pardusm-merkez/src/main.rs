@@ -196,7 +196,152 @@ fn guvenlik_sayfasi() -> adw::PreferencesPage {
     parola.add(&parola_satiri);
     sayfa.add(&parola);
     sayfa.add(&pin_grubu());
+    if let Some(disk) = disk_grubu() {
+        sayfa.add(&disk);
+    }
     sayfa
+}
+
+fn hap(etiket: &str, onerilen: bool) -> gtk::Button {
+    let dugme = gtk::Button::builder()
+        .label(etiket)
+        .halign(gtk::Align::End)
+        .margin_top(6)
+        .build();
+    if onerilen {
+        dugme.add_css_class("suggested-action");
+    }
+    dugme
+}
+
+/// Disk şifreleme (yalnızca kök dosya sistemi LUKS üzerindeyse görünür).
+/// İmajlar aynı birim anahtarıyla gelir: önce yenilenmeli, sonra parola
+/// değiştirilmeli (docs/SIFRELEME.md).
+fn disk_grubu() -> Option<adw::PreferencesGroup> {
+    let kok = sistem::sifreli_kok()?;
+    let grup = adw::PreferencesGroup::builder()
+        .title("Disk şifreleme")
+        .description(format!(
+            "Kök dosya sistemi şifreli ({}). Disk parolası açılışta sorulur; kilit ekranı PIN'inden ayrıdır.",
+            kok.aygit
+        ))
+        .build();
+    let anahtar = if sistem::disk_anahtari_yenilendi() {
+        bilgi_satiri("Birim anahtarı", "Bu telefona özel (yenilendi).")
+    } else {
+        bilgi_satiri(
+            "Birim anahtarı varsayılan",
+            "Bütün Pardus Mobil imajları aynı birim anahtarıyla gelir; parolayı değiştirmek tek başına yetmez. Önce anahtarı yenileyin (birkaç dakika sürer, telefonu kapatmayın; yarıda kalırsa kaldığı yerden sürer).",
+        )
+    };
+    grup.add(&anahtar);
+
+    let simdiki = adw::PasswordEntryRow::builder()
+        .title("Şimdiki disk parolası")
+        .build();
+    let yenile = hap(
+        "Birim anahtarını yenile",
+        !sistem::disk_anahtari_yenilendi(),
+    );
+    let yeni = adw::PasswordEntryRow::builder()
+        .title("Yeni disk parolası")
+        .build();
+    let tekrar = adw::PasswordEntryRow::builder()
+        .title("Yeni disk parolası (tekrar)")
+        .build();
+    let degistir = hap("Disk parolasını değiştir", false);
+    let durum = gtk::Label::builder()
+        .wrap(true)
+        .xalign(0.0)
+        .margin_top(6)
+        .build();
+    grup.add(&simdiki);
+    grup.add(&yenile);
+    grup.add(&yeni);
+    grup.add(&tekrar);
+    grup.add(&degistir);
+    grup.add(&durum);
+
+    {
+        let (simdiki, durum, anahtar, degistir) = (
+            simdiki.clone(),
+            durum.clone(),
+            anahtar.clone(),
+            degistir.clone(),
+        );
+        yenile.connect_clicked(move |dugme| {
+            let parola = simdiki.text().to_string();
+            if parola.is_empty() {
+                durum.set_label("Önce şimdiki disk parolasını yazın.");
+                return;
+            }
+            dugme.set_sensitive(false);
+            degistir.set_sensitive(false);
+            durum.set_label("Birim anahtarı yenileniyor… Telefonu kapatmayın.");
+            let (dugme, degistir, durum, anahtar) = (
+                dugme.clone(),
+                degistir.clone(),
+                durum.clone(),
+                anahtar.clone(),
+            );
+            glib::spawn_future_local(async move {
+                let sonuc =
+                    gtk::gio::spawn_blocking(move || sistem::disk_anahtarini_yenile(parola)).await;
+                match sonuc {
+                    Ok(Ok(())) => {
+                        durum.set_label(
+                            "Birim anahtarı yenilendi. Şimdi disk parolasını değiştirin.",
+                        );
+                        anahtar.set_title("Birim anahtarı");
+                        anahtar.set_subtitle("Bu telefona özel (yenilendi).");
+                    }
+                    Ok(Err(e)) => durum.set_label(&format!("Yenilenemedi: {e}")),
+                    Err(_) => durum.set_label("Yenilenemedi."),
+                }
+                dugme.set_sensitive(true);
+                degistir.set_sensitive(true);
+            });
+        });
+    }
+
+    degistir.connect_clicked(move |dugme| {
+        let eski = simdiki.text().to_string();
+        let parola = yeni.text().to_string();
+        if parola != tekrar.text().as_str() {
+            durum.set_label("Yeni parolalar aynı değil.");
+            return;
+        }
+        if let Err(e) = sistem::disk_parolasi_denetle(&parola) {
+            durum.set_label(e);
+            return;
+        }
+        dugme.set_sensitive(false);
+        durum.set_label("Kimlik doğrulaması bekleniyor…");
+        let (dugme, durum, simdiki, yeni, tekrar) = (
+            dugme.clone(),
+            durum.clone(),
+            simdiki.clone(),
+            yeni.clone(),
+            tekrar.clone(),
+        );
+        glib::spawn_future_local(async move {
+            let sonuc =
+                gtk::gio::spawn_blocking(move || sistem::disk_parolasini_degistir(eski, parola))
+                    .await;
+            match sonuc {
+                Ok(Ok(())) => {
+                    durum.set_label("Disk parolası değiştirildi. Açılışta yeni parolayı kullanın.");
+                    for satir in [&simdiki, &yeni, &tekrar] {
+                        satir.set_text("");
+                    }
+                }
+                Ok(Err(e)) => durum.set_label(&format!("Değiştirilemedi: {e}")),
+                Err(_) => durum.set_label("Değiştirilemedi."),
+            }
+            dugme.set_sensitive(true);
+        });
+    });
+    Some(grup)
 }
 
 /// Kilit ekranı PIN'i. GNOME Ayarlar parola kalite denetimi yüzünden

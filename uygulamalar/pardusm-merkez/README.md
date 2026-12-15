@@ -7,7 +7,7 @@ Pardus Mobil'e özgü durum ve ayarlar için telefon öncelikli uygulama
 |---|---|
 | Sistem | Sürüm, cihaz modeli, çekirdek, bellek, depolama |
 | Güncelleme | Son otomatik güvenlik güncellemesi, bekleyen güncelleme sayısı, GNOME Yazılım kısayolu |
-| Güvenlik | Güvenlik duvarı ve otomatik güvenlik güncellemeleri (anahtarlar), varsayılan parola uyarısı, rakamlı kilit ekranı PIN'i (6-12 rakam, pkexec + chpasswd) |
+| Güvenlik | Güvenlik duvarı ve otomatik güvenlik güncellemeleri (anahtarlar), varsayılan parola uyarısı, rakamlı kilit ekranı PIN'i (6-12 rakam, pkexec + chpasswd); şifreli imajlarda disk birim anahtarını yenileme (`cryptsetup reencrypt`) ve disk parolasını değiştirme |
 | Bağlantı | USB ağı durumu ve SSH bilgisi |
 | Tanı | `pardusm-tani` raporu |
 

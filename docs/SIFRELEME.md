@@ -37,7 +37,11 @@ unl0kr klavye düzeni `us`'tir; rakamlardan oluşan bir PIN her düzende aynı y
    (Çevrim içi çalışır, sistem açıkken yapılabilir; sürer ama yarıda kalırsa
    kaldığı yerden devam eder.) Ardından disk parolası değiştirilmelidir:
    `sudo cryptsetup luksChangeKey /dev/<kök-bölüm>`.
-   Bu iki adımı Pardus Mobil Merkezi'nden yapılabilir hâle getirmek planlanıyor.
+   Bu iki adım **Pardus Mobil Merkezi → Güvenlik → Disk şifreleme** bölümünden de
+   yapılabilir (0.4.0; bölüm yalnızca kök dosya sistemi şifreliyse görünür). Merkez,
+   anahtar yenilenene kadar "Birim anahtarı varsayılan" uyarısı gösterir. QEMU'daki
+   şifreli sınama (`qemu-ekran.sh`) ikisini de yardımcı üzerinden çalıştırır ve yeni
+   parolanın açıp eskisinin açmadığını doğrular.
 2. Kilit ekranı PIN'i ile disk parolası ayrıdır; biri değişince öteki değişmez.
 3. sdm845 telefonlarda boot.img içindeki initramfs'in unl0kr ile dokunmatik ekranı
    açabildiği gerçek cihazda **denenmedi**. Gerçek telefona yalnızca QEMU'da
