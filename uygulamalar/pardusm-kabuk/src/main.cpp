@@ -2,8 +2,10 @@
 //
 //   pardusm-kabuk             ana ekran (launcher)
 //   pardusm-kabuk --gezinme   gezinme çubuğu (alt kenar hareketleri)
+//   pardusm-kabuk --panel     durum çubuğu (saat, ağ, pil)
+//   pardusm-kabuk --kilit     kilit ekranı (PIN, PAM; açılışta kilitli başlar)
 //
-// İkisi de compositor'den AYRI Wayland istemcileridir ve birbirinden de ayrı süreçlerdir;
+// Hepsi compositor'den AYRI Wayland istemcileridir ve birbirinden de ayrı süreçlerdir;
 // wlr-layer-shell ile yerleşir, açık pencereleri wlr-foreign-toplevel ile yönetir.
 // C++17 + Qt 6 Widgets + layer-shell-qt; QML/Qt Quick kullanılmaz. Mimari:
 // docs/KABUK-TASARIM.md. Compositor layer-shell sunmuyorsa (ör. GNOME masaüstünde
@@ -12,6 +14,8 @@
 #include "anaekran.h"
 #include "gezinme.h"
 #include "katman.h"
+#include "kilit.h"
+#include "panel.h"
 #include "pencereler.h"
 
 #include <QApplication>
@@ -22,25 +26,57 @@
 
 int main(int argc, char **argv)
 {
-    bool gezinme = false;
-    for (int i = 1; i < argc; ++i)
+    enum class Kip { AnaEkran, Gezinme, Panel, Kilit };
+    Kip kip = Kip::AnaEkran;
+    for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--gezinme") == 0)
-            gezinme = true;
+            kip = Kip::Gezinme;
+        else if (std::strcmp(argv[i], "--panel") == 0)
+            kip = Kip::Panel;
+        else if (std::strcmp(argv[i], "--kilit") == 0)
+            kip = Kip::Kilit;
+    }
 
     // Wayland oturumunda X'e (xcb) düşülmesin
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))
         qputenv("QT_QPA_PLATFORM", "wayland");
 
     QApplication uygulama(argc, argv);
-    QApplication::setApplicationName(gezinme ? QStringLiteral("pardusm-gezinme") : QStringLiteral("pardusm-kabuk"));
+    static const char *const ADLAR[] = {"pardusm-kabuk", "pardusm-gezinme", "pardusm-panel", "pardusm-kilit"};
+    QApplication::setApplicationName(QString::fromLatin1(ADLAR[static_cast<int>(kip)]));
     QApplication::setApplicationVersion(QStringLiteral(KABUK_SURUM));
     QApplication::setDesktopFileName(QStringLiteral("tr.org.pardus.mobil.Kabuk"));
     // Kabuk yüzeyleri hiç kapanmaz; son pencere mantığı uygulanmaz
     QApplication::setQuitOnLastWindowClosed(false);
 
+    if (kip == Kip::Kilit) {
+        KilitEkrani kilit;
+        const bool katmanli = katman::kur(&kilit, katman::Yuzey::Kilit);
+        kilit.katmanli(katmanli);
+        if (!katmanli) {
+            // Katman olmadan kilit güvenli olamaz (uygulamalar üstüne çıkabilir)
+            std::fprintf(stderr, "PARDUSM-KILIT HATA: compositor wlr-layer-shell sunmuyor\n");
+            return 1;
+        }
+        kilit.kilitle();  // açılışta kilitli
+        return QApplication::exec();
+    }
+
+    if (kip == Kip::Panel) {
+        Panel panel;
+        const bool katmanli = katman::kur(&panel, katman::Yuzey::Panel);
+        panel.katmanli(katmanli);
+        if (!katmanli) {
+            std::fprintf(stderr, "PARDUSM-PANEL HATA: compositor wlr-layer-shell sunmuyor\n");
+            return 1;
+        }
+        panel.show();
+        return QApplication::exec();
+    }
+
     Pencereler pencereler;
 
-    if (gezinme) {
+    if (kip == Kip::Gezinme) {
         GezinmeCubugu cubuk(&pencereler);
         const bool katmanli = katman::kur(&cubuk, katman::Yuzey::Gezinme);
         cubuk.katmanli(katmanli);

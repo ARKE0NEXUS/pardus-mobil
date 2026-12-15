@@ -105,7 +105,8 @@ MIT
 GECICI=$(mktemp -d); trap 'rm -rf "$GECICI"' EXIT
 A="$GECICI/$AD"
 install -Dm755 "$IKILI" "$A/usr/bin/$AD"
-# veri/ altındaki dosyaların yerleri dosya türüne göre
+# veri/ altındaki dosyaların yerleri dosya türüne göre (/etc altındakiler conffile)
+KONFFILES=()
 for f in "$U"/veri/*; do
     [ -f "$f" ] || continue
     case "$f" in
@@ -114,11 +115,13 @@ for f in "$U"/veri/*; do
         *.svg)     install -Dm644 "$f" "$A/usr/share/icons/hicolor/scalable/apps/${f##*/}" ;;
         *.service) install -Dm644 "$f" "$A/usr/lib/systemd/system/${f##*/}" ;;
         *.rules)   install -Dm644 "$f" "$A/usr/share/polkit-1/rules.d/${f##*/}" ;;
+        *.pam)     p="$(basename "$f" .pam)"
+                   install -Dm644 "$f" "$A/etc/pam.d/$p"
+                   KONFFILES+=("/etc/pam.d/$p") ;;
         *)         install -Dm755 "$f" "$A/usr/libexec/${f##*/}" ;;
     esac
 done
 # veri/autostart/*.desktop: oturum açılışında başlatılır (/etc/xdg/autostart, conffile)
-KONFFILES=()
 for f in "$U"/veri/autostart/*.desktop; do
     [ -f "$f" ] || continue
     install -Dm644 "$f" "$A/etc/xdg/autostart/${f##*/}"

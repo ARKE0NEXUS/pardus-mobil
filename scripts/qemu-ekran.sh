@@ -95,6 +95,8 @@ wl = ajan and (qga.calistir("test -x /usr/bin/wlrctl") or (1, ""))[0] == 0
 print("  wlrctl: " + ("var" if wl else "YOK (pardusm-cihaz-qemu >= 0.1.4 gerekir); pencereler doğrulanamaz"),
       flush=True)
 hatalar = []
+# Kullanıcının o anki parolası: parola sınaması değiştirirse güncellenir (kabuk kilit ekranı için)
+gecerli_pin = pin
 
 
 def oturumda(komut, zaman=30):
@@ -332,10 +334,14 @@ try:
             sonuc["basit_pin_reddi"] = "evet" if kod == 3 else f"hayir({kod})"
             kod, _ = kabuk(on + f"{yeni_pin} | PKEXEC_UID=$U {yardimci} pin-ayarla")
             sonuc["yardimci"] = "tamam" if kod == 0 else f"hata({kod})"
+            if kod == 0:
+                gecerli_pin = yeni_pin
         else:
             # Merkez yoksa aynı işi chpasswd ile yap (Ayarlar'ın yaptığı da budur)
             kod, _ = kabuk(f"printf '%s:%s\\n' {kullanici} {yeni_pin} | chpasswd")
             sonuc["yardimci"] = "chpasswd" if kod == 0 else f"hata({kod})"
+            if kod == 0:
+                gecerli_pin = yeni_pin
         isaret = "var"
         for _ in range(15):   # pardusm-parola-denetle.path /etc/shadow'u izler
             time.sleep(2)
@@ -447,13 +453,57 @@ try:
                                  f"| grep -a '{desen}' | tail -n 1")
                 return r[1].strip() if r else ""
 
-            hazir = ""
-            for _ in range(60):
-                time.sleep(5)
-                hazir = gunluk("PARDUSM-KABUK hazır")
-                if hazir:
-                    break
+            def bekle(desen, sure):
+                bitis = time.time() + sure
+                while time.time() < bitis:
+                    satir = gunluk(desen)
+                    if satir:
+                        return satir
+                    time.sleep(3)
+                return ""
+
+            def pin_yaz(deger):
+                for ch in deger:
+                    q.tus(ch, tut=50)
+                    time.sleep(0.4)
+                q.tus("ret")
+
+            def sayi(desen):
+                r = qga.calistir(f"journalctl -u pardusm-kabuk.service -o cat --since @{bas} | grep -ac '{desen}'")
+                return int(r[1].strip() or 0) if r else 0
+
+            # 7a. Kilit ekranı (ayrı süreç) açılışta KİLİTLİ gelir. Ölçüt: yanlış PIN açmaz
+            #     (günlükte "yanlış", "açıldı" yok), doğru PIN açar (PAM ile).
+            kilit = bekle("PARDUSM-KILIT hazır", 300)
+            print("  " + (kilit or "HATA: kilit ekranının 'hazır' satırı gelmedi"), flush=True)
+            im_kilit = None
+            if "kilitli=evet" in kilit and "layer-shell=evet" in kilit:
+                time.sleep(4)
+                im_kilit = q.cek()
+                kaydet(im_kilit, "05_Kabuk kilit ekranı")
+                pin_yaz("000000")
+                yanlis = bekle("PARDUSM-KILIT yanlış", 30)
+                acildi_mi = bool(gunluk("PARDUSM-KILIT açıldı"))
+                print(f"  yanlış PIN: {yanlis or 'satır yok'}; açıldı={acildi_mi}", flush=True)
+                time.sleep(2)
+                pin_yaz(gecerli_pin)
+                acildi = bekle("PARDUSM-KILIT açıldı", 60)
+                print("  doğru PIN: " + (acildi or "açılmadı"), flush=True)
+                if not yanlis or acildi_mi or not acildi:
+                    hatalar.append("kabuk_kilidi")
+                else:
+                    print("  kabuk kilit sınaması GEÇTİ (yanlış PIN açmadı, doğru PIN açtı)", flush=True)
+            else:
+                hatalar.append("kabuk_kilit_ekrani")
+
+            hazir = bekle("PARDUSM-KABUK hazır", 300)
             print("  " + (hazir or "HATA: kabuğun 'hazır' satırı gelmedi"), flush=True)
+            panel = gunluk("PARDUSM-PANEL hazır")
+            print("  " + (panel or "HATA: durum çubuğunun 'hazır' satırı gelmedi"), flush=True)
+            if "layer-shell=evet" not in panel:
+                hatalar.append("durum_cubugu")
+            if im_kilit is not None:
+                phosh_ekranlari.append(im_kilit)
             alanlar = dict(p.split("=", 1) for p in hazir.split() if "=" in p)
             im_ana = son = None
             if alanlar.get("layer-shell") == "evet":
@@ -483,7 +533,7 @@ try:
                 if son is not None:
                     son.save(os.path.join(ara, "k0_kabuk-son-ekran.png"))
             else:
-                kaydet(im_ana, "05_Pardus Mobil kabuğu (deneysel)")
+                kaydet(im_ana, "06_Kabuk ana ekranı")
                 # İlk simgenin ortası: mantıksal px × ölçek = ekran pikseli; virtio-tablet
                 # mutlak eksenleri 0..32767
                 x, y, w, h = (float(v) for v in alanlar["ilk-simge"].split(","))
@@ -509,7 +559,7 @@ try:
                 if im_uyg is None:
                     hatalar.append("kabuktan_uygulama")
                 else:
-                    kaydet(im_uyg, "06_Kabuktan açılan uygulama")
+                    kaydet(im_uyg, "07_Kabuktan açılan uygulama")
                     print("  kabuk sınaması GEÇTİ (ana ekran + dokunarak uygulama açma)", flush=True)
 
                     # 8. Gezinme çubuğu (ayrı süreç): alt kenardan hızlı yukarı fırlatma ana
@@ -547,8 +597,33 @@ try:
                         if im_don is None:
                             hatalar.append("gezinme_ana_ekran")
                         else:
-                            kaydet(im_don, "07_Hareketle ana ekrana dönüş")
+                            kaydet(im_don, "08_Hareketle ana ekrana dönüş")
                             print("  gezinme sınaması GEÇTİ (fırlatma hareketiyle ana ekran)", flush=True)
+
+            # 9. Yeniden kilitleme: logind "Lock" sinyali (loginctl lock-sessions) kilit
+            #    ekranını getirmeli; doğru PIN yine açmalı.
+            if im_kilit is not None and "oturum=/" in kilit:
+                once_k, once_a = sayi("PARDUSM-KILIT kilitlendi"), sayi("PARDUSM-KILIT açıldı")
+                qga.calistir("loginctl lock-sessions")
+                kilitlendi = False
+                for _ in range(10):
+                    time.sleep(3)
+                    if sayi("PARDUSM-KILIT kilitlendi") > once_k:
+                        kilitlendi = True
+                        break
+                acildi = False
+                if kilitlendi:
+                    time.sleep(3)
+                    q.cek(os.path.join(ara, "k1_yeniden-kilit.png"))
+                    pin_yaz(gecerli_pin)
+                    for _ in range(20):
+                        time.sleep(3)
+                        if sayi("PARDUSM-KILIT açıldı") > once_a:
+                            acildi = True
+                            break
+                print(f"  yeniden kilit (loginctl): kilitlendi={kilitlendi}, açıldı={acildi}", flush=True)
+                if not (kilitlendi and acildi):
+                    hatalar.append("kabuk_yeniden_kilit")
     if hatalar:
         print("HATA: doğrulanamayan ekranlar: " + ", ".join(hatalar), flush=True)
         sys.exit(5)

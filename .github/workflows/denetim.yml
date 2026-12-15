@@ -89,7 +89,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates g++ cmake make pkgconf \
-            gcc qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev clang-tidy binutils \
+            gcc qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev libpam0g-dev clang-tidy binutils \
             desktop-file-utils libxml2-utils
       - name: Derle (uyarılar hata sayılır)
         run: |

@@ -12,6 +12,11 @@ enum class Yuzey {
     // Alt kenarda, "top" katmanında ince şerit; yüksekliği kadar yer ayırır (uygulamalar
     // üstünde biter), klavye almaz.
     Gezinme,
+    // Üst kenarda durum çubuğu; yüksekliği kadar yer ayırır, klavye almaz.
+    Panel,
+    // Kilit ekranı: "overlay" katmanında her şeyin üstünde, ayrılmış bölgeleri de kaplar,
+    // klavyeyi tek başına alır.
+    Kilit,
 };
 
 // Compositor zwlr_layer_shell_v1 sunuyor mu? (Kısa ömürlü ayrı bir Wayland bağlantısıyla

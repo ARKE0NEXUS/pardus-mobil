@@ -3,7 +3,8 @@
 #   (argümansız)  compositor'ü (phoc) başlatır; phoc da bu betiği --icinde ile çağırır
 #   --icinde      Wayland oturumu içinde: ortamı kullanıcı servislerine aktarır, ana ekranı açar
 # Compositor ile ana ekran AYRI süreçlerdir: phoc yalnızca pencere ve girdi yönetir; ana
-# ekran ve gezinme çubuğu (pardusm-kabuk, C++/Qt Widgets) layer-shell kullanan ayrı istemcilerdir.
+# ekran, kilit ekranı, durum ve gezinme çubukları (pardusm-kabuk, C++/Qt Widgets) layer-shell
+# kullanan ayrı istemcilerdir.
 # Her adım ve çıkış kodu günlüğe yazılır (journalctl -u pardusm-kabuk).
 set -u
 
@@ -28,14 +29,21 @@ if [ "${1:-}" = "--icinde" ]; then
     if [ -e /run/pardusm/varsayilan-parola ] && command -v pardusm-hosgeldin >/dev/null 2>&1; then
         pardusm-hosgeldin >/dev/null 2>&1 &
     fi
-    # Gezinme çubuğu: ana ekrandan ayrı süreç; kapanırsa yeniden başlar
-    (
-        while :; do
-            /usr/bin/pardusm-kabuk --gezinme
-            gunluk "gezinme çubuğu kapandı (çıkış $?)"
-            sleep 1
-        done
-    ) &
+    # Kabuğun öteki parçaları ana ekrandan ayrı süreçlerdir; kapanan yeniden başlar.
+    # Kilit ekranı ÖNCE ve kilitli açılır; çökerse yeniden ve yine kilitli başlar.
+    surekli() { # ad, sonra komut
+        ad="$1"; shift
+        (
+            while :; do
+                "$@"
+                gunluk "$ad kapandı (çıkış $?)"
+                sleep 1
+            done
+        ) &
+    }
+    surekli "kilit ekranı" /usr/bin/pardusm-kabuk --kilit
+    surekli "durum çubuğu" /usr/bin/pardusm-kabuk --panel
+    surekli "gezinme çubuğu" /usr/bin/pardusm-kabuk --gezinme
     /usr/bin/pardusm-kabuk
     kod=$?
     gunluk "ana ekran kapandı (çıkış $kod)"

@@ -83,6 +83,8 @@ std::vector<std::string> butun_cizimler()
         o.emplace_back(s.cizim);
     o.emplace_back(ARAMA_CIZIMI);
     o.emplace_back(TEMIZLE_CIZIMI);
+    for (const char *d : {KABLOSUZ_CIZIMI, KABLOLU_CIZIMI, AG_YOK_CIZIMI, SARJ_CIZIMI, KILIT_CIZIMI, SIL_CIZIMI, ONAY_CIZIMI})
+        o.emplace_back(d);
     return o;
 }
 

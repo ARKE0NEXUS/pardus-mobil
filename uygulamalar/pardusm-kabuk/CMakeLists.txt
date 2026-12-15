@@ -3,7 +3,7 @@
 #   cmake g++ qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev
 # Yalnızca Qt'siz çekirdek ve testleri: cmake -DKABUK_YALNIZ_CEKIRDEK=ON
 cmake_minimum_required(VERSION 3.25)
-project(pardusm-kabuk VERSION 0.3.0 LANGUAGES C CXX)
+project(pardusm-kabuk VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,7 +32,11 @@ target_link_libraries(cekirdek-test PRIVATE kabuk_cekirdek)
 add_test(NAME cekirdek COMMAND cekirdek-test)
 
 if(NOT KABUK_YALNIZ_CEKIRDEK)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets DBus)
+    find_package(Threads REQUIRED)
+    # Kilit ekranı parola doğrulaması (libpam0g-dev)
+    find_path(PAM_BASLIK security/pam_appl.h REQUIRED)
+    find_library(PAM_KUTUPHANE pam REQUIRED)
     find_package(LayerShellQt 6 REQUIRED)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
@@ -58,11 +62,17 @@ if(NOT KABUK_YALNIZ_CEKIRDEK)
         src/cizim.cpp
         src/pencereler.cpp
         src/gezinme.cpp
+        src/panel.cpp
+        src/kilit.cpp
+        src/dogrulama.cpp
+        src/guc.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h
         ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c)
     target_include_directories(pardusm-kabuk PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(pardusm-kabuk PRIVATE
-        kabuk_cekirdek Qt6::Widgets LayerShellQt::Interface PkgConfig::WAYLAND)
+        kabuk_cekirdek Qt6::Widgets Qt6::DBus LayerShellQt::Interface PkgConfig::WAYLAND
+        ${PAM_KUTUPHANE} Threads::Threads)
+    target_include_directories(pardusm-kabuk PRIVATE ${PAM_BASLIK})
     target_compile_definitions(pardusm-kabuk PRIVATE
         KABUK_SURUM="${PROJECT_VERSION}" QT_NO_KEYWORDS)
     install(TARGETS pardusm-kabuk RUNTIME DESTINATION bin)

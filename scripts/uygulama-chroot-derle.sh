@@ -32,7 +32,7 @@ CIKTI="$(cd "$CIKTI" && pwd)"
 
 # Rust araç zinciri ve gtk-rs / libadwaita-rs crate'leri; C++ araç zinciri, Qt 6 Widgets ve
 # layer-shell-qt (kabuk). Hepsi Pardus deposundan.
-DERLEME_PAKETLERI="cargo,rustc,gcc,g++,cmake,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev,qt6-base-dev,qt6-wayland-dev,liblayershellqtinterface-dev,libwayland-dev"
+DERLEME_PAKETLERI="cargo,rustc,gcc,g++,cmake,libc6-dev,pkgconf,librust-gtk4-dev,librust-libadwaita-dev,libgtk-4-dev,libadwaita-1-dev,qt6-base-dev,qt6-wayland-dev,liblayershellqtinterface-dev,libwayland-dev,libpam0g-dev"
 
 bash "$KOK/scripts/indeks-guncelle.sh" >/dev/null
 ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")

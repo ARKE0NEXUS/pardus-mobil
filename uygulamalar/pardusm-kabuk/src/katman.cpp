@@ -47,19 +47,37 @@ bool kur(QWidget *pencere, Yuzey yuzey)
     if (!k)
         return false;
     using W = LayerShellQt::Window;
-    if (yuzey == Yuzey::AnaEkran) {
+    const W::Anchors hepsi(W::AnchorTop | W::AnchorBottom | W::AnchorLeft | W::AnchorRight);
+    switch (yuzey) {
+    case Yuzey::AnaEkran:
         k->setScope(QStringLiteral("pardusm-ana-ekran"));
         k->setLayer(W::LayerBottom);
-        k->setAnchors(W::Anchors(W::AnchorTop | W::AnchorBottom | W::AnchorLeft | W::AnchorRight));
-        // 0: panellerin ve gezinme çubuğunun ayırdığı bölgelere girmez
-        k->setExclusiveZone(0);
+        k->setAnchors(hepsi);
+        // -1: yarı saydam durum çubuğunun altına da uzanır, zemin orada da görünür
+        k->setExclusiveZone(-1);
         k->setKeyboardInteractivity(W::KeyboardInteractivityOnDemand);
-    } else {
+        break;
+    case Yuzey::Gezinme:
         k->setScope(QStringLiteral("pardusm-gezinme"));
         k->setLayer(W::LayerTop);
         k->setAnchors(W::Anchors(W::AnchorBottom | W::AnchorLeft | W::AnchorRight));
         k->setExclusiveZone(pencere->height());
         k->setKeyboardInteractivity(W::KeyboardInteractivityNone);
+        break;
+    case Yuzey::Panel:
+        k->setScope(QStringLiteral("pardusm-panel"));
+        k->setLayer(W::LayerTop);
+        k->setAnchors(W::Anchors(W::AnchorTop | W::AnchorLeft | W::AnchorRight));
+        k->setExclusiveZone(pencere->height());
+        k->setKeyboardInteractivity(W::KeyboardInteractivityNone);
+        break;
+    case Yuzey::Kilit:
+        k->setScope(QStringLiteral("pardusm-kilit"));
+        k->setLayer(W::LayerOverlay);
+        k->setAnchors(hepsi);
+        k->setExclusiveZone(-1);
+        k->setKeyboardInteractivity(W::KeyboardInteractivityExclusive);
+        break;
     }
     return true;
 }
