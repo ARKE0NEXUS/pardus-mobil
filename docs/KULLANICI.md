@@ -26,6 +26,26 @@
 | Ekranı kilitlemek | Güç düğmesine kısa basın |
 | Kilitliyken acil arama (112) | Kilit ekranındaki "Acil arama" düğmesi (gerçek telefonda henüz doğrulanmadı) |
 
+## Deneysel: Pardus Mobil kabuğu
+
+Pardus Mobil'in kendi kabuğu imajda kuruludur ama varsayılan değildir.
+
+| Ne yapmak istiyorsunuz | Nasıl |
+|---|---|
+| Kabuğa geçmek | Uygulama ızgarasında **Pardus Mobil kabuğu**'na dokunun (Phosh kapanır, kabuk açılır) |
+| Phosh'a dönmek | Kabuğun ızgarasında **Phosh'a dön**'e dokunun |
+| Kilidi açmak | PIN'inizi tuşlayıp ✓'ye dokunun; harfli parola için "Harfli parola" |
+| Ana ekrana dönmek | Alttaki çubuktan hızlıca yukarı kaydırın |
+| Uygulamalar arasında geçiş | Alttaki çubukta sağa ya da sola kaydırın |
+| Uygulama aramak | "Uygulama ara" kutusuna yazın ("isik" yazmak "Işık"ı da bulur) |
+| Saati / takvimi açmak | Ana ekrandaki saate / tarihe dokunun |
+| Ekranı kilitlemek | Güç düğmesine kısa basın |
+| Telefonu kapatmak | Güç düğmesini 2 saniye basılı tutun |
+
+Henüz olmayanlar: bildirimler, hızlı ayarlar (Wi-Fi vb. için Ayarlar uygulamasını kullanın),
+son uygulamalar ekranı, kilitliyken acil arama. Bunlar gelene dek günlük kullanım için
+Phosh önerilir. Üç kez yanlış PIN girilirse kilit ekranı bekletir (5, 10, 20 … saniye).
+
 ## Hazır uygulamalar
 
 Telefon (Aramalar), Mesajlar (SMS/MMS ve Matrix), Kişiler, Web (tarayıcı),

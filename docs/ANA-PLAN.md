@@ -1,0 +1,499 @@
+# Pardus Mobil ana planı
+
+Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
+sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
+(`KABUK-TASARIM.md`, `KADEME4-HALIUM.md`, `ORTA-VADE.md`, `SIFRELEME.md`, `CIHAZLAR.md`);
+bu plan onları birbirine bağlar ve eksiklerini kapatır.
+
+Madde kimlikleri kalıcıdır (`H2.14`, `K3.07` …): commit iletilerinde, sorunlarda ve
+`YOL_HARITASI.md`'de bunlarla anılır. Her maddenin işareti:
+
+- `[x]` yapıldı ve doğrulandı (CI, QEMU ya da gerçek cihaz; kanıt yanında)
+- `[~]` yazıldı, doğrulama sürüyor
+- `[ ]` yapılmadı
+- **(K)** proje sahibinin kararı gerekiyor · **(C)** gerçek cihaz gerekiyor ·
+  **(S)** derleme sunucusu gerekiyor (GitHub'ın ücretsiz sunucuları yetmez)
+
+---
+
+## 0. Çerçeve
+
+### 0.1 Ne yapıyoruz
+
+Debian 13 / Pardus 25 tabanlı, telefon ve dokunmatik cihazlar için özgür bir işletim
+sistemi: kendi kabuğu (C++ / Qt Widgets, QML yok), imaj tabanlı ve güvenli güncellenen
+sistem, Türkçe öncelikli. Önce Linux meraklıları ve öğrenciler; banka uygulamaları ve
+Google servisleri hedef değil (Play Integrity aşılamaz).
+
+### 0.2 İki katlı donanım stratejisi
+
+| | A katmanı: ana hat çekirdek ("altın cihazlar") | B katmanı: kendi Halium hattımız ("geniş uyum") |
+|---|---|---|
+| Çekirdek | ana hat Linux + topluluk yamaları (sdm845-mainline vb.) | cihazın kendi Android çekirdeği, Halium yapılandırmasıyla |
+| Sürücüler | özgür (freedreno, ath10k, q6 ses …) | üreticinin kapalı sürücüleri, `libhybris` köprüsüyle |
+| Cihaz sayısı | az (onlarca) | çok (Treble'lı yüzlerce model, aile aile) |
+| Kalite / güvenlik | en yüksek; çekirdek güncel | çekirdek eski (4.x/5.x), üretici güncellemesine bağlı |
+| Örnek | OnePlus 6/6T, Poco F1, Fairphone 4/5, PinePhone Pro, Librem 5 | Xiaomi Redmi Note 9S/Pro, Pixel 3a/4a, Samsung A serisi (kilit açılabilenler) |
+| Pardus Mobil'de | Kademe 3, ilk cihaz OnePlus 6 | Kademe 4; bu belgedeki "H" bölümü |
+
+İkisi aynı kök dosya sistemini, aynı kabuğu ve aynı uygulamaları paylaşır; fark yalnızca
+"donanım uyum katmanı"ndadır (çekirdek, açılış imajı, sürücü köprüleri). Bu ayrım
+belgenin her yerinde korunur: üst katmanlar hangi katmanda çalıştıklarını bilmez.
+
+### 0.3 "Halium'u sıfırdan" ne demek (ve ne demek değil)
+
+- **Demek değil:** `libhybris`, Android sistem kabı ya da bionic köprülerini baştan yazmak.
+  Bunlar 10 yıllık, açık kaynak, birden çok dağıtımın (Ubuntu Touch, Droidian, Sailfish)
+  ortak işidir; yeniden yazmak yıllar alır ve hiçbir şey kazandırmaz.
+- **Demek:** Halium yığınının **her parçasını kaynağından, kendi araçlarımızla, kendi
+  depomuzda** üretmek; bugünkü tek bağımlılığımızı (Droidian'ın derlenmiş paketleri ve
+  eksik/bozuk kaynak paketleri; bkz. `eksik-kaynaklar.txt`) kaldırmak; bu bir tercih değil
+  zorunluluk: CI 49542987770'de Droidian'ın **13 kaynak paketi** (`libhybris`, `libgbinder`,
+  `libglibutil`, `libgbinder-radio`, `ofono`, `ofono-binder-plugin`, `bluebinder`, `gst-droid`,
+  `nemo-gst-interfaces`, `sensorfw-qt6`, `audiosystem-passthrough`, `libwspcodec`,
+  `parse-android-dynparts`) sağlaması tutmadığı ya da dizinde olmadığı için alınamadı; GPL
+  gereği kaynağını veremediğimiz ikiliyi dağıtamayız; **tek genel sistem
+  imajı + cihaz başına yalnızca çekirdek** modeline geçmek ve yeni cihaz eklemeyi bir
+  tanım dosyasına indirmek ("bir günde port").
+- **Bizim katkımız (özgün kısım):** Pardus araç zinciriyle tekrarlanabilir derleme; cihaz
+  tanımından otomatik çekirdek/boot.img/uyum paketi; kendi compositor'ümüze **hwcomposer
+  arka ucu** (Halium cihazlarında GPU ile çizim); PipeWire için Android ses köprüsü;
+  QEMU + gerçek cihaz test laboratuvarı; Türkçe kurulum aracı.
+
+### 0.4 İlkeler
+
+1. Kanıt olmadan "çalışıyor" denmez: her `[x]` yanında CI numarası ya da cihaz sınaması.
+2. Gerçek telefona yazmak, kimlik bilgisi ve yayımlama kararları proje sahibindedir.
+3. Her paket kaynağından, internetsiz, Pardus 25 chroot'unda derlenir; kaynağı yayımlanır (GPL).
+4. Compositor ile kabuk ayrı süreçler; kabuk istemcileri standart protokollerle konuşur.
+5. Türkçe öncelikli; yerelleştirme, erişilebilirlik ve gizlilik baştan tasarıma girer.
+6. Donanım uyum katmanı (A ya da B) üst katmanlara sızdırılmaz.
+
+---
+
+## Y. Yönetişim, ad ve hukuk
+
+### Y1. Ad ve marka
+- [ ] **Y1.01 (K)** Proje adı: "Pardus" TÜBİTAK ULAKBİM'in markasıdır; resmî olmayan bir
+  proje bu adı ürün adı olarak taşımamalı. Seçenekler: (a) ULAKBİM'le resmî işbirliği ve
+  izin, (b) bağımsız ad + "Pardus tabanlı" ibaresi. Karar verilene dek her yerde "resmî
+  ürün değildir" notu kalır.
+- [ ] Y1.02 Ad kararı sonrası: paket önekleri (`pardusm-*`), depo adı, alan adı, simge,
+  açılış ekranı ve belgelerde tutarlı değişiklik planı (geçiş paketleri ile).
+- [ ] Y1.03 Logo ve görsel kimlik: kabuğun renk sistemiyle (petrol yeşili tonları) uyumlu,
+  özgün; Pardus logosunun kullanımı izne bağlı.
+- [ ] Y1.04 Ticari marka denetimi (TÜRKPATENT) ve alan adı.
+
+### Y2. Lisans ve uyum
+- [x] Y1.10 Proje lisansı GPL-3.0-or-later (`LICENSE`).
+- [x] Y1.11 Dış paketlerin kaynak paketleri depoya alınıyor, imajlar `kaynak-paketler.txt` taşıyor.
+- [x] Y1.12 Rust ikililerinde statik crate lisans izi (`Static-Built-Using`, copyright).
+- [ ] Y1.13 C++ kabuk için `debian/copyright` ayrıntısı: üçüncü taraf protokol XML'leri (HPND).
+- [ ] Y1.14 Halium hattı için GPL: her cihaz çekirdeğinin tam kaynağı ve yapılandırması
+  yayımlanır; Android sistem imajı için kaynak manifesti (`repo manifest -r`) arşivlenir.
+- [ ] Y1.15 Üretici bloblarının (firmware, vendor) dağıtılmaması: yalnızca kullanıcının kendi
+  cihazından alınır (droid-juicer yaklaşımı); imajlara konmaz.
+- [ ] Y1.16 SBOM (SPDX) her imaj için; CI'da üretilip artefakt olarak saklanır.
+- [ ] Y1.17 Katkı şartları (DCO imzası) ve `CONTRIBUTING.md` güncellemesi.
+- [ ] Y1.18 KVKK: telemetri yok; çökme raporu isteğe bağlı ve yerel; gizlilik bildirimi.
+
+### Y3. Süreç
+- [ ] Y1.20 Karar günlüğü (`docs/KARARLAR.md`): tarih, karar, gerekçe, kimin kararı.
+- [ ] Y1.21 Sürüm adlandırma ve takvim (ör. yılda iki ana sürüm, Pardus sürümleriyle hizalı).
+- [ ] Y1.22 Güvenlik açığı bildirimi süreci (`SECURITY.md` var; yanıt süresi, CVE takibi).
+- [ ] Y1.23 Kod inceleme kuralları; `ana` dalına doğrudan itme yerine PR (ekip büyüyünce).
+- [ ] Y1.24 Topluluk kanalları ve davranış kuralları (iletişim adresleri yalnızca proje sahibinin kararıyla).
+
+---
+
+## A. A katmanı: ana hat çekirdekli cihazlar
+
+### A1. sdm845 ailesi (OnePlus 6/6T, Poco F1)
+- [x] A2.01 sdm845 imajı derleniyor (rootfs + model başına boot.img + SHA256SUMS).
+- [x] A2.02 Kurulum belgesi ve `telefona-yaz.sh` (kilit, model, A/B, onay denetimli; 18 test).
+- [~] A2.03 Kendi çekirdeğimiz kaynaktan (Mobian kaynak paketi + Pardus 25 gcc + ek
+  yapılandırma: MGLRU, PSI, BBR): `scripts/cekirdek-derle.sh`, Çekirdek iş akışı.
+- [ ] **A2.04 (C)** OnePlus 6'da ilk açılış: ekran, dokunmatik, USB ağı, kabuk.
+- [ ] A2.05 (C) Wi-Fi (ath10k + firmware droid-juicer ile), Bluetooth.
+- [ ] A2.06 (C) Modem: rmtfs, qrtr, ModemManager; arama, SMS, mobil veri.
+- [ ] A2.07 (C) Ses: q6asm/ALSA UCM; arama sesi (ses yönlendirme).
+- [ ] A2.08 (C) Kamera (libcamera, sdm845 desteği sınırlı): durum ölçülür, belgelenir.
+- [ ] A2.09 (C) Sensörler (iio-sensor-proxy): ivme, ışık, yakınlık; ekran döndürme.
+- [ ] A2.10 (C) Pil ve şarj (qcom fuel gauge), titreşim, LED, parmak izi (desteksiz: belgelenir).
+- [ ] A2.11 (C) Güç: askıya alma, uyanma, arama gelince uyanma (modem wake), pil süresi ölçümü.
+- [ ] A2.12 (C) Kendi çekirdeğimizle açılış; açılırsa imajda seçilebilir çekirdek (`PARDUSM_CEKIRDEK=pardusm`).
+- [ ] A2.13 Çekirdek güncelleme takvimi: Mobian yeni sürüm yayımlayınca CI otomatik derler.
+- [ ] A2.14 Çekirdek yapılandırması için kendi sertleştirme eki (KSPP önerileri; cihazda doğrulanarak).
+
+### A2. Yeni ana hat aileleri (öncelik sırasıyla)
+Her aile için aynı alt maddeler (`A2.2x.a` … `A2.2x.j`): çekirdek kaynağı ve sürüm
+seçimi · `pardusm-cihaz-<aile>` paketi · boot düzeni (boot.img / U-Boot / UEFI) · firmware
+politikası · kurulum belgesi · QEMU'da olmayan donanım için test listesi · CI imajı ·
+(C) ilk açılış · (C) telefon işlevleri · `CIHAZLAR.md` satırı.
+- [ ] A2.21 Fairphone 4 (sm7225) ve Fairphone 5 (qcm6490): ana hat desteği güçlü, onarılabilir.
+- [ ] A2.22 PINE64 PinePhone Pro (rk3399s) ve PinePhone (A64): özgür donanım, U-Boot.
+- [ ] A2.23 Purism Librem 5 (imx8mq): tam özgür sürücü yığını.
+- [ ] A2.24 Xiaomi msm8953 ailesi (Redmi Note 4/5 vb.): ucuz, ikinci el bol.
+- [ ] A2.25 Qualcomm sm8150/sm8250 (OnePlus 7/8 vb.): ana hat ilerledikçe.
+- [ ] A2.26 Tabletler: Lenovo / Samsung Snapdragon tabletleri; okul tabletleri araştırması.
+- [ ] A2.27 x86 tablet ve dokunmatik dizüstüler (UEFI): aynı imajın amd64 sürümü (bkz. T bölümü).
+- [ ] A2.28 Aile ekleme şablonu: `cihazlar/<aile>/`, `paketler/pardusm-cihaz-<aile>/`, kontrol listesi.
+
+---
+
+## H. B katmanı: kendi Halium hattımız (çok cihaz)
+
+Amaç: Android 9+ (Treble) ile çıkmış ve önyükleyici kilidi açılabilen telefonların
+çoğunda, **tek genel kök dosya sistemi + tek genel Android sistem kabı + cihaz başına
+yalnızca çekirdek ve küçük ayar paketi** ile Pardus Mobil'i açmak. Droidian ve Ubuntu
+Touch aynı yolun farklı uygulamalarıdır; biz bütün parçaları kaynaktan kendimiz üretiriz.
+
+### H0. Mimari (hedef)
+
+```
+┌──────────────────────── Pardus Mobil kök dosya sistemi (genel, tek imaj) ────────────────────┐
+│ kabuk (Qt Widgets) · uygulamalar · systemd · NetworkManager · ModemManager/ofono · PipeWire   │
+│ ─────────────────────────────── donanım uyum katmanı (B) ─────────────────────────────────── │
+│ pardusm-compositor (wlroots + hwcomposer arka ucu) · libhybris (EGL/GLES, gralloc, hwc)       │
+│ ofono-binder / ofono2mm · ses köprüsü · sensör köprüsü · kamera köprüsü · titreşim/LED/GPS     │
+│ lxc-android (Android sistem kabı: genel Halium imajı, vendor = telefonun kendi bölümü)        │
+├──────────────────────────────── cihaza özel (tek paket) ─────────────────────────────────────┤
+│ Halium yapılandırmalı Android çekirdeği · boot.img/dtbo/vbmeta · küçük ayar paketi (quirk)     │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### H1. Temel karar ve hazırlık
+- [x] H1.01 Ön çalışma: Droidian trixie yığını, kapanış hesabı (`scripts/halium-kapanis.py`).
+- [x] H1.02 Droidian anahtar parmak izi bağımsız kaynaklardan doğrulandı (2027-01-06'da sona eriyor).
+- [x] H1.03 Halium önyükleme düzeni kaynaktan doğrulandı (boot.img, initramfs, userdata/rootfs.img).
+- [ ] **H1.04 (K)** Halium yolunun dondurulmuş durumdan çıkarılması kararı (2026-12-15'te
+  donduruldu; bu plan yeniden açmayı öneriyor; önce A katmanında OnePlus 6 açılmalı mı?).
+- [ ] H1.05 Halium sürümü seçimi: Halium 12/13 (LineageOS 19.1/20 tabanı) önce; 9-11 yalnızca
+  eski cihazlar için. Gerekçe: GSI tabanlı genel sistem kabı 12+ ile olgun.
+- [ ] **H1.06 (K)(S)** Derleme sunucusu: Android kaynağı ~150 GB disk, 32+ GB RAM, çok
+  çekirdek ister; GitHub'ın ücretsiz sunucuları yetmez. Seçenekler: kendi sunucu, üniversite /
+  kurum altyapısı, GitHub büyük sunucuları (ücretli). Sunucu hazır olana dek H3 ertelenir,
+  Droidian'ın imzalı ikilileriyle (bugünkü düzen) ilerlenir.
+- [ ] H1.07 Kaynak aynası: LineageOS / Halium / libhybris depolarının yerel aynası
+  (kaynak kaybına karşı; GPL yükümlülüğü için de).
+- [ ] H1.08 Halium topluluğuyla iletişim: Droidian, Ubuntu Touch (UBports) ve Halium
+  geliştiricileriyle işbirliği; yamalarımızın yukarı akışa gönderilmesi.
+
+### H2. Kendi Halium paketlerimiz (kaynaktan, Pardus araç zinciri)
+Her paket için aynı alt maddeler: kaynak deposu ve sürüm sabitleme · Debian paketlemesi
+(`debian/`) · Pardus 25 chroot'unda internetsiz derleme · birim/duman testi · imza · depoya
+alma · lisans izi.
+- [ ] H2.01 `libhybris` (bionic ↔ glibc köprüsü; EGL/GLESv2, gralloc, hwcomposer, OpenCL).
+- [ ] H2.02 `libgbinder`, `libglibutil` (binder IPC istemcisi).
+- [ ] H2.03 `lxc-android` ve `android-service`: Android sistem kabını systemd altında başlatma.
+- [ ] H2.04 `halium-wrappers` / `android-tools` (adb, fastboot uyumluluk araçları).
+- [ ] H2.05 `initramfs-tools-halium` eşdeğeri: kendi initramfs kancamız (userdata/rootfs.img,
+  LVM, şifreli veri bölümü desteği; `unl0kr` ile).
+- [ ] H2.06 `ofono` + `ofono-binder-plugin` + `ofono2mm` (ModemManager arayüzü taklidi).
+- [ ] H2.07 Ses: `pulseaudio-modules-droid` (kısa vade) → **PipeWire için Android ses köprüsü**
+  (uzun vade, özgün katkı; H5).
+- [ ] H2.08 Sensör: `sensorfw` + hybris eklentisi + `iio-sensor-proxy` köprüsü.
+- [ ] H2.09 Kamera: `gst-droid` (droidcamsrc) ve kamera uygulaması uyarlaması.
+- [ ] H2.10 Titreşim / LED / ekran ışığı: `feedbackd` hybris arka ucu.
+- [ ] H2.11 GPS: `geoclue` hybris sağlayıcısı.
+- [ ] H2.12 Bluetooth: Android HAL üstünden ya da çekirdek sürücüsüyle (cihaza göre).
+- [ ] H2.13 Parmak izi: Droidian `droidian-fpd` benzeri hizmet + PAM modülü (kilit ekranımız için).
+- [ ] H2.14 NFC (düşük öncelik), FM radyo (düşük öncelik).
+- [ ] H2.15 `adaptation-hybris-apiNN` eşdeğerleri: API 28-34 için ortak ayar paketleri
+  (`pardusm-halium-api<NN>`).
+- [ ] H2.16 Bütün H2 paketlerinin Droidian sürümleriyle karşılaştırmalı test listesi.
+- [ ] H2.17 Droidian'ın `eksik-kaynaklar.txt`'teki paketlerinin kaynakları: ya yukarı akış
+  kaynağından yeniden paketleme ya da çıkarma.
+- [ ] H2.18 Bilinen engel: `miatoll` imajında `flatpak` paketinin kurulum sonrası betiği çıkış 2 ile
+  kalıyor (CI 49542987770); neden bulunup giderilecek (Halium imajının ilk derlenmesi buna bağlı).
+
+### H3. Genel Android sistem kabı (Halium GSI)
+- [ ] H3.01 (S) LineageOS + Halium manifestiyle kaynak indirme (`repo sync`), sürüm sabitleme.
+- [ ] H3.02 (S) Halium 13 genel sistem imajı (arm64, A/B ve A-only) derlemesi.
+- [ ] H3.03 Gereksiz Android bileşenlerinin çıkarılması (yalnızca HAL hizmetleri kalır): boyut
+  ve açılış süresi hedefi.
+- [ ] H3.04 Sistem imajının Pardus Mobil kök dosya sisteminde salt okunur konumu ve sürümü.
+- [ ] H3.05 Tekrarlanabilir derleme ve SHA256; kaynak manifesti yayımı (GPL/Apache).
+- [ ] H3.06 Güvenlik yamaları: Android aylık güvenlik bülteniyle LineageOS yamalarının izlenmesi.
+- [ ] H3.07 Eski cihazlar için Halium 9-11 sistem kabı (yalnızca talep olursa).
+
+### H4. Cihaz çekirdekleri ve "bir günde port"
+- [ ] H4.01 Cihaz tanım biçimi (`cihazlar/halium/<kod-adı>.yaml`): üretici, model, SoC, Android
+  API, çekirdek deposu + dalı, defconfig, Halium yapılandırma eki, DTB/DTBO, boot.img
+  parametreleri (taban adres, sayfa boyu, cmdline, header sürümü), bölüm düzeni (A/B, dinamik
+  `super`), vbmeta, ekran ölçeği, bilinen sorunlar.
+- [ ] H4.02 `scripts/halium-cekirdek.sh`: tanımdan çekirdeği indir, Halium yapılandırmasını
+  uygula, `check-kernel-config` ile denetle, derle, boot.img/dtbo üret.
+- [ ] H4.03 Halium çekirdek yapılandırma denetleyicisi (namespace'ler, cgroup, binder, ashmem,
+  `CONFIG_ANDROID_*`, systemd gereksinimleri) CI adımı.
+- [ ] H4.04 CI: her cihaz tanımı için çekirdek derleme işi (paralel matris); sonuç
+  `linux-bootimage-<kod-adı>` paketi.
+- [ ] H4.05 `pardusm-cihaz-halium-<kod-adı>` üretici: tanımdan cihaz paketini otomatik üretir.
+- [ ] H4.06 Cihaz uyumluluk denetleyicisi (`pardusm-uyum-denetle`): telefonda Android
+  açıkken çalıştırılır (adb), Treble, API, bölüm düzeni, kilit durumu, vendor sürümünü raporlar.
+- [ ] H4.07 Port belgesi ("bir günde port"): adım adım, Türkçe ve İngilizce.
+- [ ] H4.08 Topluluk portlarının kabul ölçütleri ve "destek düzeyi" etiketleri.
+
+### H5. Özgün katkılar (Halium dünyasına)
+- [ ] H5.01 **pardusm-compositor için hwcomposer arka ucu** (libhybris hwc2 + gralloc ile
+  wlroots çıktısı): Halium cihazlarında kabuk GPU ile çizilir. (Droidian'ın wlroots
+  yamalarıyla karşılaştırılır; yukarı akışa öneri.)
+- [ ] H5.02 PipeWire Android ses köprüsü (AudioFlinger/HAL üstünden SPA eklentisi): Halium
+  cihazlarında PulseAudio gereksinimini kaldırır; Pardus Mobil'in standart ses yığını korunur.
+- [ ] H5.03 Kamera: libcamera için hybris boru hattı denemesi (uzun vade, araştırma).
+- [ ] H5.04 Tek komutla kurulum aracı (`pardusm-kur`, bkz. U bölümü) Halium cihazlarını da
+  tanır: kilit denetimi, vendor sürümü uyarısı, boot/dtbo/vbmeta/userdata yazımı.
+
+### H6. Hedef cihaz aileleri (dalga dalga)
+Her cihaz için alt maddeler: uyumluluk raporu · çekirdek derlemesi · cihaz paketi ·
+(C) açılış · (C) ekran + dokunmatik · (C) GPU (hwcomposer) · (C) Wi-Fi · (C) modem/arama/SMS ·
+(C) ses · (C) kamera · (C) sensörler · (C) pil/askıya alma · destek düzeyi · `CIHAZLAR.md`.
+- [ ] H6.01 Dalga 1 (doğrulama): Xiaomi `miatoll` (Redmi Note 9S/9 Pro/Poco M2 Pro),
+  Google Pixel 3a `sargo` (yedek). Ölçüt: arama + SMS + mobil veri + ses + kabuk.
+- [ ] H6.02 Dalga 2 (Türkiye'de yaygın, kilidi açılabilir): Xiaomi Redmi Note 10/11/12
+  aileleri, Poco X3 NFC (`surya`), Redmi 9 (MediaTek: daha zor, araştırma), OnePlus Nord.
+- [ ] H6.03 Dalga 3 (Pixel ve Sony): Pixel 4a/5 (`sunfish`, `redfin`), Sony Xperia 10 II/III
+  (Sony açık cihaz programı).
+- [ ] H6.04 Dalga 4: Samsung (yalnızca Exynos/Snapdragon modellerinde kilidi açılabilenler;
+  ABD modelleri hariç), Motorola, Realme.
+- [ ] H6.05 MediaTek araştırması: önyükleyici ve vendor farklılıkları; ayrı değerlendirme.
+- [ ] H6.06 Cihaz başına bakım sorumlusu (topluluk) ve bakımsız cihazların emekliye ayrılması.
+
+### H7. Halium'da güvenlik ve sınırlar
+- [ ] H7.01 Çekirdek yaşı politikası: güvenlik desteği bitmiş çekirdekler "deneysel" kalır.
+- [ ] H7.02 Android sistem kabının yalıtımı (LXC, seccomp, cgroup sınırları, ağ ad alanı).
+- [ ] H7.03 Vendor bölümüne yazılmaz (salt okunur); fabrika ayarına dönüş belgesi.
+- [ ] H7.04 Dürüst destek tablosu: "her Android" değil; kilidi açılamayanlar ve MediaTek'in
+  durumu açıkça yazılır.
+
+---
+
+## S. Sistem tabanı: imaj tabanlı, güvenli güncellenen sistem
+
+### S1. İmaj yapısı
+- [x] S1.01 mmdebstrap ile Pardus 25 kök dosya sistemi; cihaz başına imaj (`build.sh`).
+- [x] S1.02 LUKS disk şifreleme (deneysel; unl0kr; QEMU'da parola değiştirme sınandı).
+- [ ] **S1.03 (K)** İmaj aracı seçimi: mkosi, `systemd-repart` + `systemd-sysupdate`, RAUC,
+  OSTree karşılaştırması (Pardus 25 deposunda var/yok denetimiyle). Ölçütler: A/B, imza,
+  delta güncelleme, Halium ve U-Boot cihazlarıyla uyum, kurtarma.
+- [ ] S1.04 Salt okunur kök (`/usr` imzalı, dm-verity), yazılabilir `/etc` katmanı ve `/var`.
+- [ ] S1.05 Ayrı şifreli veri bölümü (`/home`, `/var/lib`): fabrika ayarı = veri bölümünü silmek.
+- [ ] S1.06 Bölüm düzeni: telefonda A/B yuvalar (OnePlus 6 gibi), A-only cihazlarda yedek imaj.
+- [ ] S1.07 İlk açılış: bölüm büyütme (var: `pardusm-genislet`), anahtar üretimi, makine kimliği.
+
+### S2. Güncelleme
+- [ ] S2.01 İmzalı güncelleme paketi (tüm sistem) ve delta (zchunk / casync / RAUC delta).
+- [ ] S2.02 A/B ile güvenli geçiş: yeni yuvaya yaz → "bir kez dene" → sağlık denetimi → kalıcı.
+- [ ] S2.03 Sağlık denetimi: kabuk ayağa kalktı, ağ, modem, `pardusm-tani` kritik maddeleri.
+- [ ] S2.04 Geri dönüş: açılmayan güncellemede önceki yuvaya otomatik dönüş.
+- [ ] S2.05 Güncelleme kanalları: kararlı / deneme / gece; Pardus güvenlik güncellemeleriyle hizalı.
+- [ ] S2.06 Arayüz: Merkez'de güncelleme sayfası; ölçülü ağda (mobil veri) indirmeme; pil eşiği.
+- [ ] S2.07 Uygulamalar ayrı: Flatpak (Flathub + kendi deposu) ve sistem güncellemesinden bağımsız.
+- [ ] S2.08 Root'lu Pardus kapsayıcısı (`distrobox`/`systemd-nspawn`): isteyen geliştirici için apt.
+- [ ] **S2.09 (K)** apt deposunun ve güncelleme sunucusunun yayın yeri (öneri: GitHub Pages /
+  sürüm dosyaları; büyük imajlar için ayna).
+
+### S3. Kurtarma
+- [ ] S3.01 Kurtarma ortamı (initramfs tabanlı, dokunmatik): veri yedeği, fabrika ayarı, USB ağı.
+- [ ] S3.02 Uzaktan tanı: USB ağı + SSH (var: `pardusm-usb-ag`), kurtarmada da.
+- [ ] S3.03 Fastboot ile kurtarma belgesi ve `pardusm-kur --kurtar`.
+
+---
+
+## K. Kabuk (C++ / Qt Widgets, QML yok)
+
+Ayrıntı: `docs/KABUK-TASARIM.md`.
+
+### K1. Yapılanlar (0.5.0)
+- [~] K1.01 Ana ekran: Türkçe arama, kinetik ızgara, yaylı giriş ve açılış geçişi, Pardus Mobil
+  vektör simgeleri, süperelips kutular, kendi `.desktop` okuyucusu, açık uygulamayı öne getirme.
+- [~] K1.02 Gezinme çubuğu: alt kenardan fırlatma = ana ekran, yana = uygulama değiştir.
+- [~] K1.03 Kilit ekranı: PIN/PAM, harfli parola, logind Lock, katlanan bekleme, çökmede kilitli dönüş.
+- [~] K1.04 Durum çubuğu: saat, ağ, pil. Güç düğmesi: kısa = kilit, uzun = kapat.
+- [~] K1.05 Uyarlanır düzen: telefon / tablet / akıllı tahta.
+- [~] K1.06 Telefonda Phosh ↔ kabuk geçişi; `PARDUSM_KABUK=1` imaj seçeneği.
+- [x] K1.07 Qt'siz çekirdek kütüphane, 35 birim testi; CI'da -Werror + clang-tidy temiz.
+
+### K2. Telefon için zorunlular (G1)
+- [ ] K2.01 Bildirim sunucusu (`org.freedesktop.Notifications`): bildirim kartları, gruplama,
+  eylemler, kilit ekranında gizlilik seçeneği, rahatsız etme kipi.
+- [ ] K2.02 Bildirim çekmecesi: üst kenardan aşağı çekme (yaylı), hızlı ayarlar ızgarası.
+- [ ] K2.03 Hızlı ayarlar: Wi-Fi, mobil veri, Bluetooth, uçak kipi, el feneri, döndürme kilidi,
+  karanlık tema, rahatsız etme, konum, parlaklık sürgüsü, ses sürgüsü.
+- [ ] K2.04 Gelen arama ekranı (kilitliyken de): gnome-calls ile; kabuk düzeyinde tam ekran bildirim.
+- [ ] K2.05 Kilitliyken acil arama (112) ve tıbbi bilgi kartı.
+- [ ] K2.06 SIM PIN / PUK sorusu (ModemManager üzerinden).
+- [ ] K2.07 Boşta karartma ve kilitleme (ext-idle-notify / wlr-idle; ekran kapatma: wlr-output-power).
+- [ ] K2.08 Ekran parlaklığı (backlight, logind SetBrightness) ve otomatik parlaklık (ışık sensörü).
+- [ ] K2.09 Ekran döndürme (iio-sensor-proxy → wlr-output-management).
+- [ ] K2.10 polkit kimlik doğrulama aracısı (yetki isteyen uygulamalar için PIN penceresi).
+- [ ] K2.11 Ekran klavyesi denetimi: squeekboard'u metin alanına odakta açma/kapama; Türkçe Q ve F düzenleri.
+- [ ] K2.12 Ses denetimi: düğmelerle ses (PipeWire), ses göstergesi; titreşim/sessiz kipi.
+- [ ] K2.13 Pil düşük uyarıları, şarj animasyonu, güç tasarrufu kipi.
+- [ ] K2.14 Ekran görüntüsü (güç + ses kısma): screencopy ile.
+
+### K3. Gezinme ve çoklu görev (G2)
+- [ ] K3.01 Son uygulamalar ekranı: canlı kartlar (screencopy / ext-image-copy-capture), yatay
+  kaydırma, yukarı atarak kapatma, "tümünü kapat" (prototipteki gibi).
+- [ ] K3.02 Ana ekranda alt kenardan yukarı = son uygulamalar; yana = son uygulamaya dön.
+- [ ] K3.03 Uygulama değiştirme sırasında kart geçişi (yaylı).
+- [ ] K3.04 Ana ekran klasörleri, sabitlenmiş uygulamalar, uygulama sıralamasını kişiselleştirme.
+- [ ] K3.05 Uygulama çekmecesi ve arama sonuçlarında ayarlar/kişiler/dosyalar (arama sağlayıcıları).
+- [ ] K3.06 Bölünmüş ekran (tablet/akıllı tahta), yüzen pencere (tablet).
+
+### K4. Kendi compositor'ümüz (G3)
+- [ ] K4.01 `uygulamalar/pardusm-compositor` (C++17 + wlroots 0.18): DRM/libinput/libseat.
+- [ ] K4.02 Protokoller: xdg-shell, layer-shell, ext-session-lock, foreign-toplevel (ext + wlr),
+  screencopy / ext-image-copy-capture, input-method v2, text-input v3, virtual-keyboard,
+  idle-notify, output-power, output-management, presentation-time, viewporter, fractional-scale,
+  xdg-activation, cursor-shape, data-control (pano).
+- [ ] K4.03 `pardusm-hareket-v1` özel protokolü: kenar hareketleri ve çift tamponlu sahne.
+- [ ] K4.04 Prototipteki 1:1 hareketler: uygulama penceresi parmakla küçülür, yayla oturur.
+- [ ] K4.05 Kilit: ext-session-lock (compositor çökse bile kilitli kalır); kilit ekranımız ona taşınır.
+- [ ] K4.06 Halium için hwcomposer arka ucu (H5.01).
+- [ ] K4.07 Çoklu ekran ve harici ekran (USB-C) — tablet/akıllı tahta ve telefonda masaüstü kipi.
+- [ ] K4.08 Performans hedefleri: 60 fps hareket, <16 ms kare; ölçüm aracı (presentation-time).
+- [ ] K4.09 QEMU'da Pixman ile sınama; gerçek cihazda GL.
+
+### K5. Erişilebilirlik ve yerelleştirme
+- [ ] K5.01 Ekran okuyucu (Orca) uyumu: Qt erişilebilirlik ağacı, odak sırası, etiketler.
+- [ ] K5.02 Büyük yazı, yüksek karşıtlık, hareketleri azaltma (yay yerine anlık geçiş).
+- [ ] K5.03 Tek elle kullanım kipi; dokunma alanları en az 48 px.
+- [ ] K5.04 Bütün metinler çeviri sistemine (Qt Linguist `.ts`); Türkçe ve İngilizce, sonra diğerleri.
+- [ ] K5.05 Sağdan sola diller için ayna düzen denetimi.
+
+### K6. Kabuk kalitesi
+- [ ] K6.01 Arayüz testleri: Qt Test ile widget testleri (offscreen platform), ekran görüntüsü karşılaştırma.
+- [ ] K6.02 QEMU'da senaryo testleri (var: kilit, ana ekran, uygulama açma, hareket, akıllı tahta);
+  bildirim, hızlı ayarlar, son uygulamalar eklenecek.
+- [ ] K6.03 Bellek ve CPU bütçesi: süreç başına ölçüm, sızıntı denetimi (ASan/LSan CI işi).
+- [ ] K6.04 Tema sistemi: açık/koyu, vurgu rengi; Pardus temalarıyla uyum.
+
+---
+
+## U. Uygulamalar
+
+- [x] U1.01 Pardus Mobil Merkezi (Rust + GTK4): sistem, güvenlik, şifreleme, tanı.
+- [x] U1.02 Hoş Geldin (Rust + GTK4): ilk ayarlar, zorunlu parola değişimi, şifreleme adımı.
+- [x] U1.03 Varsayılan uygulamalar (GNOME mobil uyumlu seti, Geary).
+- [ ] U1.04 Ayarlar: Merkez ile GNOME Ayarlar'ın mobil karşılığının birleştirilmesi (Wi-Fi,
+  mobil ağ, ekran, ses, bildirimler, gizlilik, hesaplar, güncelleme, hakkında).
+- [ ] U1.05 Telefon ve mesajlar: gnome-calls/chatty uyarlamaları; Türkiye operatör ayarları (APN).
+- [ ] U1.06 Uygulama mağazası: GNOME Yazılım mobil uyarlaması ya da kendi mağazamız (Flatpak +
+  Pardus uygulamaları; yaş/okul profilleri).
+- [ ] U1.07 Pardus uygulamalarının (Pardus Yazılım Merkezi, Pardus Hata Bildirici vb.) mobil uyarlaması.
+- [ ] U1.08 Android uygulamaları (isteğe bağlı): Waydroid; Halium cihazlarında donanım hızlandırma.
+  Banka uygulamaları hedef değil (dürüst not).
+- [ ] U1.09 e-Devlet, MEB EBA, Pardus Eğitim içeriklerine web uygulaması kısayolları.
+- [ ] U1.10 Yedekleme ve geri yükleme uygulaması (veri bölümü, şifreli).
+- [ ] U1.11 Kamera uygulaması seçimi (Megapixels/Snapshot; Halium'da gst-droid).
+
+---
+
+## T. Akıllı tahta ve dokunmatik cihazlar
+
+Aynı kabuk büyük dokunmatik ekranlarda kendini uyarlar (K1.05). Bu bölüm onu okul
+tahtaları ve tabletler için tam ürüne dönüştürür. (Pardus ETAP ile işbirliği proje
+sahibinin kararıdır.)
+- [~] T1.01 1920x1080 yatay akıllı tahta düzeni QEMU'da (`scripts/qemu-tahta.sh`).
+- [ ] T1.02 amd64 imaj: x86 akıllı tahta bilgisayarları (UEFI), aynı kök dosya sistemi.
+- [ ] T1.03 (C) Tahta dokunmatik çerçeveleri (IR/kapasitif): çoklu dokunma, kalibrasyon aracı,
+  avuç içi reddi; donanım envanteri (modül üreticileri ve sürücüleri).
+- [ ] T1.04 Kalem girişi (tablet ve tahta): basınç, silgi; çizim uygulaması.
+- [ ] T1.05 Çok kullanıcı ve hızlı kullanıcı değiştirme (öğretmen/öğrenci); misafir oturumu.
+- [ ] T1.06 Kiosk/sınav kipi: yalnızca izinli uygulamalar, internet kısıtı, oturum sonunda sıfırlama.
+- [ ] T1.07 Uzaktan yönetim: toplu ayar, güncelleme penceresi, uygulama dağıtımı (okul ağı).
+- [ ] T1.08 Ekran klavyesi büyük ekran düzeni (iki el, bölünmüş).
+- [ ] T1.09 Sınıf araçları: ekran dondurma, beyaz tahta kipi, ekran yansıtma (Miracast/WebRTC).
+- [ ] T1.10 Tablet ailesi (A2.26) ile ortak paketler.
+
+---
+
+## Ç. Altyapı, derleme ve dağıtım
+
+- [x] Ç1.01 GitHub Actions: Denetim (shellcheck, paket testleri, Rust ve C++ derlemeleri),
+  İmaj (qemu/sdm845/halium), Çekirdek iş akışları; arm64 yerel sunucuda.
+- [x] Ç1.02 Uygulamalar Pardus 25 chroot'unda internetsiz derleniyor (Rust ve C++).
+- [ ] Ç1.03 (S) Kendi derleme sunucusu: Android sistem kabı, çok cihazlı çekirdek matrisi,
+  büyük imajlar; GitHub iş akışlarıyla bağlantılı (self-hosted runner).
+- [ ] Ç1.04 Tekrarlanabilir derlemeler: `SOURCE_DATE_EPOCH`, sabit sürümler, iki bağımsız
+  derlemenin karşılaştırılması.
+- [ ] Ç1.05 İmza anahtarları: donanım anahtarında (HSM/YubiKey), rotasyon planı (var: `DEPO-ANAHTARI.md`).
+- [ ] Ç1.06 Depo yayımı (S2.09 kararından sonra): imzalı apt deposu, imaj dosyaları, SHA256SUMS imzası.
+- [ ] Ç1.07 Ayna ağı (üniversiteler) ve CDN.
+- [ ] Ç1.08 Haftalık imajlar ve sürüm notları otomasyonu.
+- [ ] Ç1.09 CVE takibi: Debian güvenlik bültenleri + Android güvenlik bülteni + çekirdek; uyarı sistemi.
+
+## Q. Test ve kalite
+
+- [x] Q1.01 QEMU otomatik sınama: açılış, Phosh, Türkçe, parola akışı, disk şifreleme, uygulama
+  pencereleri (wlrctl + ekran ölçütü), kabuk senaryoları.
+- [ ] Q1.02 Cihaz laboratuvarı: gerçek telefonlar USB ve röle ile CI'a bağlı (fastboot ile
+  otomatik yazma, seri konsol, ekran kaydı); önce OnePlus 6, sonra Halium dalga 1.
+- [ ] Q1.03 Donanım test senaryoları: arama (iki SIM arası), SMS, mobil veri hızı, Wi-Fi
+  dolaşım, askıya alma/uyanma döngüsü (1000 kez), pil tüketimi (saatlik), sıcaklık.
+- [ ] Q1.04 Performans ölçümü: açılış süresi, kabuğun ilk karesi, uygulama açılış süresi, bellek.
+- [ ] Q1.05 Güncelleme testleri: her sürümden bir sonrakine, geri dönüş senaryosu dahil.
+- [ ] Q1.06 Bulanık sınama (fuzzing): `.desktop` okuyucu, SVG yol çözücü (libFuzzer CI işi).
+- [ ] Q1.07 Kullanılabilirlik testleri: öğrenciler ve öğretmenlerle oturumlar; bulguların kaydı.
+
+## G. Güvenlik ve gizlilik
+
+- [x] G1.01 Güvenlik duvarı (nftables) ve otomatik güvenlik güncellemeleri.
+- [x] G1.02 Zorunlu parola değişimi; varsayılan parolayla günlük kullanım engelli.
+- [ ] G1.03 Doğrulanmış açılış (verified boot): A katmanında kendi anahtarlarımızla imzalı
+  boot.img (cihazın izin verdiği ölçüde); dm-verity kök.
+- [ ] G1.04 Uygulama yalıtımı: Flatpak portalları; kamera/mikrofon/konum izin göstergeleri kabukta.
+- [ ] G1.05 Kilit ekranında bildirim içeriğini gizleme; USB veri erişimini kilitliyken kapatma.
+- [ ] G1.06 Kayıp cihaz: uzaktan silme (isteğe bağlı, kendi sunucusu olmadan: SMS komutu araştırması).
+- [ ] G1.07 Bağımsız güvenlik denetimi (sürüm 1.0 öncesi).
+
+## D. Belgeler ve topluluk
+
+- [x] D1.01 Kullanıcı kılavuzu ve SSS (`docs/KULLANICI.md`), cihaz test süreci (`CIHAZLAR.md`).
+- [ ] D1.02 Web sitesi (ad kararından sonra): indirme, cihaz listesi, kurulum sihirbazı.
+- [ ] D1.03 Port rehberi (A ve B katmanı ayrı), geliştirici rehberi (kabuk, paketleme).
+- [ ] D1.04 Tanıtım videoları: gerçek QEMU ve gerçek cihaz kayıtları (yalnızca gerçekleşeni anlatır).
+- [ ] D1.05 Okul pilotu (T bölümüyle): bir okulda sınıf içi deneme ve geri bildirim.
+
+---
+
+## Zaman çizelgesi ve kilometre taşları
+
+Süreler bir kişilik çekirdek ekip + yapay zekâ desteği varsayımıyla, gerçekçi aralıklardır.
+
+| Taş | İçerik | Ön koşul | Tahmini |
+|---|---|---|---|
+| M0 | Kabuk 0.5 QEMU'da tam doğrulama; kendi sdm845 çekirdeği derlemesi | — | günler |
+| M1 | **OnePlus 6'da ilk açılış** (A2.04) ve temel telefon işlevleri (A2.05-A2.07) | (C) cihaz | 2-6 hafta |
+| M2 | Kabuk G1 (bildirim, hızlı ayarlar, gelen arama, karartma) | M0 | 1-2 ay |
+| M3 | İmaj tabanlı sistem ve A/B güncelleme (S1-S2) | (K) S1.03 | 2-3 ay |
+| M4 | Halium yeniden açılış: kendi H2 paketlerimiz + dalga 1 (`miatoll`) | (K) H1.04, (C) | 2-4 ay |
+| M5 | Kendi compositor'ümüz (K4) + 1:1 hareketler; Halium hwcomposer | M2 | 3-6 ay |
+| M6 | (S) Kendi Halium sistem kabı + "bir günde port" + dalga 2 | M4, (S) | 3-6 ay |
+| M7 | Akıllı tahta ürünü (T) ve okul pilotu | M2, (K) | 3-6 ay |
+| M8 | 1.0: güvenlik denetimi, yayımlanmış depo, 10+ cihaz "günlük kullanım" | hepsi | 12-18 ay |
+
+**Kritik yol:** M1 (gerçek cihazda ilk açılış). Kabuk ve Halium ne kadar iyi olursa olsun,
+bir telefonda arama yapılamadan "herkes kullanabilir" denemez. Öneri: M1'e öncelik.
+
+## Riskler
+
+| Risk | Olasılık | Etki | Önlem |
+|---|---|---|---|
+| OnePlus 6'da beklenmedik donanım sorunu | orta | yüksek | Mobian topluluğu; Poco F1 yedek; USB ağıyla uzaktan tanı |
+| Halium bakım yükü (cihaz başına çekirdek) | yüksek | yüksek | otomasyon (H4), topluluk bakımcıları, emeklilik politikası |
+| Derleme sunucusu bulunamaması | orta | orta | Droidian ikilileriyle devam (imza doğrulamalı), Android kabını erteleme |
+| Ad/marka sorunu | orta | yüksek | Y1.01 kararı erken |
+| Tek geliştirici yükü | yüksek | yüksek | açık süreç, belgeler, küçük ve test edilmiş adımlar |
+| Banka/kamu uygulamalarının çalışmaması | kesin | orta | baştan dürüst beyan; web uygulamaları |
+
+## Bekleyen kararlar (proje sahibi)
+
+1. Y1.01 Proje adı ve marka (ULAKBİM ile işbirliği mi, bağımsız ad mı).
+2. H1.04 Halium yolunun yeniden açılması ve zamanı (bu plan: M1'den sonra).
+3. H1.06 / Ç1.03 Derleme sunucusu.
+4. S1.03 İmaj ve güncelleme aracı.
+5. S2.09 Depo ve güncelleme yayın yeri.
+6. T bölümü için ETAP / okul işbirliği.
+7. Gerçek cihaza yazma zamanları (her biri ayrı onay).

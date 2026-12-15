@@ -1,9 +1,14 @@
 # Orta vade tasarımı: şifreleme, güvenli güncelleme, kurtarma, Android uygulamaları
 
-Bu belge henüz yapılmamış işlerin planıdır. Paket adları Pardus 25 arm64
-deposunda 2026-12-14 itibarıyla doğrulanmıştır ("var" / "yok").
+Bu belge 2026-12-14'te yazılan orta vade tasarımıdır. Paket adları Pardus 25 arm64
+deposunda o tarihte doğrulanmıştır ("var" / "yok"). Güncel durum (2026-12-15) her bölümün
+başında; bütün maddelerin izlendiği yer [`ANA-PLAN.md`](ANA-PLAN.md) (S, U ve G bölümleri).
 
 ## 1. Disk şifreleme (LUKS)
+
+> **Durum: yapıldı (deneysel).** `PARDUSM_SIFRELI=1`, unl0kr, QEMU'da disk kilidi açılışı,
+> birim anahtarı yenileme ve disk parolası değiştirme sınandı (CI 49532150529). Ayrıntı:
+> [`SIFRELEME.md`](SIFRELEME.md). Kalan: veri bölümünün ayrı şifrelenmesi (ANA-PLAN S1.05).
 
 **Neden:** Telefon kaybolursa ya da çalınırsa kişisel veriler (mesajlar,
 fotoğraflar, Wi-Fi parolaları) korunmalı.
@@ -33,6 +38,9 @@ içindeki dosya sistemini birlikte büyütmelidir
 
 ## 2. Güvenli güncelleme ve geri dönüş
 
+> **Durum: yapılmadı.** İmaj tabanlı sisteme geçişle birlikte ele alınır (ANA-PLAN S1-S2;
+> araç kararı S1.03).
+
 Bugün güncellemeler `apt` ile gelir; çekirdek güncellenince `pardusm-bootimg`
 boot bölümünü yeniden yazar. Bozuk bir çekirdek telefonu açılmaz hale
 getirebilir.
@@ -40,8 +48,8 @@ getirebilir.
 **A/B yuvalı cihazlar (OnePlus 6/6T):** `qbootctl` (depoda var) ile
 1. Yeni boot.img **etkin olmayan** yuvaya yazılır, o yuva "bir kez dene"
    olarak işaretlenir.
-2. Açılış başarılı olursa (Phosh ayağa kalktı, `pardusm-durum` benzeri bir
-   denetim geçti) `qbootctl -m` ile yuva kalıcı yapılır.
+2. Açılış başarılı olursa (kabuk ayağa kalktı: Phosh ya da Pardus Mobil kabuğu;
+   `pardusm-durum` benzeri bir denetim geçti) `qbootctl -m` ile yuva kalıcı yapılır.
 3. Açılmazsa önyükleyici deneme sayısı bitince eski yuvaya döner.
 
 **A/B'siz cihazlar (Poco F1):** Önceki boot.img `/boot/pardusm-onceki.img`
@@ -54,8 +62,11 @@ ayrı bir kararla yapılır (zram ve küçük bellekte btrfs başarımı ölçü
 
 ## 3. Kurulum ve kurtarma aracı
 
+> **Durum:** kurulum betiği yapıldı (`scripts/telefona-yaz.sh`: model, kilit, A/B ve onay
+> denetimli; 18 test). Kurtarma ortamı yapılmadı (ANA-PLAN S3).
+
 - **Bugün:** `fastboot` ile elle yazma (`cihazlar/sdm845/KURULUM.md`).
-- **Sonraki adım:** Bilgisayarda çalışan bir kurulum betiği
+- **Yapıldı:** Bilgisayarda çalışan kurulum betiği
   (`scripts/telefona-yaz.sh`). Bağlı cihazı `fastboot getvar product` ile
   tanır, doğru boot.img'yi seçer, SHA256SUMS'u doğrular, kullanıcıdan açık
   onay alır, A/B yuvasını ayarlar. Yanlış modele yazmayı engellemek en
@@ -66,6 +77,9 @@ ayrı bir kararla yapılır (zram ve küçük bellekte btrfs başarımı ölçü
   ve kabuk açan bir hedef planlanıyor.
 
 ## 4. Android uygulamaları (Waydroid)
+
+> **Durum: yapılmadı** (ANA-PLAN U1.08). Karar aşağıda: gerçek telefonda temel işlevler
+> doğrulanmadan başlanmaz.
 
 `waydroid` Pardus 25 deposunda **yok**; `lxc` var. Seçenekler:
 1. Waydroid'i üst kaynaktan (waydroid/waydroid) ya da başka bir dağıtımın kaynak paketinden
@@ -80,13 +94,15 @@ Karar: Kademe 3 (gerçek telefonda arama/SMS/veri) doğrulanmadan
 başlanmayacak. Kullanıcı belgesinde "Android uygulaması desteği yok" yazıyor
 ve bu doğru kalmalı.
 
-## 5. Kendi uygulamalarımız (Rust + GTK4 + libadwaita)
+## 5. Kendi uygulamalarımız
 
-- **Pardus Mobil Merkezi** (`uygulamalar/pardusm-merkez`, yapıldı): sistem,
-  güvenlik, güncelleme, bağlantı, tanı.
-- **Sıradaki adaylar:** (1) Hoş Geldin'in Rust'a taşınması (bugün Python);
-  (2) disk şifreleme parolası sayfası (Bölüm 1); (3) Merkez'e "Yedekleme"
-  sayfası (ev dizinini USB/bilgisayara).
-- **Derleme:** CI yerel arm64 sunucuda derler ve paketler. Hedef: aynı paketi
-  Pardus'un `librust-*-dev` paketleriyle chroot içinde, internetsiz,
-  yeniden üretilebilir derlemek. Crate sürümleri buna göre seçildi.
+- **Pardus Mobil Merkezi** (`uygulamalar/pardusm-merkez`, Rust + GTK4 + libadwaita, yapıldı):
+  sistem, güvenlik, güncelleme, bağlantı, disk şifreleme, tanı.
+- **Hoş Geldin** (`uygulamalar/pardusm-hosgeldin`, Rust'a taşındı): zorunlu parola değişimi,
+  şifreli kökte disk şifreleme adımı.
+- **Pardus Mobil kabuğu** (`uygulamalar/pardusm-kabuk`, C++ + Qt 6 Widgets, QML yok): ana
+  ekran, kilit ekranı, durum ve gezinme çubukları ([`KABUK-TASARIM.md`](KABUK-TASARIM.md)).
+  Kabuk parçaları C++/Qt Widgets ile yazılır; var olan Rust/GTK uygulamaları öyle kalır.
+- **Derleme: yapıldı.** Hepsi Pardus 25 chroot'unda, Pardus'un paketleriyle internetsiz
+  derlenir (`scripts/uygulama-chroot-derle.sh`; Rust ve CMake).
+- **Sıradaki adaylar:** Merkez'e "Yedekleme" sayfası (ANA-PLAN U1.10), birleşik Ayarlar (U1.04).

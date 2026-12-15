@@ -1,6 +1,9 @@
 # Pardus Mobil - Yol Haritası
 
-Her kademe bir öncekinin üstüne kurulur.
+Her kademe bir öncekinin üstüne kurulur. Bu belge kısa durum özetidir; bütün iş
+kollarının madde kimlikli ayrıntılı planı, kilometre taşları, riskler ve bekleyen
+kararlar: [`docs/ANA-PLAN.md`](docs/ANA-PLAN.md).
+İşaretler: `[x]` yapıldı ve doğrulandı (kanıtı yanında), `[~]` yazıldı / doğrulama sürüyor, `[ ]` yapılmadı.
 
 ## Kademe 1 - Derleme altyapısı
 - [x] Pardus 25 arm64 deposundan imaj üreten `build.sh`
@@ -43,9 +46,16 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] Ses uyumu: `pardusm-temel` PipeWire veya PulseAudio kabul ediyor
 - [x] `dis-paket-al.sh` doğrulanmamış parmak izli kaynakları reddediyor
 - [x] Droidian anahtar parmak izi doğrulandı (GitHub + InRelease; 2027-01-06'da sona eriyor)
-- [ ] Halium paketlerini Pardus Mobil deposuna alma
+- [~] Halium paketlerini Pardus Mobil deposuna alma: `miatoll` kapanışı (67 paket) CI 49542987770'de
+      depoya alındı; 13 kaynak paketi (libhybris, libgbinder, ofono, gst-droid …) Droidian'da
+      bozuk/eksik (sağlama tutmuyor ya da Sources'ta
+      yok) → `eksik-kaynaklar.txt`, GPL gereği bu hâliyle DAĞITILAMAZ
 - [x] İlk Halium cihazı seçildi: Xiaomi `miatoll` (yedek: Pixel 3a `sargo`), plan `docs/KADEME4-HALIUM.md`
-- [ ] `pardusm-cihaz-halium-miatoll` paketi ve `cihazlar/halium-miatoll` (derleme)
+- [~] `pardusm-cihaz-halium-miatoll` paketi ve `cihazlar/halium-miatoll` yazıldı; imaj kurulumu
+      `flatpak` paketinin kurulum sonrası betiğinde (çıkış 2) kaldı (CI 49542987770): araştırılacak
+- Durum (2026-12-15): Halium yolu **donduruldu**; yeniden açma planı kendi Halium hattımızla
+  (bütün parçalar kaynaktan, tek genel sistem kabı, "bir günde port"): `docs/ANA-PLAN.md`
+  H bölümü, karar H1.04
 - [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
 
 ## Uygulamalar ve geliştirici araçları
@@ -56,7 +66,7 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] Tanıtım videosu üretici: `tanitim/video.py` (4K, gerçek QEMU ekranlarıyla)
 - [x] İlk Rust uygulaması: `uygulamalar/pardusm-merkez` (Pardus Mobil Merkezi; Rust + GTK4 +
       libadwaita). CI yerel arm64 sunucuda derleyip .deb üretir; pardusm-uygulamalar 0.2.1 çeker
-- [ ] Pardus Mobil Merkezi'ni telefonda (QEMU) denemek (PIN yardımcısı QEMU'da sınanıyor)
+- [x] Pardus Mobil Merkezi QEMU'da açılıyor ve PIN/disk yardımcısı sınanıyor (CI 49587855075, 04 ekranı)
 - [x] arm64 paketi Pardus'un Rust paketleriyle chroot içinde internetsiz derleniyor
       (`scripts/uygulama-chroot-derle.sh`: rustc 1.85.1, gtk4 0.9.6, libadwaita 0.7.2)
 
@@ -92,10 +102,11 @@ Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit 
 - [ ] İlk derleme (CI 49606637932) ve paket denetimi
 - [ ] OnePlus 6'da deneme (proje sahibi); açılırsa imajda seçilebilir çekirdek
 
-## Sonraki kademeler (fikir)
-- Güncelleme bildirimi; Pardus Mobil Merkezi'ne yeni sayfalar
-- Pardus Yazılım Merkezi'nin mobil uyumlu hali
-- Yayın: imzalı depo + haftalık imajlar + SHA256SUMS imzası
+## Sonraki kademeler
+Kilometre taşları (M0-M8) ve bütün maddeler `docs/ANA-PLAN.md`'de: imaj tabanlı sistem ve A/B
+güncelleme (S), kabuğun G1-G4 aşamaları (K), kendi compositor'ümüz (K4), kendi Halium hattımız
+(H), akıllı tahta ve tabletler (T), altyapı ve yayın (Ç), test laboratuvarı (Q), güvenlik (G).
+Kritik yol: **M1, OnePlus 6'da ilk açılış** (gerçek cihaz, proje sahibi).
 
 ## Proje ve güvenlik temelleri
 - [x] Git deposu (yerel) ve GPL-3.0-or-later lisansı (`LICENSE`)
@@ -142,4 +153,7 @@ sunucusunda yapılır (yerel diskte yer az).
        0.4.0; şifreli kökte "Disk Şifrelemesi" adımı: 6 sayfa, şifresizde 5; QEMU ekranında doğrulandı)
 8. [x] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması (`docs/KADEME4-HALIUM.md`)
 9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)
-10. [ ] Özgün kabuğun ilk parçası (ana ekran) QEMU'da: yukarıdaki "Özgün kabuk" bölümü
+10. [~] Özgün kabuk (C++ / Qt Widgets) QEMU'da tam sınama: kilit, ana ekran, uygulama açma,
+       hareketle ana ekrana dönüş, yeniden kilit, akıllı tahta düzeni (yukarıdaki "Özgün kabuk")
+11. [~] Kendi sdm845 çekirdeğimizin kaynaktan ilk derlemesi (Çekirdek iş akışı)
+12. [ ] OnePlus 6'da ilk açılış (ANA-PLAN A2.04; gerçek cihaz, proje sahibinin onayıyla)

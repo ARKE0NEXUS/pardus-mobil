@@ -3,7 +3,8 @@
 Durum: **taslak, ilk parça yazıldı** (2026-12-15). Kod: `uygulamalar/pardusm-kabuk`.
 
 Pardus Mobil, Phosh yerine kendi mobil kabuğunu yazıyor. Bu belge mimariyi, teknoloji
-seçimini, ilk sürümün kapsamını ve Phosh'tan geçişi anlatır.
+seçimini, ilk sürümün kapsamını ve Phosh'tan geçişi anlatır. Bütün iş kollarıyla birlikte madde
+kimlikli plan: [`ANA-PLAN.md`](ANA-PLAN.md) (kabuk: K bölümü).
 
 ## İlkeler
 
@@ -200,6 +201,7 @@ Bilinen sınırlar:
 1. `uygulamalar/pardusm-compositor` (C++17 + wlroots 0.18): DRM/libinput/libseat arka ucu,
    xdg-shell, layer-shell, ext-session-lock, foreign-toplevel (ext + wlr), screencopy,
    input-method. Telefona göre: tek çıktı, pencereler tam ekran, döndürme, ölçek.
+   Halium cihazları için ek arka uç: libhybris hwcomposer + gralloc ile çıktı (ANA-PLAN H5.01).
 2. `pardusm-hareket-v1` (XML + `wayland-scanner` ile iki tarafın bağlaması); compositor'de
    kenar bölgesi ve çift tamponlu sahne durumu; kabukta `kabuk_cekirdek::hareket` ve `yay`.
 3. QEMU'da (virtio-gpu, Pixman ile yazılım çizimi) mevcut CI ile sınama: ekran görüntüsü +

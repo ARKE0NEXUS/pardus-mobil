@@ -1,7 +1,18 @@
 # Kademe 4 - Halium ile geniş Android uyumu
 
-Durum: **tasarım + ön çalışma**. Bu belgedeki sayılar 2026-12-14'te depolar
-sorgulanarak üretildi (`scripts/halium-kapanis.py`).
+Durum: **tasarım + ön çalışma; 2026-12-15'te donduruldu.** Bu belgedeki sayılar 2026-12-14'te
+depolar sorgulanarak üretildi (`scripts/halium-kapanis.py`).
+
+> Bu belge kısa vadeli yolu (Droidian'ın imzalı ikilileri) anlatır. Uzun vadeli hedef **kendi
+> Halium hattımız**dır: bütün parçalar kaynaktan, Pardus araç zinciriyle; tek genel Android
+> sistem kabı; cihaz başına yalnızca çekirdek ve "bir günde port". Plan ve madde kimlikleri:
+> [`ANA-PLAN.md`](ANA-PLAN.md) H bölümü. Yeniden açma kararı: H1.04.
+>
+> İlk CI denemesi (49542987770, `cihaz=halium-miatoll`): kapanış (67 paket) depoya alındı;
+> 13 kaynak paketi Droidian'da bozuk ya da eksik (aralarında `libhybris`, `libgbinder`,
+> `libglibutil`, `ofono`, `gst-droid`, `bluebinder`; `eksik-kaynaklar.txt`), bu hâliyle
+> DAĞITILAMAZ; imaj kurulumu `flatpak` paketinin kurulum sonrası betiğinde (çıkış 2) kaldı
+> (H2.18).
 
 ## Neden Halium
 
@@ -99,8 +110,8 @@ bir engel çıkarsa (ör. kilit açma) ikinci aday budur.
 Uygulama sırası (her adım ayrı commit, gerçek telefona yazmadan önce kullanıcı onayı):
 
 1. ~~`config/halium/miatoll.conf`~~ Yapıldı (2026-12-15): yedi paketin kapanışı, 63
-   paket; `dis-paket-al.sh` liste dosyasını argüman olarak alır. Gerçek indirme
-   (63 ikili + kaynak paketleri) henüz denenmedi: CI'da Halium derlemesiyle denenecek.
+   paket; `dis-paket-al.sh` liste dosyasını argüman olarak alır. CI 49542987770'de denendi:
+   ikililer alındı (kapanış sürüm farkındalıklı hesapla 67 paket), 13 kaynak paketi alınamadı.
 2. `paketler/pardusm-cihaz-halium-miatoll`: yukarıdaki bağımlılıklar; PipeWire
    yerine PulseAudio (`pulseaudio-modules-droid-*`), sensör köprüsü
    `hadess-sensorfw-proxy`.

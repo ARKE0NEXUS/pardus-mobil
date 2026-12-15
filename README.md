@@ -3,9 +3,13 @@
 Pardus 25 (yirmibes) tabanlı, telefonlar için arm64 işletim sistemi.
 Sistem paketleri resmî Pardus deposundan (`depo.pardus.org.tr`) gelir;
 Pardus Mobil'e özgü paketler onun üstüne eklenen küçük, imzalı bir depoda durur.
-Arayüz Phosh'tur (GNOME'un mobil kabuğu).
+Varsayılan arayüz Phosh'tur (GNOME'un mobil kabuğu). Kendi kabuğumuz **Pardus Mobil kabuğu**
+(C++ / Qt Widgets, QML yok; kilit ekranı, durum ve gezinme çubukları, ana ekran ayrı süreçler;
+telefon, tablet ve akıllı tahtaya uyarlanır) deneysel olarak imajdadır; uygulama ızgarasından
+geçilir ve geri dönülür.
 
-Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) · Kullanıcı kılavuzu ve SSS: [docs/KULLANICI.md](docs/KULLANICI.md)
+Ana plan: [docs/ANA-PLAN.md](docs/ANA-PLAN.md) · Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) ·
+Kabuk: [docs/KABUK-TASARIM.md](docs/KABUK-TASARIM.md) · Kullanıcı kılavuzu ve SSS: [docs/KULLANICI.md](docs/KULLANICI.md)
 
 ## Katmanlar
 
@@ -30,6 +34,7 @@ Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) · Kullanıcı kılavuzu ve SS
 | `pardusm-uygulamalar` | Telefon (gnome-calls), Mesajlar (chatty), Rehber, GNOME Web, Dosyalar, Hesap Makinesi, Hava Durumu, GNOME Yazılım (güncellemeler) (üst paket) |
 | `pardusm-hosgeldin` | İlk girişte açılan tanıtım/ilk ayarlar uygulaması; varsayılan parola değişmeden ileri geçilmez (Rust + GTK4 + libadwaita, `uygulamalar/`) |
 | `pardusm-merkez` | Pardus Mobil Merkezi: sistem bilgisi, güvenlik duvarı, güncellemeler, rakamlı PIN, USB ağı, tanı (Rust + GTK4 + libadwaita, `uygulamalar/`) |
+| `pardusm-kabuk` | Pardus Mobil kabuğu (deneysel): ana ekran, kilit ekranı (PIN/PAM), durum ve gezinme çubukları; telefon/tablet/akıllı tahta düzeni (C++ + Qt 6 Widgets, `uygulamalar/`; varsayılan kapalı) |
 | `pardusm-tani` | Donanım tanı aracı: modem, SIM, mobil veri, SMS, Wi-Fi, ses, sensör denetimi (`pardusm-tani --rapor`) |
 | `pardusm-usb-ag` | Telefon USB ile bağlanınca ağ açar (telefon `172.16.42.1`); ekransız hata ayıklama |
 | `pardusm-guvenlik` | Otomatik güvenlik güncellemeleri (yalnızca Pardus güvenlik deposu) ve nftables güvenlik duvarı (gelen bağlantılar varsayılan kapalı) |

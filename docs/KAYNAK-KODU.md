@@ -33,6 +33,24 @@ kaydedilir; `scripts/uygulama-paketle.sh` bunlardan:
 Denetim iş akışı her uygulama paketinde bu alanın ve crate bildirimlerinin
 bulunduğunu doğrular.
 
+### C++ uygulamaları (Pardus Mobil kabuğu)
+
+`pardusm-kabuk` (C++ + Qt 6 Widgets) üçüncü taraf kodunu **statik bağlamaz**: Qt
+(LGPL-3), layer-shell-qt, libwayland ve PAM paylaşımlı kütüphane olarak Pardus'tan gelir;
+ikilinin bağlandığı kütüphaneler derleme günlüğünde listelenir ve QML/Qt Quick'e
+bağlanmadığı CI'da denetlenir. Pakete giren tek üçüncü taraf girdi, istemci kodu
+derlemede üretilen Wayland protokol tanımıdır
+(`uygulamalar/pardusm-kabuk/protokoller/`, kaynağı ve izin bildirimi oradaki README'de).
+
+### Kendi sdm845 çekirdeğimiz (deneysel)
+
+`scripts/cekirdek-derle.sh` (Çekirdek iş akışı) çekirdeği Mobian'ın kaynak paketinden derler
+(bkz. 2. bölüm, aynı doğrulama zinciri). Bu çekirdek dağıtılırsa karşılık gelen kaynak:
+depodaki Mobian kaynak paketi (`linux-6.12-sdm845`, aynı sürüm) + Pardus Mobil yapılandırma eki
+(`config/cekirdek/sdm845.ek`) + derleme betiği; tam `.config` dosyası paketle birlikte
+`config-<sürüm>` olarak yayımlanır. `make bindeb-pkg` kaynak paketi üretmediğinden, çekirdek
+paketiyle birlikte bu üçü depoda tutulmadan çekirdek ikilisi dağıtılmaz.
+
 ## 2. Dış depolardan alınan paketler
 
 `config/dis-paketler*.conf` içindeki paketler (ör. Mobian'ın
