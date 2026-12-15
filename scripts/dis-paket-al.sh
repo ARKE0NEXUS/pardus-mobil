@@ -90,7 +90,8 @@ cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILES
         END{if(f){if(sa=="")sa=p; if(sv=="")sv=v; print v, fn, sh, sa, sv}}' "$D/Packages" | awk -v s="${SABIT:-}" 's=="" || $1==s' | sort -V | tail -n1)
     [ -n "${DOSYA:-}" ] || { echo "HATA: $PAKET ${SABIT:+$SABIT }$KAYNAK deposunda yok"; exit 1; }
 
-    if "${REPREPRO[@]}" list "$PARDUSM_DEPO_DALI" "$PAKET" | grep -qF " $SURUM_NO"; then
+    # -T deb: aynı adlı kaynak paket kaydı (…|source: ad sürüm) ikiliyi "var" göstermesin
+    if "${REPREPRO[@]}" -T deb list "$PARDUSM_DEPO_DALI" "$PAKET" | grep -qF " $SURUM_NO"; then
         echo "   $PAKET $SURUM_NO zaten depoda"
     else
         curl -fsSL "$URL/$DOSYA" -o "$GECICI/$(basename "$DOSYA")"

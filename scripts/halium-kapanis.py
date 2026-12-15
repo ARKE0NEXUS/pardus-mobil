@@ -13,7 +13,9 @@ sürüme inilir; seçim sabitlenene kadar tekrarlanır. Seçilen sürüm --conf
 çıktısında 7. sütundur (dis-paket-al.sh tam o sürümü alır).
 
 Kullanım:
-  ./scripts/halium-kapanis.py [--conf] <paket> ...
+  ./scripts/halium-kapanis.py [--conf] [--zorunlu=ad,ad] <paket> ...
+  --zorunlu: Pardus'ta olsa da Droidian'dan alınacak paketler (ör. ofono: Halium
+  Sailfish ofono'sunu ister; Debian ofono'su modemmanager ile çakışır)
   ./scripts/halium-kapanis.py --conf adaptation-hybris-api33-phone \\
       adaptation-hybris-phosh adaptation-android-generic > config/halium/<cihaz>.conf
 """
@@ -142,7 +144,9 @@ def bagimlilik_gruplari(alan):
 
 
 # --- kapanış --------------------------------------------------------------------
-def kapanis(baslangic, pardus, droid):
+def kapanis(baslangic, pardus, droid, zorunlu=()):
+    # Zorunlu paketler Pardus dizininden çıkarılır: hep Droidian sürümü seçilir
+    pardus = {k: v for k, v in pardus.items() if k not in zorunlu}
     yasak = collections.defaultdict(set)      # ad -> elenen sürümler
 
     def droid_adaylari(ad):
@@ -235,7 +239,8 @@ def main(argumanlar):
     url = f"{DROIDIAN}/dists/{DAL}/main/binary-arm64/Packages.gz"
     with urllib.request.urlopen(url, timeout=120) as yanit:
         droid = paketleri_oku(yanit.read())
-    gerekli, eksik = kapanis(baslangic, pardus, droid)
+    zorunlu = {z for a in argumanlar if a.startswith("--zorunlu=") for z in a.split("=", 1)[1].split(",") if z}
+    gerekli, eksik = kapanis(baslangic, pardus, droid, zorunlu)
     if conf:
         print("# Droidian Halium yığını (scripts/halium-kapanis.py ile üretildi; 7. sütun: seçilen sürüm)")
         print(f"# Başlangıç: {' '.join(baslangic)}")
