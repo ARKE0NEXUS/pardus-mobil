@@ -48,13 +48,16 @@ kalır.
 ### 0.3 Neden yalnızca ana hat (mainline) — ciddi mobil işletim sistemi yaklaşımı
 
 1. **Gerçek güvenlik ve uzun ömür:** Halium, telefon üreticisinin terk ettiği 4.9/4.14/5.4
-   Android çekirdeklerine ve kapalı blob'lara mahkûmdur. Ana hat Linux ile güncel 6.x+ LTS
-   çekirdeği, zamanında CVE yamaları, ARM64 `PAC`/`BTI`, `Landlock`, `AppArmor`, `dm-verity` ve
-   `fscrypt` v2 doğal olarak çalışır.
-2. **Tek temiz mimari, sıfır köprü borcu:** `libhybris`, LXC Android sistem kabı, `hwcomposer`
-   compositor yaması, PulseAudio zorunluluğu ve 300 GB Android/AOSP derleme sunucusu gerekmez.
-   Saf DRM/KMS + Mesa (`freedreno`/`turnip`/`panfrost`) + PipeWire + ModemManager + `libcamera`
-   (`SoftISP`) + `systemd` yığını korunur.
+   Android çekirdeklerine ve kapalı blob'lara mahkûmdur; üstelik Android 13 sonrası deneysel
+   kalmakta, **GKI 2.0** kullanan yeni cihazlarda `vendor_boot` / `vendor_dlkm` KMI uyumsuzlukları
+   kalıcı sorun çıkarmaktadır. Ana hat Linux ile güncel 6.x+ LTS çekirdeği, zamanında CVE
+   yamaları, ARM64 `PAC`/`BTI`, `Landlock`, `AppArmor`, `dm-verity` ve `fscrypt` v2 doğal
+   olarak çalışır.
+2. **Ara katmansız hız ve sade mimari:** `libhybris`, LXC Android sistem kabı, `vendor_boot`
+   bağımlılığı, `hwcomposer` compositor yaması, PulseAudio zorunluluğu ve 300 GB Android/AOSP
+   derleme sunucusu yoktur. Sistem doğrudan standart bir Linux bilgisayarı gibi DRM/KMS + Mesa
+   (`freedreno`/`turnip`/`panfrost`) + PipeWire + ModemManager + `libcamera` (`SoftISP`) +
+   `systemd` üzerinde daha hızlı ve düşük gecikmeyle çalışır.
 3. **Tam GPL ve tekrarlanabilirlik:** Halium denemesinde (CI `49542987770`) Droidian'ın 13
    kaynak paketi bozuk/eksik çıkmıştı. Ana hat yolunda çekirdek dahil her parça Pardus 25 araç
    zinciriyle, kaynaktan, internetsiz derlenir; cihaz firmware'i asla imaja konmaz, yalnızca
@@ -62,9 +65,13 @@ kalır.
 4. **Tek SoC çekirdeği → onlarca model:** Halium'da her telefon ayrı Android çekirdek çatalı
    isterken, ana hat Linux'ta tek bir SoC çekirdeği (`sdm845`, `sm7225`, `sm8250` …) + aygıt
    ağacı (`.dtb`) bütün bir telefon ve tablet ailesini çalıştırır.
-5. **Yukarı akış gücü:** Yazdığımız aygıt ağaçları, UCM ses profilleri, `libcamera` ve çekirdek
-   düzeltmeleri doğrudan Linux, Mesa, postmarketOS ve Mobian'a gönderilir; her yeni Linux
-   sürümünde cihazlarımız teknik borç biriktirmeden yaşamaya devam eder.
+5. **Dürüst bedel ve SoC seçimi:** Ana hat Linux'un gerçek gereksinimi, cihazın bütün sürücülerinin
+   yukarı akış çekirdekte bulunması ya da uyumlu hâle getirilmesidir. Bu yüzden telefonlarda
+   yukarı akış ekosistemi güçlü **Qualcomm Snapdragon** ve açık donanımlar önceliklidir;
+   kapalı/eksik sürücüleri nedeniyle **MediaTek telefon SoC'leri (Helio/Dimensity) kapsam dışı**
+   tutulur (yalnızca yukarı akış destekli Chromebook `mt8183`/`mt8195` tabletler ayrı değerlendirilir).
+   Yazdığımız aygıt ağaçları, UCM2 ve sürücü düzeltmeleri doğrudan Linux, Mesa, postmarketOS ve
+   Mobian'a gönderilir; her yeni Linux sürümünde cihazlarımız teknik borç biriktirmeden yaşar.
 
 ### 0.4 İlkeler
 
@@ -1235,6 +1242,12 @@ Tek bir ana hat Linux çekirdeği, her SoC ailesindeki onlarca telefon ve tablet
 | 4 | Qualcomm `sm7125` / `msm8953` | Redmi Note 9S/Pro (`miatoll`), Redmi Note 4 (`mido`) | `freedreno` / `turnip` | `q6dsp` / QRTR-SMD | `boot.img` / `lk2nd` | orta-yüksek (TR'de çok yaygın) |
 | 5 | Rockchip `rk3399s` / `rk3566` / `rk3588`, `imx8mq` | PinePhone Pro, PineTab 2, Librem 5 | `panfrost` / `etnaviv` | I2S / USB-AT/QMI | `U-Boot` | yüksek (tam özgür donanım) |
 | 6 | x86_64 (`amd64`) | Okul akıllı tahtaları (ETAP), x86 tabletler | `intel` / `amdgpu` | HDA / SOF | `UEFI` (`systemd-boot`) | tam (standart Pardus çekirdeği) |
+
+> **Kapsam dışı SoC notu:** MediaTek telefon SoC'leri (Helio / Dimensity) ve kilidi açılamayan
+> önyükleyicili cihazlar, eksik yukarı akış sürücüleri ve kapalı önyükleme zinciri nedeniyle
+> ana hat telefon hedefinin dışındadır (bkz. `0.3`). Yeni Android 12+ (`boot` v3/v4, GKI 2.0)
+> Qualcomm cihazlarında Android `vendor_boot` / `vendor_dlkm` modül yığını kullanılmaz; ana hat
+> çekirdek `U-Boot`/`lk2nd` veya doğrudan kendi initramfs'imizle masaüstü Linux düzeninde açılır.
 
 **8 aşamalı Mainline Bringup (cihaz getirme) hattı (`A3.01`):**
 1. **Aygıt ağacı ve ilk açılış:** stok DT/panel verisinden `.dts` üretimi, `dtbs_check` doğrulaması, seri konsol (UART) / `ramoops` / USB ağı (`172.16.42.1`) ile çekirdek açılışı.
