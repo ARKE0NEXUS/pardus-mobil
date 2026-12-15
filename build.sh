@@ -110,6 +110,9 @@ fi
 
 # LUKS disk şifrelemesi (deneysel): PARDUSM_SIFRELI=1 sudo -E ./build.sh <cihaz>
 SIFRELI="${PARDUSM_SIFRELI:-0}"
+# Deneysel Pardus Mobil kabuğu açılışta varsayılan oturum olsun mu (Phosh yedekte kalır):
+# PARDUSM_KABUK=1 sudo -E ./build.sh <cihaz>
+KABUK="${PARDUSM_KABUK:-0}"
 if [ "$SIFRELI" = 1 ] && [ "$CIKTI_TURU" = halium ]; then
     echo "HATA: Halium cihazlarında LUKS desteklenmiyor (rootfs.img userdata içinde; Droidian'ın şifrelemesi ayrı)"; exit 1
 fi
@@ -247,7 +250,7 @@ mmdebstrap \
     "${OVERLAY[@]}" \
     "${SIFRELEME_KANCASI[@]}" \
     --customize-hook="cp '$KOK/hooks/ozellestir.sh' \"\$1/tmp/ozellestir.sh\"" \
-    --customize-hook="chroot \"\$1\" env KULLANICI='$KULLANICI' PAROLA='$PAROLA' MAKINE_ADI='$MAKINE_ADI' DIL='$DIL' SAAT_DILIMI='$SAAT_DILIMI' KLAVYE='$KLAVYE' KOK_ETIKET='$KOK_ETIKET' CIHAZ='$CIHAZ' /bin/bash /tmp/ozellestir.sh" \
+    --customize-hook="chroot \"\$1\" env KULLANICI='$KULLANICI' PAROLA='$PAROLA' MAKINE_ADI='$MAKINE_ADI' DIL='$DIL' SAAT_DILIMI='$SAAT_DILIMI' KLAVYE='$KLAVYE' KOK_ETIKET='$KOK_ETIKET' CIHAZ='$CIHAZ' KABUK='$KABUK' /bin/bash /tmp/ozellestir.sh" \
     "${CIHAZ_KANCASI[@]}" \
     --hook-dir=/usr/share/mmdebstrap/hooks/file-mirror-automount \
     "$SURUM-deb" "$ROOTFS" "${DERLEME_KAYNAKLARI[@]}" &

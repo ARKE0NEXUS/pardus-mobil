@@ -16,6 +16,18 @@ if [ "${1:-}" = "--icinde" ]; then
         XDG_SESSION_TYPE XDG_SESSION_DESKTOP ${GSK_RENDERER:+GSK_RENDERER} 2>/dev/null \
         || gunluk "uyarı: oturum ortamı aktarılamadı"
     export QT_QPA_PLATFORM=wayland
+    # Ekran klavyesi (telefonda arama kutusuna yazmak için): uygulamalar metin alanına
+    # odaklanınca açılır
+    if command -v squeekboard >/dev/null 2>&1; then
+        squeekboard >/dev/null 2>&1 &
+    else
+        gunluk "uyarı: squeekboard yok, ekran klavyesi olmayacak"
+    fi
+    # Varsayılan parola hâlâ duruyorsa Hoş Geldin (parola değiştirme akışı) açılır; Phosh'ta
+    # bunu oturum yöneticisi yapıyordu (/etc/xdg/autostart)
+    if [ -e /run/pardusm/varsayilan-parola ] && command -v pardusm-hosgeldin >/dev/null 2>&1; then
+        pardusm-hosgeldin >/dev/null 2>&1 &
+    fi
     # Gezinme çubuğu: ana ekrandan ayrı süreç; kapanırsa yeniden başlar
     (
         while :; do
@@ -32,7 +44,8 @@ if [ "${1:-}" = "--icinde" ]; then
     exit "$kod"
 fi
 
-export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=pardusm XDG_CURRENT_DESKTOP=PardusM:GNOME
+# Kayıtlı olmayan masaüstü adları belirtime göre X- ile başlar (OnlyShowIn=X-PardusM)
+export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=pardusm XDG_CURRENT_DESKTOP=X-PardusM:GNOME
 # pam_systemd kullanıcı oturum veriyolunu açar (dbus-user-session)
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
@@ -40,7 +53,17 @@ fi
 gunluk "phoc başlıyor (XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-yok}, oturum=${XDG_SESSION_ID:-?}, tty=$(tty 2>/dev/null || echo yok))"
 # Telefon ekranında uygulama pencereleri ekranı kaplasın (Phosh da telefonda böyle açar)
 gsettings set sm.puri.phoc auto-maximize true 2>/dev/null || gunluk "uyarı: phoc auto-maximize ayarlanamadı"
-phoc -E "/usr/libexec/pardusm-kabuk-oturum --icinde"
+# Phosh'un phoc ayarı (cihaza özgü ekran ölçeği/yönü, XWayland kapalı) varsa aynısı
+AYAR=""
+for f in /etc/phosh/phoc.ini /usr/share/phosh/phoc.ini; do
+    if [ -f "$f" ]; then AYAR="$f"; break; fi
+done
+if [ -n "$AYAR" ]; then
+    gunluk "phoc ayarı: $AYAR"
+    phoc -C "$AYAR" -E "/usr/libexec/pardusm-kabuk-oturum --icinde"
+else
+    phoc -E "/usr/libexec/pardusm-kabuk-oturum --icinde"
+fi
 kod=$?
 gunluk "phoc kapandı (çıkış $kod)"
 [ "$kod" -eq 0 ] && kod=1

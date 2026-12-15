@@ -252,7 +252,7 @@ masaustu::Ortam test_ortami()
 {
     masaustu::Ortam o;
     o.diller = {"tr_TR", "tr"};
-    o.masaustleri = {"PardusM", "GNOME"};
+    o.masaustleri = {"X-PardusM", "GNOME"};
     o.calistirilabilir = [](const std::string &a) { return a != "/yok/program"; };
     return o;
 }
@@ -309,7 +309,7 @@ TEST(masaustu_gosterilmeyenler)
     DENETLE(!masaustu::coz(bas + "Type=Application\nHidden=true\n", "a", "a", o).has_value());
     DENETLE(!masaustu::coz(bas + "Type=Application\nOnlyShowIn=KDE;\n", "a", "a", o).has_value());
     DENETLE(masaustu::coz(bas + "Type=Application\nOnlyShowIn=KDE;GNOME;\n", "a", "a", o).has_value());
-    DENETLE(!masaustu::coz(bas + "Type=Application\nNotShowIn=PardusM;\n", "a", "a", o).has_value());
+    DENETLE(!masaustu::coz(bas + "Type=Application\nNotShowIn=X-PardusM;\n", "a", "a", o).has_value());
     DENETLE(!masaustu::coz(bas + "Type=Application\nTryExec=/yok/program\n", "a", "a", o).has_value());
     DENETLE(!masaustu::coz("[Desktop Entry]\nName=A\nType=Application\n", "a", "a", o).has_value());
 }

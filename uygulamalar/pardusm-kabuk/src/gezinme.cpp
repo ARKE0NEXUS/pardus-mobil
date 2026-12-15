@@ -89,6 +89,8 @@ void GezinmeCubugu::mouseReleaseEvent(QMouseEvent *olay)
 void GezinmeCubugu::birak()
 {
     using kabuk::hareket::Niyet;
+    if (!iz_)
+        return;
     const auto &liste = pencereler_->liste();
     int istenen = 0;
     const Niyet niyet = iz_->birak(width(), [&](int yon) {

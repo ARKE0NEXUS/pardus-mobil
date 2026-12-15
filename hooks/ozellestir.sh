@@ -1,6 +1,6 @@
 #!/bin/bash
 # Kök dosya sisteminin İÇİNDE (chroot) çalışır. build.sh şu değişkenleri verir:
-# KULLANICI PAROLA MAKINE_ADI DIL SAAT_DILIMI KLAVYE KOK_ETIKET CIHAZ
+# KULLANICI PAROLA MAKINE_ADI DIL SAAT_DILIMI KLAVYE KOK_ETIKET CIHAZ [KABUK]
 set -euo pipefail
 
 echo ">> Dil ve saat: $DIL / $SAAT_DILIMI"
@@ -57,14 +57,23 @@ EOF
 else
     echo "UYARI: phosh.service bulunamadı" >&2
 fi
-# Deneysel Pardus Mobil kabuğu (pardusm-kabuk.service): aynı kullanıcı; etkin DEĞİL,
-# Phosh ile çakışır, yalnızca elle (ya da QEMU denetiminde) başlatılır.
+# Deneysel Pardus Mobil kabuğu (pardusm-kabuk.service): aynı kullanıcı. Phosh ile çakışır;
+# varsayılan olarak etkin DEĞİL (uygulama ızgarasından "Pardus Mobil kabuğu" ile geçilir).
+# KABUK=1 (PARDUSM_KABUK=1 ile derleme): açılışta kabuk gelir, Phosh yedekte kalır.
 if [ -f /usr/lib/systemd/system/pardusm-kabuk.service ]; then
     mkdir -p /etc/systemd/system/pardusm-kabuk.service.d
     cat > /etc/systemd/system/pardusm-kabuk.service.d/kullanici.conf <<EOF
 [Service]
 User=$KULLANICI
 EOF
+    if [ "${KABUK:-0}" = 1 ]; then
+        echo ">> Açılış oturumu: Pardus Mobil kabuğu (Phosh yedekte)"
+        systemctl disable phosh.service 2>/dev/null || true
+        systemctl enable pardusm-kabuk.service
+    fi
+elif [ "${KABUK:-0}" = 1 ]; then
+    echo "HATA: KABUK=1 ama pardusm-kabuk kurulu değil" >&2
+    exit 1
 fi
 systemctl set-default graphical.target
 systemctl enable NetworkManager.service ModemManager.service 2>/dev/null || true

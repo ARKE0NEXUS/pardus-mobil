@@ -1,0 +1,14 @@
+#!/bin/sh
+# Phosh ile Pardus Mobil kabuğu arasında geçiş (deneysel); uygulama ızgaralarındaki
+# "Pardus Mobil kabuğu" ve "Phosh'a dön" girdileri çağırır. İki oturum aynı tty'yi
+# kullanır ve birbiriyle çakışır: biri başlayınca öteki kapanır. Polkit kuralı
+# (50-pardusm-kabuk.rules) etkin yerel oturumdaki sudo grubu üyelerine YALNIZCA bu iki
+# servisi başlatma izni verir.
+set -eu
+case "${1:-}" in
+    kabuk) hedef=pardusm-kabuk.service ;;
+    phosh) hedef=phosh.service ;;
+    *) echo "kullanım: $0 kabuk|phosh" >&2; exit 2 ;;
+esac
+# --no-block: geçişte çağıran oturum kapanacağından sonucu bekleme
+exec systemctl start --no-block "$hedef"

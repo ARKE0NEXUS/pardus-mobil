@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Pardus Mobil kabuğu
+GenericName=Deneysel kabuğa geç
+Comment=Pardus Mobil'in kendi kabuğuna geç (deneysel; Phosh'a ondan dönülür)
+Keywords=kabuk;shell;ana ekran;launcher;
+Icon=tr.org.pardus.mobil.Kabuk
+Exec=/usr/libexec/pardusm-kabuk-gec kabuk
+NotShowIn=X-PardusM;
+Categories=System;
+Terminal=false
+StartupNotify=false

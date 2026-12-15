@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Phosh'a dön
+GenericName=Phosh kabuğuna dön
+Comment=Deneysel Pardus Mobil kabuğundan Phosh'a dön
+Keywords=phosh;kabuk;shell;geri;
+Icon=tr.org.pardus.mobil.Kabuk
+Exec=/usr/libexec/pardusm-kabuk-gec phosh
+OnlyShowIn=X-PardusM;
+Categories=System;
+Terminal=false
+StartupNotify=false

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Pardus Mobil kabuğu: süperelips kutuda ana ekran ızgarası -->
+  <defs>
+    <linearGradient id="zemin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3E8A93"/>
+      <stop offset="1" stop-color="#12292C"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#zemin)" d="M64 6C17 6 6 17 6 64s11 58 58 58 58-11 58-58S111 6 64 6z"/>
+  <g fill="#EDF5F7">
+    <rect x="34" y="34" width="24" height="24" rx="8"/>
+    <rect x="70" y="34" width="24" height="24" rx="8" opacity="0.85"/>
+    <rect x="34" y="70" width="24" height="24" rx="8" opacity="0.85"/>
+    <rect x="70" y="70" width="24" height="24" rx="8" opacity="0.7"/>
+  </g>
+</svg>

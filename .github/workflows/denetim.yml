@@ -69,7 +69,7 @@ jobs:
             if [ -f "$f" ]; then xmllint --noout "$f"; echo "tamam: $f"; fi
           done
           for f in veri/*; do
-            case "$f" in *.desktop|*.policy|*.svg|*.service) continue ;; esac
+            case "$f" in *.desktop|*.policy|*.svg|*.service|*.rules) continue ;; esac
             if [ -f "$f" ]; then sh -n "$f"; echo "tamam: $f"; fi
           done
 
@@ -89,7 +89,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates g++ cmake make pkgconf \
-            gcc qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev clang-tidy binutils
+            gcc qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev clang-tidy binutils \
+            desktop-file-utils libxml2-utils
       - name: Derle (uyarılar hata sayılır)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
@@ -106,8 +107,12 @@ jobs:
           clang-tidy -p build --quiet --warnings-as-errors='*' \
             --checks='-*,bugprone-*,-bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,clang-analyzer-*,performance-*,-performance-enum-size' \
             src/*.cpp src/cekirdek/*.cpp
-      - name: Oturum betiği
-        run: sh -n veri/pardusm-kabuk-oturum
+      - name: Veri dosyaları (oturum, geçiş, .desktop, simge)
+        run: |
+          sh -n veri/pardusm-kabuk-oturum
+          sh -n veri/pardusm-kabuk-gec
+          for f in veri/*.desktop; do desktop-file-validate "$f"; echo "tamam: $f"; done
+          xmllint --noout veri/*.svg protokoller/*.xml
 
   uygulamalar-arm64:
     name: Uygulamalar arm64 (Pardus 25 chroot, internetsiz)
