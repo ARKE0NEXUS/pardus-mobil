@@ -148,20 +148,9 @@ bash "$KOK/scripts/indeks-guncelle.sh"
 DIZIN_INDEKS="$PARDUSM_VERI/indeks"
 TUM_PAKETLER="$DIZIN_INDEKS/tum.txt"
 
-ANAHTAR_DIZINI="$PARDUSM_VERI/anahtar"
-if [ ! -s "$ANAHTAR_DIZINI/pardus.gpg" ]; then
-    rm -rf "$ANAHTAR_DIZINI"; mkdir -p "$ANAHTAR_DIZINI"
-    # awk'ta "exit" kullanma: zcat SIGPIPE alır, pipefail betiği durdurur
-    YOL=$(zcat "$DIZIN_INDEKS/$SURUM-main.gz" | awk '/^Package: pardus-archive-keyring$/{f=1} f&&!y&&/^Filename: /{print $2; y=1}')
-    [ -n "$YOL" ] || { echo "HATA: pardus-archive-keyring depoda bulunamadı"; exit 1; }
-    curl -fsSL "$D_DEPO/$YOL" -o "$ANAHTAR_DIZINI/keyring.deb"
-    dpkg-deb -x "$ANAHTAR_DIZINI/keyring.deb" "$ANAHTAR_DIZINI/x"
-    # Tüm anahtarları tek bir dosyada birleştir
-    find "$ANAHTAR_DIZINI/x" -name '*.gpg' -type f -exec cat {} + > "$ANAHTAR_DIZINI/pardus.gpg"
-    [ -s "$ANAHTAR_DIZINI/pardus.gpg" ] || { echo "HATA: anahtar paketinde .gpg yok"; exit 1; }
-fi
+PARDUS_ANAHTAR=$(bash "$KOK/scripts/pardus-anahtar.sh")
 # Derlemede güvenilen anahtarlar: Pardus + Pardus Mobil deposu
-cat "$ANAHTAR_DIZINI/pardus.gpg" "$PM_ANAHTAR" > "$IS/anahtarlar.gpg"
+cat "$PARDUS_ANAHTAR" "$PM_ANAHTAR" > "$IS/anahtarlar.gpg"
 
 liste_oku() { grep -hvE '^\s*(#|$)' "$@" | awk '{print $1}'; }
 mapfile -t PAKETLER < <(

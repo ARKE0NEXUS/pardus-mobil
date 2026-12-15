@@ -21,23 +21,26 @@ on:
 
 jobs:
   merkez:
-    name: Pardus Mobil Merkezi arm64
+    name: Pardus Mobil Merkezi arm64 (Pardus 25 chroot, internetsiz crate)
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v5
       - name: Araçlar
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev file
-          command -v cargo || sudo apt-get install -y cargo
-      - name: Derle ve paketle
+          sudo apt-get install -y --no-install-recommends mmdebstrap curl ca-certificates dpkg-dev file
+      - name: Pardus 25 chroot'unda derle ve paketle
         run: |
-          (cd uygulamalar/pardusm-merkez && cargo build --release --locked)
-          bash scripts/uygulama-paketle.sh pardusm-merkez uygulamalar/pardusm-merkez/target/release/pardusm-merkez merkez
+          sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
+          sudo -E bash scripts/uygulama-chroot-derle.sh pardusm-merkez merkez
+          sudo chown -R "$(id -un):" merkez
+          dpkg-deb -I merkez/*.deb | sed -n '/Package:/,$p'
       - uses: actions/upload-artifact@v5
         with:
           name: merkez-deb
-          path: merkez/*.deb
+          path: |
+            merkez/*.deb
+            merkez/*.Cargo.lock
           retention-days: 3
 
   imaj:
