@@ -78,3 +78,21 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] Kullanıcı kılavuzu ve SSS (`docs/KULLANICI.md`)
 - [ ] Disk şifreleme (LUKS)
 - [ ] E-posta (geary) disk yeri açılınca varsayılana alınacak
+
+## Çalışma planı (2026-12-15)
+Sırayla; her madde test edilip ayrı commit'lenir. Derlemeler GitHub'ın arm64
+sunucusunda yapılır (yerel diskte yer az).
+1. [ ] sdm845 ilk imajı (İmaj iş akışı, `cihaz=sdm845`): rootfs + model başına boot.img + SHA256SUMS
+2. [ ] QEMU denetimini sağlamlaştırma: `qemu-guest-agent` ile misafirde komut çalıştırma;
+       kilit açılışı ekran parlaklığından değil logind `LockedHint`'ten doğrulanır;
+       kilit açılmazsa ekranlar yanlış adla kaydedilmez (son çalışmada `03_Uygulamalar.png`
+       aslında PIN ekranıydı)
+3. [ ] Hoş Geldin penceresinin ve zorunlu parola akışının QEMU'da sınanması
+       (parola değişince `parola=degisti`, rakamlı PIN kabulü)
+4. [ ] Pardus Mobil Merkezi'nin Pardus 25 chroot'unda, Pardus'un Rust paketleriyle
+       (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7) internetsiz derlenmesi
+5. [ ] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
+6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, `qemu-test.sh --sifreli`
+7. [ ] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması
+8. [ ] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması
+9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)
