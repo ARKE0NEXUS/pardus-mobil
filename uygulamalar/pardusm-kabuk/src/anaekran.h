@@ -70,6 +70,7 @@ private:
     void ac_kimlikle(const char *parca);
     void bildir(const QString &metin);
     void durum_satiri();
+    void uyarla();
 
     Pencereler *pencereler_ = nullptr;
     QVBoxLayout *dikey_ = nullptr;
@@ -89,4 +90,7 @@ private:
     QTimer yenile_, saat_zamani_, bildirim_zamani_;
     bool katmanli_ = false;
     bool ilk_gosterim_ = true;
+    // Uyarlanır düzen: telefon / tablet / akıllı tahta
+    double olcek_ = 1.0;
+    int sutun_ = 4;
 };

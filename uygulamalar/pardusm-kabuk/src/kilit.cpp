@@ -468,6 +468,14 @@ void KilitEkrani::keyPressEvent(QKeyEvent *olay)
 void KilitEkrani::resizeEvent(QResizeEvent *olay)
 {
     QWidget::resizeEvent(olay);
+    // Tablet ve akıllı tahtada tuşlar ve saat büyür
+    const int kisa = std::min(width(), height());
+    const int cap = kisa >= 900 ? 104 : (kisa >= 600 ? 90 : 76);
+    for (TusDugmesi *t : tus_takimi_->findChildren<TusDugmesi *>())
+        t->boyutla(cap);
+    QFont fs = saat_->font();
+    fs.setPixelSize(kisa >= 900 ? 112 : (kisa >= 600 ? 92 : 76));
+    saat_->setFont(fs);
     if (auto *d = qobject_cast<QVBoxLayout *>(layout()))
         d->setContentsMargins(24, std::max(40, height() * 11 / 100), 24, std::max(24, height() * 4 / 100));
 }

@@ -2,6 +2,7 @@
 # QEMU imajı derlendikten sonraki denetimleri sırayla çalıştırır:
 #   1. qemu-ekran.sh      tek açılışta gerçek Phosh ekran görüntüleri + seri günlük
 #   2. qemu-test.sh       o günlükten açılış, Phosh, dil, güvenlik duvarı ... denetimi
+#   2b. qemu-tahta.sh     kabuğun akıllı tahta / tablet (1920x1080 yatay) düzeni
 #   3. turkce-denetle.sh  imajdaki Türkçe yerelleştirme
 # Her adımın çıktısı /srv/pardusm/cikti/qemu/denetim-<adım>.log dosyasına da yazılır.
 # Kullanım: sudo ./scripts/derleme-sonrasi.sh [--ekransiz]
@@ -29,6 +30,8 @@ else
     # Tek açılış: ekran görüntüleri alınırken seri günlük kaydedilir, test onu değerlendirir
     adim ekran bash "$KOK/scripts/qemu-ekran.sh"
     adim qemu-test bash "$KOK/scripts/qemu-test.sh" --degerlendir "$CIKTI/test-seri.log"
+    # Aynı kabuk büyük yatay dokunmatik ekranda (akıllı tahta / tablet): ayrı, kısa açılış
+    adim tahta bash "$KOK/scripts/qemu-tahta.sh"
     # Ekranlar videoda kullanılır: sahibini sudo'yu çağıran kullanıcı yap
     [ -n "${SUDO_UID:-}" ] && chown -R "$SUDO_UID:$SUDO_GID" "$KOK/tanitim/ekranlar" 2>/dev/null
 fi

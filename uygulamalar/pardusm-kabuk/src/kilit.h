@@ -27,6 +27,12 @@ class TusDugmesi : public QAbstractButton
 public:
     TusDugmesi(const QString &metin, const char *cizim, int cap, QWidget *ebeveyn = nullptr);
     QSize sizeHint() const override { return {cap_, cap_}; }
+    void boyutla(int c)
+    {
+        cap_ = c;
+        setFixedSize(c, c);
+        update();
+    }
 
 protected:
     void paintEvent(QPaintEvent *) override;

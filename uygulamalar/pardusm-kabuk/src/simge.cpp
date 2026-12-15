@@ -68,12 +68,13 @@ SimgeDugmesi::SimgeDugmesi(kabuk::masaustu::Uygulama u, QWidget *ebeveyn)
 
 QSize SimgeDugmesi::sizeHint() const
 {
-    return {86, 104};
+    return {qRound(86 * o_), qRound(104 * o_)};
 }
 
 QRectF SimgeDugmesi::kutu() const
 {
-    return {(width() - KUTU) / 2.0, 8.0, double(KUTU), double(KUTU)};
+    const double k = KUTU * o_;
+    return {(width() - k) / 2.0, 8.0 * o_, k, k};
 }
 
 void SimgeDugmesi::giris(int gecikme_ms)
@@ -142,12 +143,13 @@ void SimgeDugmesi::icerik(QPainter &p, const QRectF &k, qreal dpr) const
 
 QPixmap SimgeDugmesi::yuz(qreal dpr) const
 {
-    QPixmap px(QSize(KUTU, KUTU) * dpr);
+    const double kenar = KUTU * o_;
+    QPixmap px((QSizeF(kenar, kenar) * dpr).toSize());
     px.setDevicePixelRatio(dpr);
     px.fill(Qt::transparent);
     QPainter p(&px);
     p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform | QPainter::TextAntialiasing);
-    const QRectF k(0, 0, KUTU, KUTU);
+    const QRectF k(0, 0, kenar, kenar);
     QLinearGradient g(k.topLeft(), k.bottomLeft());
     if (tur_ == Tur::Renkli) {
         // Buzlu cam: kendi renkleri olan simgeler için nötr zemin
@@ -176,14 +178,15 @@ QPixmap SimgeDugmesi::onbellek(qreal dpr) const
 {
     if (!onbellek_.isNull() && onbellek_dpr_ == dpr)
         return onbellek_;
-    const int boy = KUTU + 2 * PAY;
-    QPixmap px(QSize(boy, boy) * dpr);
+    const double kenar = KUTU * o_, pay = PAY * o_;
+    const double boy = kenar + 2 * pay;
+    QPixmap px((QSizeF(boy, boy) * dpr).toSize());
     px.setDevicePixelRatio(dpr);
     px.fill(Qt::transparent);
     QPainter p(&px);
     p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    cizim::golge(p, QRectF(PAY, PAY, KUTU, KUTU));
-    p.drawPixmap(QPointF(PAY, PAY), yuz(dpr));
+    cizim::golge(p, QRectF(pay, pay, kenar, kenar), 4.0 * o_);
+    p.drawPixmap(QPointF(pay, pay), yuz(dpr));
     onbellek_ = px;
     onbellek_dpr_ = dpr;
     return px;
@@ -203,7 +206,7 @@ void SimgeDugmesi::paintEvent(QPaintEvent *)
     p.translate(m);
     p.scale(s, s);
     p.translate(-m);
-    p.drawPixmap(QPointF(k.left() - PAY, k.top() - PAY), onbellek(dpr));
+    p.drawPixmap(QPointF(k.left() - PAY * o_, k.top() - PAY * o_), onbellek(dpr));
     if (isDown()) {  // basılıyken hafif aydınlanma
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(255, 255, 255, 34));
@@ -218,13 +221,24 @@ void SimgeDugmesi::paintEvent(QPaintEvent *)
 
     // Ad: okunaklı olsun diye ince gölgeli
     QFont f = font();
-    f.setPixelSize(13);
+    f.setPixelSize(qRound(13 * o_));
     f.setWeight(QFont::Medium);
     p.setFont(f);
     const QString ad = QFontMetricsF(f).elidedText(ad_, Qt::ElideRight, width() - 4);
-    const QRectF yazi(0, k.bottom() + 9, width(), 20);
+    const QRectF yazi(0, k.bottom() + 9 * o_, width(), 20 * o_);
     p.setPen(QColor(0, 0, 0, 120));
     p.drawText(yazi.translated(0, 1), Qt::AlignHCenter | Qt::AlignTop, ad);
     p.setPen(cizim::YAZI);
     p.drawText(yazi, Qt::AlignHCenter | Qt::AlignTop, ad);
+}
+
+void SimgeDugmesi::olcekle(double o)
+{
+    if (qFuzzyCompare(o, o_))
+        return;
+    o_ = o;
+    onbellek_ = QPixmap();  // yeni boyda yeniden çizilir
+    setFixedSize(sizeHint());
+    updateGeometry();
+    update();
 }

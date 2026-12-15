@@ -17,8 +17,8 @@ class SimgeDugmesi : public QAbstractButton
     Q_OBJECT
 
 public:
-    static constexpr int KUTU = 60;  // kutu kenarı (mantıksal px)
-    static constexpr int PAY = 12;   // önbellek resminde gölge payı
+    static constexpr int KUTU = 60;  // telefonda kutu kenarı (mantıksal px); ölçekle büyür
+    static constexpr int PAY = 12;   // önbellek resminde gölge payı (ölçekle büyür)
 
     explicit SimgeDugmesi(kabuk::masaustu::Uygulama u, QWidget *ebeveyn = nullptr);
 
@@ -27,10 +27,13 @@ public:
     QSize sizeHint() const override;
     // Kutunun düğme içindeki yeri
     QRectF kutu() const;
-    // Kutunun gölgesiz çizimi (açılış geçişinde kullanılır), KUTU × KUTU
+    // Kutunun gölgesiz çizimi (açılış geçişinde kullanılır), kutu boyunda
     QPixmap yuz(qreal dpr) const;
     // İlk açılışta, gecikmeden sonra küçükten büyüyerek ve belirerek gelir
     void giris(int gecikme_ms);
+    // Ekran boyutuna göre ölçek: telefon 1, tablet 1.25, akıllı tahta 1.5
+    void olcekle(double o);
+    double olcek() const { return o_; }
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -51,6 +54,7 @@ private:
     QIcon simge_;
     mutable QPixmap onbellek_;
     mutable qreal onbellek_dpr_ = 0;
+    double o_ = 1.0;
 
     kabuk::Yay yay_;
     kabuk::Yay yumusak_{220.0, 1.0};

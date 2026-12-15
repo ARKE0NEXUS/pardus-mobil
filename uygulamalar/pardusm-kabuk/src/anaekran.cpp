@@ -117,7 +117,8 @@ void AcilisKatmani::paintEvent(QPaintEvent *)
     p.setBrush(g);
     p.drawRoundedRect(r, yaricap, yaricap);
     // Simge ortada büyüyerek kalır, sonra silikleşir
-    const double boy = SimgeDugmesi::KUTU * (1.0 + 0.6 * std::clamp(t, 0.0, 1.2));
+    const double taban = yuz_.isNull() ? SimgeDugmesi::KUTU : yuz_.width() / yuz_.devicePixelRatio();
+    const double boy = taban * (1.0 + 0.6 * std::clamp(t, 0.0, 1.2));
     p.setOpacity(p.opacity() * std::clamp(1.0 - 0.5 * t, 0.0, 1.0));
     p.drawPixmap(QRectF(r.center().x() - boy / 2, r.center().y() - boy / 2, boy, boy), yuz_, QRectF(yuz_.rect()));
 }
@@ -192,7 +193,10 @@ AnaEkran::AnaEkran(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn),
     });
     auto *satir = new QHBoxLayout;
     satir->setContentsMargins(24, 0, 24, 0);
-    satir->addWidget(arama_);
+    // Geniş ekranda arama kutusu ortada ve sınırlı genişlikte kalır
+    satir->addStretch(1);
+    satir->addWidget(arama_, 12);
+    satir->addStretch(1);
     dikey_->addLayout(satir);
     dikey_->addSpacing(18);
 
@@ -211,8 +215,8 @@ AnaEkran::AnaEkran(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn),
     duzen_->setHorizontalSpacing(0);
     duzen_->setVerticalSpacing(10);
     duzen_->setAlignment(Qt::AlignTop);
-    for (int c = 0; c < 4; ++c)
-        duzen_->setColumnStretch(c, 1);
+    for (int c = 0; c < 10; ++c)  // uyarla() sütun sayısına göre yeniden ayarlar
+        duzen_->setColumnStretch(c, c < 4 ? 1 : 0);
     kaydirma_->setWidget(izgara_);
     QScroller::grabGesture(kaydirma_->viewport(), QScroller::TouchGesture);
     QScrollerProperties ozellik = QScroller::scroller(kaydirma_->viewport())->scrollerProperties();
@@ -276,6 +280,7 @@ void AnaEkran::yukle(bool canlandir)
     simgeler_.clear();
     for (auto &u : liste) {
         auto *s = new SimgeDugmesi(std::move(u), izgara_);
+        s->olcekle(olcek_);
         connect(s, &QAbstractButton::clicked, this, [this, s] { ac(s); });
         simgeler_.push_back(s);
     }
@@ -296,7 +301,7 @@ void AnaEkran::yerlestir()
     int n = 0;
     for (SimgeDugmesi *s : simgeler_) {
         if (kabuk::metin::eslesir(q, s->uygulama().arama_alanlari())) {
-            duzen_->addWidget(s, n / 4, n % 4, Qt::AlignHCenter | Qt::AlignTop);
+            duzen_->addWidget(s, n / sutun_, n % sutun_, Qt::AlignHCenter | Qt::AlignTop);
             s->show();
             ++n;
         } else {
@@ -413,6 +418,10 @@ void AnaEkran::durum_satiri()
                .arg(width())
                .arg(height())
                .arg(konum, kimlik));
+    const QString duzen = olcek_ >= 1.5  ? QStringLiteral("akıllı-tahta")
+                          : olcek_ > 1.0 ? QStringLiteral("tablet")
+                                         : QStringLiteral("telefon");
+    gunluk(QStringLiteral("PARDUSM-KABUK düzen: %1 sütun=%2 simge-ölçeği=%3").arg(duzen).arg(sutun_).arg(olcek_));
 }
 
 void AnaEkran::paintEvent(QPaintEvent *)
@@ -452,6 +461,7 @@ void AnaEkran::resizeEvent(QResizeEvent *olay)
     QWidget::resizeEvent(olay);
     // Saatin üst boşluğu ekran yüksekliğiyle orantılı (prototipte 844'te ≈ 110)
     dikey_->setContentsMargins(0, std::max(48, height() * 13 / 100), 0, 0);
+    uyarla();
     if (acilis_->isVisible())
         acilis_->setGeometry(rect());
     if (bildirim_->isVisible())
@@ -502,4 +512,32 @@ bool AnaEkran::eventFilter(QObject *nesne, QEvent *olay)
         }
     }
     return QWidget::eventFilter(nesne, olay);
+}
+
+void AnaEkran::uyarla()
+{
+    // Aynı kabuk telefonda, tablette ve akıllı tahtada: ölçek ekranın kısa kenarına göre,
+    // sütun sayısı sığdığı kadar (4–10); geniş ekranda içerik ortada kalır.
+    const int kisa = std::min(width(), height());
+    const double o = kisa >= 900 ? 1.5 : (kisa >= 600 ? 1.25 : 1.0);
+    const int icerik = std::min(width() - 28, static_cast<int>(1100 * o));
+    const int sutun = std::clamp(static_cast<int>(icerik / (96 * o)), 4, 10);
+    const int yan = std::max(14, (width() - icerik) / 2);
+    duzen_->setContentsMargins(yan, 4, yan, static_cast<int>(48 * o));
+    arama_->setMaximumWidth(static_cast<int>(560 * o));
+    QFont fs = saat_->font();
+    fs.setPixelSize(qRound(76 * o));
+    saat_->setFont(fs);
+    QFont ft = tarih_->font();
+    ft.setPixelSize(qRound(17 * o));
+    tarih_->setFont(ft);
+    if (qFuzzyCompare(o, olcek_) && sutun == sutun_)
+        return;
+    olcek_ = o;
+    sutun_ = sutun;
+    for (int c = 0; c < 10; ++c)
+        duzen_->setColumnStretch(c, c < sutun_ ? 1 : 0);
+    for (SimgeDugmesi *s : simgeler_)
+        s->olcekle(olcek_);
+    yerlestir();
 }
