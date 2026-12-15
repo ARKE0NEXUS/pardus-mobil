@@ -20,8 +20,8 @@ bölüm harfi). Kabuğun ayrıntısı: [`KABUK-TASARIM.md`](KABUK-TASARIM.md).
 │ 3. PARDUS MOBİL TEMEL (S) Debian 13 / Pardus 25 · systemd · imaj tabanlı salt okunur kök  │
 │                           A/B · dm-verity · şifreli veri · PipeWire · NetworkManager ...  │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
-│ 2. MOBİL ÇEKİRDEK (MÇ)    Linux: güç yönetimi · modem · ekran/dokunmatik · ses · kamera   │
-│                           sensör · Wi-Fi/BT · GNSS · güvenlik     (A: ana hat / B: Halium) │
+│ 2. MOBİL ÇEKİRDEK (MÇ)    Ana hat (mainline) Linux 6.x+: güç · modem · DRM/KMS · Mesa GPU  │
+│                           ses (q6dsp) · kamera (libcamera SoftISP) · sensör · güvenlik     │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │ 1. CİHAZ KATMANI (CK)     her cihaza ayrı: aygıt ağacı · panel · dokunmatik · ses UCM      │
 │                           kamera ayarı · modem ayarı · firmware politikası · açılış        │
@@ -39,7 +39,7 @@ bir uygulama ya da kabuk değişikliği bütün cihazlara tek seferde gider.
 |---|---|---|---|
 | systemd | açılış (init), servis yönetimi, oturum (logind), günlük (journald), zamanlayıcılar | `init` + `servicemanager` | kalır; yeni özellikleri kullanılır (aşağıda) |
 | Wayland | ekran protokolü: pencereler, girdi, çizim | SurfaceFlinger + InputFlinger | kalır; compositor `pardusm-compositor` |
-| D-Bus | servisler arası mesajlaşma | Binder | kalır; Halium'da Binder köprüsüyle |
+| D-Bus | servisler arası mesajlaşma | Binder | kalır |
 | PipeWire | ses ve görüntü akışları | AudioFlinger + CameraService | kalır |
 
 systemd ile Wayland birbirinin yerine geçmez; ikisi farklı katmanlardadır ve birlikte çalışır.
@@ -55,7 +55,7 @@ Cihaz tanımı (hedef biçim; bugün `cihaz.conf` + `sdm845.conf` model tablosu)
 
 | Alan | Örnek (OnePlus 6) | Kullanan |
 |---|---|---|
-| kimlik | `oneplus-enchilada`, aile `sdm845`, katman A | her yer |
+| kimlik | `oneplus-enchilada`, aile `sdm845` (ana hat) | her yer |
 | çekirdek | paket `linux-image-*-pardusm-sdm845`, ek `config/cekirdek/sdm845.ek` | MÇ, açılış |
 | aygıt ağacı | `qcom/sdm845-oneplus-enchilada.dtb` | açılış |
 | açılış | boot.img v0 (DTB ekli, `sdm845.conf`), sayfa 4096, taban/ofsetler, cmdline, A/B, `qbootctl` | `pardusm-bootimg`, `telefona-yaz.sh` |
@@ -69,37 +69,35 @@ Cihaz tanımı (hedef biçim; bugün `cihaz.conf` + `sdm845.conf` model tablosu)
 | sensörler | ivme ekseni dönüşümü, yakınlık eşiği, ışık ölçeği | iio-sensor-proxy |
 | bilinen sorunlar | kamera yok, parmak izi yok … (kullanıcıya dürüst liste) | Merkez, belgeler |
 
-Cihaz katmanının ürettiği her şey (boot.img, UCM, hwdb kuralları, quirk dosyaları) bu
-tanımdan **otomatik** üretilir; elle tutulan dosya en aza iner. B katmanında (Halium)
-aynı tanım Android çekirdek deposunu, Halium yapılandırma ekini ve bölüm düzenini de taşır.
+Cihaz katmanının ürettiği her şey (`boot.img`/U-Boot/UEFI parametreleri, UCM2, `hwdb` kuralları,
+termal ve quirk dosyaları) bu tanımdan **otomatik** üretilir; elle tutulan dosya en aza iner.
 
-## 2. Mobil çekirdek (MÇ)
+## 2. Mobil çekirdek (MÇ) — yalnızca ana hat (mainline) Linux
 
-İki yol, tek arayüz:
+Pardus Mobil yalnızca **ana hat Linux 6.x+ LTS** çekirdeği ve özgür sürücü yığınıyla çalışır
+(karar `H1.04`, 2026-12-15; Halium kapsam dışıdır). Tek bir SoC ailesi çekirdeği + aygıt ağacı
+(`.dtb`) onlarca telefon ve tableti destekler. Kendi derlememiz: `scripts/cekirdek-derle.sh`
+(Pardus 25 araç zinciri, kaynak doğrulamalı, `dtbs_check` temiz).
 
-- **A, ana hat:** Linux 6.x + aile yamaları (sdm845-mainline vb.), özgür sürücüler. Kendi
-  derlememiz: `scripts/cekirdek-derle.sh` (Pardus 25 araç zinciri, kaynak doğrulamalı).
-- **B, Halium:** cihazın kendi Android çekirdeği + Halium yapılandırması; üretici
-  sürücüleri Android sistem kabında, `libhybris` köprüsüyle.
+Alt sistemler ve üst katman arayüzleri:
 
-Alt sistemler ve hedefler (iki yolda da üst katmana aynı arayüz):
-
-| Alt sistem | Ana hat (A) | Halium (B) | Üst katmana arayüz |
-|---|---|---|---|
-| Güç yönetimi | cpuidle, cpufreq/EAS, devfreq, termal, s2idle, uyanma kaynakları | Android çekirdeğinin kendi düzeni | logind, power-profiles-daemon, upower |
-| Pil ve şarj | qcom fuel gauge / charger sürücüleri | Android `healthd` → köprü | UPower |
-| Modem ve mobil veri | QRTR, QMI, rmnet, IPA | RIL → `ofono-binder` | ModemManager (Halium'da ofono2mm) |
-| Ekran | DRM/KMS, MIPI-DSI panel sürücüleri | hwcomposer + gralloc | Wayland (compositor) |
-| GPU | freedreno/turnip (Mesa) | Adreno/Mali üretici sürücüsü | EGL/GLES, Vulkan |
-| Dokunmatik | input, i2c-hid, üretici sürücüleri | Android çekirdeğinde | libinput → compositor |
-| Ses ve mikrofon | ASoC, q6dsp, ALSA UCM | AudioHAL | PipeWire |
-| Kamera | V4L2, CAMSS, libcamera | CameraHAL → gst-droid | PipeWire / libcamera |
-| Sensörler | IIO | sensor HAL → sensorfw | iio-sensor-proxy |
-| Wi-Fi / Bluetooth | ath10k/ath11k, hci_qca | çekirdek sürücüsü ya da HAL | NetworkManager, BlueZ |
-| Konum | QMI LOC | GNSS HAL | geoclue |
-| Titreşim / LED | input FF, leds | HAL | feedbackd |
-| Bellek | zram, MGLRU, PSI | aynı seçenekler (çekirdek izin verirse) | systemd-oomd |
-| Güvenlik | lockdown, Landlock, AppArmor, KSPP sertleştirme | çekirdek yaşına göre | sistem politikaları |
+| Alt sistem | Ana hat Linux sürücü yığını | Üst katmana arayüz |
+|---|---|---|
+| Güç yönetimi | `RPMh`/PSCI, `cpuidle`, `cpufreq`/EAS, `devfreq`, `interconnect`, termal, `s2idle` | `logind`, `power-profiles-daemon`, `upower` |
+| Pil ve şarj | `qcom` fuel gauge / charger sürücüleri, sysfs `%80` şarj kesme | `UPower` |
+| Modem ve mobil veri | `QRTR`, `QMI`, `rmnet`, `IPA`, `rmtfs`, `tqftpserv` | `ModemManager` + `clatd` (464XLAT) |
+| Ekran | DRM/KMS, MIPI-DSI panel sürücüleri, `backlight`, VRR | Wayland (`pardusm-compositor`) |
+| GPU | Tam özgür Mesa: `freedreno`/`turnip`, `panfrost`/`panthor`, `etnaviv`, `intel`/`amdgpu` | OpenGL ES 3.2, Vulkan 1.3 (`dma-buf`) |
+| Dokunmatik | `input`, `i2c-hid`, ana hat dokunmatik sürücüleri | `libinput` → compositor |
+| Ses ve mikrofon | `ASoC`, `q6dsp`/`q6voice`/`AudioReach`, `ALSA UCM2` | `PipeWire` + `WirePlumber` |
+| Kamera | `V4L2`, `CAMSS`/`CCI`, ana hat sensör sürücüleri + `libcamera` `SoftISP` | `PipeWire` / `libcamera` |
+| Video hızlandırma | `V4L2` stateful/stateless (`qcom-venus`/`qcom-iris`/`hantro`) | `GStreamer` / `FFmpeg` / `dma-buf` |
+| Sensörler | `IIO` (`qcom-ssc` / I2C) | `iio-sensor-proxy` |
+| Wi-Fi / Bluetooth | `ath10k`/`ath11k`/`wcn36xx`, `hci_qca` (`droid-juicer`/`linux-firmware`) | `NetworkManager`, `BlueZ` |
+| Konum | `QMI LOC` / çekirdek `gnss` alt sistemi | `geoclue` |
+| Titreşim / LED | `input-ff`, `leds` | `feedbackd` |
+| Bellek ve depolama | `zram`, `MGLRU`, `PSI`, F2FS/ext4, `fscrypt` v2 | `systemd-oomd`, BFU/AFU |
+| Güvenlik | `lockdown`, `Landlock`, `AppArmor`, `dm-verity`, ARM64 `PAC`/`BTI`, `KSPP` | sistem politikaları |
 
 ## 3. Pardus Mobil Temel (S) — Debian 13 / Pardus 25 tabanı
 
@@ -134,7 +132,7 @@ görür (cihaz farkını bilmez).
 | Wi-Fi | NetworkManager + `wpa_supplicant`/`iwd`, WPA3, sıcak nokta, captive portal penceresi | hızlı ayarlar, yalıtılmış giriş |
 | Bluetooth ve paylaşım | BlueZ + PipeWire (A2DP/HFP/LC3), OBEX, yerel hızlı paylaşım (mDNS/HTTPS) | hızlı ayarlar, paylaşım menüsü |
 | Ses odağı | WirePlumber mobil politika kuralları (arama/navigasyon/medya önceliği, akış sesleri) | ses göstergesi, ses çıkışı seçici |
-| Kamera ve ortam | `libcamera` (A) / `gst-droid` (B) + PipeWire + ortam dizinleyici + Çöp Kutusu | kamera kısayolu, galeri, belge/QR tarama |
+| Kamera ve ortam | `libcamera` (`SoftISP`) + PipeWire + ortam dizinleyici + Çöp Kutusu | kamera kısayolu, galeri, belge/QR tarama |
 | Konum | `geoclue` + portal izni (kesin/yaklaşık, tek seferlik) | konum göstergesi |
 | Bildirim | `org.freedesktop.Notifications` (kabuk sunucusu; kanallar, 24 saat geçmiş) | çekmece, kilit ekranı, odaklanma kipleri |
 | **Pardus Mağaza** | Flatpak + imzalı Pardus Mobil deposu, yaş/okul profilleri, güvenlik iptal listesi | mağaza uygulaması, güncelleme bildirimi |
@@ -160,11 +158,10 @@ GNOME mobil uygulamaları (Telefon, Mesajlar, Kişiler, Web, Harita …), kendi 
 
 ## Neyi daha iyi yapıyoruz (özgün yanlar)
 
-1. **Tek ikili, çok cihaz:** 3-6. katmanlar her cihazda aynı; cihaz farkı tek tanım dosyasında.
-2. **İki donanım yolu tek arayüzde:** ana hat (en güvenli) ve Halium (en geniş) aynı üst katmanı
-   paylaşır; kullanıcı hangisinde olduğunu bilmez.
+1. **Tek ikili, çok cihaz:** 3-6. katmanlar her cihazda aynı; cihaz farkı tek `cihaz.yaml` tanımında, çekirdek SoC ailesi başına tek.
+2. **Yalnızca ana hat Linux ve özgür sürücüler:** Eski Android çekirdekleri, `libhybris` ve kapalı blob köprüleri yok; güncel 6.x+ LTS çekirdek, tam güvenlik yamaları ve yukarı akışla sürdürülebilir ömür.
 3. **Her şey kaynaktan ve denetlenebilir:** Pardus 25 araç zinciri, internetsiz chroot derleme,
-   imza + SHA256 zinciri, GPL kaynak düzeni (Halium'da bile: kaynağı olmayan ikili dağıtılmaz).
+   imza + SHA256 zinciri, eksiksiz GPL kaynak düzeni.
 4. **Bozulmayan sistem:** salt okunur imzalı kök, A/B, sağlık denetimi, otomatik geri dönüş.
 5. **Özgün kabuk:** QML'siz, ayrı süreçli, çökmede kilitli dönen kilit ekranı, yay fizikli
    hareketler, akıllı tahtaya kadar uyarlanan düzen, Türkçe arama.

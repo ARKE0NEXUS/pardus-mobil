@@ -14,7 +14,7 @@ Simgeler: ✅ çalışıyor · ⚠️ kısmen / ek ayarla · ❌ çalışmıyor 
 | OnePlus 6 (enchilada) | sdm845 | `sudo ./build.sh sdm845` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
 | OnePlus 6T (fajita) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
 | Poco F1 (beryllium) | sdm845 | 〃 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj derleniyor; telefonda denenmedi |
-| Xiaomi Redmi Note 9S/9 Pro (miatoll) | halium | İmaj iş akışı `cihaz=halium-miatoll` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | İmaj henüz derlenmiyor (flatpak kurulum hatası, 13 kaynak paketi eksik); Halium donduruldu: `docs/KADEME4-HALIUM.md`, `docs/ANA-PLAN.md` H |
+| Xiaomi Redmi Note 9S/9 Pro (miatoll) | sm7125 (ana hat adayı) | — | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | Halium denemesi kapsam dışı bırakıldı (`H1.04`); ana hat `sm7125` portu olarak izleniyor (`ANA-PLAN.md` `A2.29`) |
 
 Destek düzeyleri:
 - **Deneysel:** imaj derleniyor, cihaz açılıyor ve Phosh görünüyor.
@@ -90,5 +90,7 @@ olarak ekleyin. Bilinen sorunlar `cihazlar/<aile>/KURULUM.md` içindeki
 
 ## Yeni cihaz ekleme
 
-- Ana hat çekirdeği olan aileler: `cihazlar/android-sablon/YENI_CIHAZ.md`
-- Yalnızca Android çekirdeği olan telefonlar: Halium yolu, `docs/KADEME4-HALIUM.md`
+Pardus Mobil yalnızca **ana hat (mainline) Linux** çekirdeğini destekler (karar `H1.04`).
+
+- Ana hat çekirdekli telefon ve tablet aileleri: `cihazlar/android-sablon/YENI_CIHAZ.md` ve `docs/ANA-PLAN.md` `A3` / `DR5.9` (8 aşamalı Mainline Bringup hattı)
+- `amd64` UEFI akıllı tahta ve tabletler: `docs/ANA-PLAN.md` `A2.27` ve `T` bölümü

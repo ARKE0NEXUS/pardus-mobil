@@ -32,30 +32,16 @@ Kendi paketlerimiz için ayrı bir apt deposu; Pardus deposunun ÜSTÜNE eklenir
 - [x] Tanı aracı `pardusm-tani` + test süreci: `docs/CIHAZLAR.md`
 - [ ] Gerçek telefonda deneme: arama/SMS/mobil veri/Wi-Fi
 
-## Kademe 4 - Geniş Android uyumu (Halium)
-"Bütün Android'ler" tek imajla mümkün değil: her telefonun çekirdeği ve
-sürücüleri farklı, bazı üreticiler (ör. Huawei, bazı Samsung'lar) önyükleyici
-kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
-(Ubuntu Touch ve Droidian böyle çalışır):
-- Telefonun kendi Android çekirdeği ve üretici sürücüleri (kamera, modem, GPU)
-  bir kapsayıcıda çalışır; Pardus bunları libhybris ile kullanır.
-- Project Treble destekli (Android 9 ve sonrası ile çıkmış) telefonların
-  çoğunda tek bir "genel sistem imajı" (GSI benzeri) çalışabilir.
-- [x] Tasarım: `docs/KADEME4-HALIUM.md` (Droidian trixie yığını, 61 paket, uyumsuzluklar)
-- [x] Kapanış hesabı: `scripts/halium-kapanis.py`
-- [x] Ses uyumu: `pardusm-temel` PipeWire veya PulseAudio kabul ediyor
-- [x] `dis-paket-al.sh` doğrulanmamış parmak izli kaynakları reddediyor
-- [x] Droidian anahtar parmak izi doğrulandı (GitHub + InRelease; 2027-01-06'da sona eriyor)
-- [~] Halium paketlerini Pardus Mobil deposuna alma: `miatoll` kapanışı (67 paket) CI 49542987770'de
-      depoya alındı; 13 kaynak paketi (libhybris, libgbinder, ofono, gst-droid …) Droidian'da
-      bozuk/eksik (sağlama tutmuyor ya da Sources'ta
-      yok) → `eksik-kaynaklar.txt`, GPL gereği bu hâliyle DAĞITILAMAZ
-- [x] İlk Halium cihazı seçildi: Xiaomi `miatoll` (yedek: Pixel 3a `sargo`), plan `docs/KADEME4-HALIUM.md`
-- [~] `pardusm-cihaz-halium-miatoll` paketi ve `cihazlar/halium-miatoll` yazıldı; imaj kurulumu
-      `flatpak` paketinin kurulum sonrası betiğinde (çıkış 2) kaldı (CI 49542987770): araştırılacak
-- Durum (2026-12-15): Halium yolu **donduruldu**; yeniden açma planı kendi Halium hattımızla
-  (bütün parçalar kaynaktan, tek genel sistem kabı, "bir günde port"): `docs/ANA-PLAN.md`
-  H bölümü, karar H1.04
+## Kademe 4 - Çoklu ana hat (mainline) SoC aileleri ve cihaz getirme hattı
+Pardus Mobil yalnızca **ana hat (mainline) Linux çekirdeği ve özgür sürücüler** yolundan
+ilerler (karar `H1.04`, 2026-12-15). Tek bir SoC çekirdeği + aygıt ağacı (`.dtb`) bütün bir
+cihaz ailesini çalıştırır; kapalı Android sürücü köprüleri (Halium) kapsam dışı bırakılmıştır.
+- [ ] `cihaz.yaml` şeması ve üretici (`CK1.03`–`CK1.04`), `dtbs_check` doğrulaması (`CK1.18`)
+- [ ] Çoklu SoC ana hat çekirdek matrisi (`A3.02`), `U-Boot`/`lk2nd` açık önyükleyici (`A3.03`)
+- [ ] Ana hat kamera (`libcamera` SoftISP + GPU debayering: `A3.04`) ve `qcom-venus`/`iris` video
+- [ ] Yeni ana hat aileleri: Fairphone 4/5 (`sm7225`/`qcm6490`), `sm8250` (Poco F3, Xiaomi Pad 5),
+      `sm7125` (`miatoll` ana hat portu), `msm8953`, PinePhone Pro / Librem 5, `amd64` akıllı tahta
+- [ ] Arşivlenen Halium iskeletinin depodan temizlenmesi (`A3.10`; ön çalışma arşivi: `docs/KADEME4-HALIUM.md`)
 - [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
 
 ## Uygulamalar ve geliştirici araçları
@@ -105,8 +91,9 @@ Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit 
 
 ## Sonraki kademeler
 Kilometre taşları (M0-M8) ve bütün maddeler `docs/ANA-PLAN.md`'de: imaj tabanlı sistem ve A/B
-güncelleme (S), kabuğun G1-G4 aşamaları (K), kendi compositor'ümüz (K4), kendi Halium hattımız
-(H), akıllı tahta ve tabletler (T), altyapı ve yayın (Ç), test laboratuvarı (Q), güvenlik (G).
+güncelleme (S), kabuğun G1-G4 aşamaları (K), kendi compositor'ümüz (K4), çoklu ana hat SoC
+aileleri ve bringup hattı (A), akıllı tahta ve tabletler (T), altyapı ve yayın (Ç), test
+laboratuvarı (Q), güvenlik (G).
 Kritik yol: **M1, OnePlus 6'da ilk açılış** (gerçek cihaz, proje sahibi).
 
 ## Proje ve güvenlik temelleri

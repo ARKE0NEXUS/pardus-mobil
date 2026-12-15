@@ -198,10 +198,10 @@ Bilinen sınırlar:
 
 ## Kendi compositor'ümüz (ayrı adım)
 
-1. `uygulamalar/pardusm-compositor` (C++17 + wlroots 0.18): DRM/libinput/libseat arka ucu,
-   xdg-shell, layer-shell, ext-session-lock, foreign-toplevel (ext + wlr), screencopy,
-   input-method. Telefona göre: tek çıktı, pencereler tam ekran, döndürme, ölçek.
-   Halium cihazları için ek arka uç: libhybris hwcomposer + gralloc ile çıktı (ANA-PLAN H5.01).
+1. `uygulamalar/pardusm-compositor` (C++17 + wlroots 0.18): saf DRM/KMS + `libinput` + `libseat` arka ucu,
+   `xdg-shell`, `layer-shell`, `ext-session-lock`, `foreign-toplevel` (ext + wlr), `screencopy`,
+   `input-method`. Telefona göre: tek çıktı + harici ekran masaüstü kipi, döndürme, ölçek, direct scanout.
+   (Yalnızca ana hat DRM/KMS + Mesa; Halium `hwcomposer` kapsam dışıdır: `ANA-PLAN.md` `H1.04`.)
 2. `pardusm-hareket-v1` (XML + `wayland-scanner` ile iki tarafın bağlaması); compositor'de
    kenar bölgesi ve çift tamponlu sahne durumu; kabukta `kabuk_cekirdek::hareket` ve `yay`.
 3. QEMU'da (virtio-gpu, Pixman ile yazılım çizimi) mevcut CI ile sınama: ekran görüntüsü +

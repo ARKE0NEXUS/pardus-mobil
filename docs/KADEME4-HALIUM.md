@@ -1,18 +1,12 @@
-# Kademe 4 - Halium ile geniş Android uyumu
+# [ARŞİV / KAPSAM DIŞI] Kademe 4 - Halium ön çalışması
 
-Durum: **tasarım + ön çalışma; 2026-12-15'te donduruldu.** Bu belgedeki sayılar 2026-12-14'te
-depolar sorgulanarak üretildi (`scripts/halium-kapanis.py`).
-
-> Bu belge kısa vadeli yolu (Droidian'ın imzalı ikilileri) anlatır. Uzun vadeli hedef **kendi
-> Halium hattımız**dır: bütün parçalar kaynaktan, Pardus araç zinciriyle; tek genel Android
-> sistem kabı; cihaz başına yalnızca çekirdek ve "bir günde port". Plan ve madde kimlikleri:
-> [`ANA-PLAN.md`](ANA-PLAN.md) H bölümü. Yeniden açma kararı: H1.04.
->
-> İlk CI denemesi (49542987770, `cihaz=halium-miatoll`): kapanış (67 paket) depoya alındı;
-> 13 kaynak paketi Droidian'da bozuk ya da eksik (aralarında `libhybris`, `libgbinder`,
-> `libglibutil`, `ofono`, `gst-droid`, `bluebinder`; `eksik-kaynaklar.txt`), bu hâliyle
-> DAĞITILAMAZ; imaj kurulumu `flatpak` paketinin kurulum sonrası betiğinde (çıkış 2) kaldı
-> (H2.18).
+> **Durum: KAPSAM DIŞI / ARŞİVLENDİ (2026-12-15, proje sahibi kararı `ANA-PLAN.md` `H1.04`).**
+> Pardus Mobil'in tek resmî donanım yolu **ana hat (mainline) Linux çekirdeğidir** (`ANA-PLAN.md` `0.2`–`0.3` ve `A` bölümü).
+> Halium yolu; eski/güvenlik desteği bitmiş Android çekirdekleri, kapalı sürücü köprüleri (`libhybris`),
+> Droidian deposundaki 13 eksik/bozuk kaynak paketi (GPL engeli, CI `49542987770`) ve yüksek bakım yükü
+> nedenleriyle resmî ürün kapsamından çıkarılmıştır. Bu belge yalnızca yapılmış ön çalışmanın tarihsel
+> kaydı olarak saklanır. `miatoll` cihazı ana hat `sm7125` portu olarak `ANA-PLAN.md` `A2.29`'da izlenir;
+> depodaki geçici Halium iskeleti `A3.10` ile temizlenecektir.
 
 ## Neden Halium
 

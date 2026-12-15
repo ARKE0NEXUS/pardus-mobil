@@ -1,6 +1,6 @@
 # Devam rehberi (başka bir araçla ya da başka bir geliştiriciyle sürdürmek için)
 
-Son güncelleme: 2026-12-15 (ana plan: 599 madde, DR5.1–DR5.15 tasarımlarıyla). Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
+Son güncelleme: 2026-12-15 (ana plan: 556 etkin ana madde + 57 kapsam dışı/arşiv Halium; tek yol ana hat/mainline). Bu belge, işe yeni başlayan bir geliştiricinin (insan ya da yapay
 zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için gereken her şeyi içerir.
 Önce [`ANA-PLAN.md`](ANA-PLAN.md) (ne yapılacak), [`MIMARI.md`](MIMARI.md) (katmanlar) ve
 [`../YOL_HARITASI.md`](../YOL_HARITASI.md) (kısa durum) okunmalı.
@@ -15,8 +15,10 @@ zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için ger
    imajları yeni bir yerde yayımlama, imza anahtarlarıyla ilgili her şey, ad/marka kararları.
 4. **Gizlilik:** depo herkese açık. Kişisel bilgi (ad, e-posta, sohbet içeriği, bağlantılar)
    depoya girmez. Her gönderimden önce: `git grep -n -I -E "@gmail|t\.me/"` boş olmalı.
-5. **Mimari kurallar:** kabuk C++17 + Qt 6 Widgets, **QML / Qt Quick yok** (CI denetliyor);
-   compositor ile kabuk ayrı süreçler; cihaz farkı yalnızca cihaz katmanında ve çekirdekte.
+5. **Mimari kurallar:** **yalnızca ana hat (mainline) Linux çekirdeği ve özgür sürücüler**
+   (Halium proje sahibi kararı `H1.04` ile kapsam dışı bırakıldı); kabuk C++17 + Qt 6 Widgets,
+   **QML / Qt Quick yok** (CI denetliyor); compositor ile kabuk ayrı süreçler; cihaz farkı
+   yalnızca cihaz katmanında (`CK`) ve çekirdekte (`MÇ`).
 6. **Derleme:** her paket Pardus 25 chroot'unda, Pardus'un paketleriyle, internetsiz derlenir
    (`scripts/uygulama-chroot-derle.sh`); dış paketler imza + SHA256 zinciriyle alınır.
 7. **Küçük adımlar:** her değişiklik ayrı commit, sonra CI; kırmızı CI düzeltilmeden üstüne
@@ -82,9 +84,9 @@ QEMU sonucu (`pardusm-qemu-sonuc`) içindeki ekranlar **açılıp gözle bakılm
 - **Kabuk oturumu:** `pardusm-kabuk.service` Phosh ile çakışır (biri başlayınca öteki durur);
   varsayılan kapalı. Telefonda ızgaradaki "Pardus Mobil kabuğu" / "Phosh'a dön" girdileri
   geçiş yapar (polkit kuralı yalnızca bu iki servise izin verir).
-- **Halium (`miatoll`) imajı:** kurulum `flatpak` paketinin kurulum sonrası betiğinde (çıkış 2)
-  kalıyor; Droidian'ın 13 kaynak paketi bozuk/eksik (GPL gereği dağıtılamaz). Halium yolu
-  donduruldu; plan `ANA-PLAN.md` H bölümü.
+- **Halium yolu kapsam dışı (karar `H1.04`, 2026-12-15):** Proje sahibi yalnızca ana hat (mainline)
+  Linux yolunu seçti. Eski `halium-miatoll` iskeleti `ANA-PLAN.md` `A3.10` ile temizlenecek;
+  ön çalışma arşivi `docs/KADEME4-HALIUM.md` ve `ANA-PLAN.md` `H` bölümünde.
 
 ## 5. Şu an (2026-12-15 akşamı) süren işler
 
@@ -112,10 +114,14 @@ Pardus 25 arm64 paketi internetsiz derleniyor (Denetim 49605172698, 49606884745)
    eklenerek.
 5. **Son uygulamalar ekranı (K3.01)** screencopy ile.
 6. **Cihaz tanımı biçimi (CK1.03-CK1.04):** `cihaz.yaml` + üretici.
-7. **İmaj tabanlı sistem (S1.03 kararı sonrası).**
-8. **Halium yeniden açılışı (H1.04 kararı sonrası):** önce H2.18 (flatpak hatası), sonra H2
-   paketleri kaynaktan.
+7. **İmaj tabanlı sistem (`S1.03` kararı sonrası) ve `pardusm-kur` (`E15.01`).**
+8. **Çoklu ana hat (mainline) genişleme:** eski Halium iskeletini temizle (`A3.10`), çoklu SoC
+   çekirdek matrisini kur (`A3.02`), `U-Boot`/`lk2nd` (`A3.03`) ve `libcamera` SoftISP (`A3.04`)
+   çalışmalarına geç; 2. ana hat aile (`sm7225`/`qcm6490` veya `sm8250`).
 
 ## 7. Proje sahibinin karar bekleyen konuları
 
-`ANA-PLAN.md` sonundaki "Bekleyen kararlar" (`(K)` maddeleri): `Y1.01` ad/marka, `H1.04` Halium'un açılma zamanı, `H1.06`/`Ç1.03` derleme sunucusu, `S1.03` imaj/güncelleme aracı, `S2.09` depo yayın yeri, `T1.11` akıllı tahta/ETAP işbirliği, `U1.11` kamera uygulaması, `E11.04` kabuk eklenti politikası ve gerçek cihaza yazma zamanları.
+`ANA-PLAN.md` sonundaki "Bekleyen kararlar" (`(K)` maddeleri; `H1.04` 2026-12-15'te ana hat
+lehine kapandı): `Y1.01` ad/marka, `S1.03` imaj/güncelleme aracı, `S2.09` depo yayın yeri,
+`T1.11` akıllı tahta/ETAP işbirliği, `U1.11` kamera uygulaması, `E11.04` kabuk eklenti politikası
+ve gerçek cihaza yazma zamanları.
