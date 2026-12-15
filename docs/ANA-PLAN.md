@@ -1,7 +1,7 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-15): 337 ana madde: 24 yapıldı, 7 doğrulanıyor, 306 yapılacak.** Cihaz aileleri,
-Halium paketleri ve Halium cihazları için tanımlı alt madde şablonlarıyla toplam ≈ 750 iş kalemi.
+**Madde sayısı (2026-12-15): 402 ana madde: 24 yapıldı, 7 doğrulanıyor, 371 yapılacak.** Cihaz aileleri,
+Halium paketleri ve Halium cihazları için tanımlı alt madde şablonlarıyla toplam ≈ 850 iş kalemi.
 
 Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
@@ -673,6 +673,103 @@ Gözden geçirmede bulunan boşluklar. Her madde ilgili katmana bağlıdır (par
 - [ ] E14.03 Katkı merdiveni: ilk katkı için kolay sorunlar, rehberlik, bakımcılık.
 - [ ] E14.04 Etkinlikler: üniversite atölyeleri, yarışmalar, "port günü".
 - [ ] E14.05 Yıllık şeffaflık raporu: ne yapıldı, ne yapılamadı, güvenlik olayları.
+
+### E15. Kurulum ve bilgisayarla bağlantı (U, Ç)
+- [ ] E15.01 **Windows kurulum programı** ("Pardus Mobil Kurucu"): fastboot sürücüsü, model tanıma,
+  imaj indirme ve SHA256/imza denetimi, onaylı yazma; `telefona-yaz.sh` ile aynı güvenlik denetimleri.
+- [ ] E15.02 **Tarayıcıdan kurulum (WebUSB fastboot):** kurulum sayfası telefonu tarayıcıdan yazar
+  (kurulum gerektirmez); yalnızca imzalı imajlar.
+- [ ] E15.03 Pardus/Linux kurulum aracı (grafik), macOS için betik.
+- [ ] E15.04 **MTP:** telefon USB ile bilgisayara bağlanınca dosyalar görünür (umtp-responder; USB
+  ağıyla birlikte bileşik aygıt); kilitliyken kapalı (E5.07).
+- [ ] E15.05 USB OTG: bellek, klavye, fare, kulaklık; SD kart (biçimlendirme, taşıma).
+- [ ] E15.06 Fabrika imajına dönüş (Android'e geri dönme rehberi ve aracı).
+
+### E16. Sistem bütünlüğü ve ortak arayüzler (MS, K)
+- [ ] E16.01 **Paylaş menüsü:** portal tabanlı (xdg-desktop-portal), uygulamalar arası metin/dosya/bağlantı paylaşımı.
+- [ ] E16.02 Mobil uyumlu dosya seçici (portal arka ucu) ve izinli erişim.
+- [ ] E16.03 Varsayılan uygulamalar (tarayıcı, e-posta, telefon, SMS) ve bağlantı işleyicileri (tel:, sms:, mailto:, geo:).
+- [ ] E16.04 Pano yöneticisi (kilitliyken kapalı, hassas içerik zaman aşımı).
+- [ ] E16.05 Yazdırma (CUPS, IPP Everywhere; sürücüsüz yazıcılar).
+- [ ] E16.06 Ekran kaydı ve ekran paylaşımı (PipeWire screencast portalı); kablosuz ekran (Miracast) araştırması.
+- [ ] E16.07 Medya denetimleri (MPRIS): kilit ekranında ve bildirim çekmecesinde çalan müzik/video.
+- [ ] E16.08 Donanımla video çözme ve kodlama (V4L2 stateful/stateless, venus/iris; A katmanı) ve
+  oynatıcılarda kullanımı; pil etkisi ölçülür.
+- [ ] E16.09 Uygulama başına **pil, veri ve depolama kullanımı** (cgroup ve ağ hesaplaması) — Merkez'de.
+- [ ] E16.10 Depolama yönetimi: önbellek temizleme, büyük dosyalar, düşük alan uyarısı.
+
+### E17. Güç ve pil sağlığı (MÇ, MS)
+- [ ] E17.01 Şarj sınırı (ör. %80) ve akıllı şarj (gece yavaş), pil sağlığı raporu (döngü, kapasite).
+- [ ] E17.02 Hızlı şarj (USB-PD/QC) cihaz desteğine göre; şarj sırasında sıcaklık koruması.
+- [ ] E17.03 Pil tasarrufu kipi: arka plan kısıtı, 60 Hz, düşük CPU sınırı, karanlık tema.
+- [ ] E17.04 Uyanık tutan süreçlerin görünürlüğü (systemd inhibitörleri) ve uyarı.
+
+### E18. Acil durum ve güvenlik özellikleri (MS, K)
+- [ ] E18.01 **Acil SOS:** güç düğmesine 5 kez basınca 112 araması ve seçilen kişilere konumlu SMS.
+- [ ] E18.02 Kilitliyken kapatmayı PIN'e bağlama seçeneği (hırsızlıkta telefonun kapatılmasını zorlaştırır).
+- [ ] E18.03 Parmak izi (ana hat: fprintd + cihaz sürücüsü; Halium: H2.13) ile kilit açma ve polkit.
+- [ ] E18.04 Unutulan PIN: veri korunarak kurtarma yok (şifreleme gereği); dürüst belge ve fabrika ayarı yolu.
+- [ ] E18.05 Misafir kullanıcı (telefonu başkasına verirken).
+
+### E19. Uygulama alanları (U)
+- [ ] E19.01 Çevrimdışı harita ve sesli yol tarifi (OpenStreetMap; Türkçe ses).
+- [ ] E19.02 Adım sayar ve sağlık verisi (sensör ve yerel saklama) — araştırma.
+- [ ] E19.03 Akıllı saat ve bileklik eşlemesi (Gadgetbridge benzeri) — araştırma.
+- [ ] E19.04 Oyun kumandaları ve oyunlar (Flatpak); başarım profilleri.
+- [ ] E19.05 Temassız ödeme yok (NFC ödeme yalnızca Google/banka altyapısıyla): dürüst not.
+- [ ] E19.06 DRM'li yayın hizmetleri (Widevine) yok ya da sınırlı: dürüst not ve web seçenekleri.
+
+### E20. Yukarı akışa katkı (Y, A, H)
+- [ ] E20.01 Aygıt ağacı ve sürücü düzeltmelerinin ana hat Linux'a ve sdm845-mainline'a gönderilmesi.
+- [ ] E20.02 Kabuk ve compositor düzeltmelerinin wlroots, layer-shell-qt, Qt Wayland'e gönderilmesi.
+- [ ] E20.03 Debian/Pardus paket düzeltmelerinin yukarı gönderilmesi (mobil uyum yamaları).
+- [ ] E20.04 Halium/libhybris yamalarının yukarı akışa gönderilmesi.
+
+## GL. Yapılmış parçaların geliştirilmesi
+
+Bugün çalışan (ya da yazılmış) parçalar için sıradaki iyileştirmeler.
+
+### GL1. Kilit ekranı (`--kilit`)
+- [ ] GL1.01 ext-session-lock'a geçiş (kendi compositor'ümüzle; compositor çökse de kilitli).
+- [ ] GL1.02 Bildirim özetleri (gizlilik ayarına göre) ve medya denetimleri (E16.07).
+- [ ] GL1.03 Kilit ekranından kamera ve el feneri kısayolu; acil arama düğmesi (K2.05).
+- [ ] GL1.04 Yukarı kaydırarak tuş takımına geçiş (prototip hareketi) ve saat/tuş takımı yay geçişi.
+- [ ] GL1.05 PIN uzunluğu bilinirse otomatik onay (ayarla), karıştırılmış tuş takımı seçeneği.
+- [ ] GL1.06 Bekleme süresi açılışlar arasında kalıcı (yeniden başlatmayla sıfırlanmasın).
+
+### GL2. Durum çubuğu (`--panel`)
+- [ ] GL2.01 Sinyal gücü ve operatör adı (ModemManager), Wi-Fi gücü, VPN ve uçak kipi göstergeleri.
+- [ ] GL2.02 D-Bus özellik değişimi sinyallerine abone olma (yoklama yerine; pil tasarrufu).
+- [ ] GL2.03 Çentik ve yuvarlak köşeye göre yerleşim (CK1.05); gizlilik göstergeleri (E5.01).
+- [ ] GL2.04 Aşağı çekince bildirim çekmecesi (K2.02).
+
+### GL3. Gezinme çubuğu (`--gezinme`)
+- [ ] GL3.01 Hareket sırasında dokunsal geri bildirim (feedbackd).
+- [ ] GL3.02 Gizlenebilir çubuk (tam ekran uygulamalarda yalnızca kenar hareketi).
+- [ ] GL3.03 Sürükle-bırak = son uygulamalar (K3.01 gelince), kenar hareketi protokolüne geçiş (K4.03).
+
+### GL4. Ana ekran
+- [ ] GL4.01 Bileşenler (widget): saat, hava durumu, takvim, müzik; kendi düzeninde.
+- [ ] GL4.02 Klasörler, sürükleyerek yeniden sıralama, uygulama gizleme, sabitlenmiş uygulamalar.
+- [ ] GL4.03 Okunmamış sayısı rozetleri (uygulama bildirim sayıları).
+- [ ] GL4.04 Uygulama kısayolları (uzun basınca: "Yeni mesaj", "Son arama").
+- [ ] GL4.05 Arama sağlayıcıları: kişiler, ayarlar, dosyalar, hesap makinesi işlemleri (K3.05).
+- [ ] GL4.06 Simge çizimlerinin genişletilmesi (Ayarlar, Mağaza, Yazılım, Terminal, Belge, Fotoğraf …).
+- [ ] GL4.07 Tema: açık/koyu, vurgu rengi, duvar kâğıdından renk.
+- [ ] GL4.08 Başarım: simge önbelleğinin diske yazılması (açılış hızı), tembel yükleme.
+
+### GL5. Çekirdek ve açılış
+- [ ] GL5.01 Kendi çekirdeğimizin imajda seçilebilir olması (A2.12) ve cihazda açılış testi.
+- [ ] GL5.02 Yeni yukarı akış sürümünde otomatik derleme ve sürüm karşılaştırma raporu (MÇ1.16).
+- [ ] GL5.03 Sertleştirme ekinin cihazda doğrulanarak genişletilmesi (A2.14).
+- [ ] GL5.04 Açılış logosu / önyükleme ekranı (plymouth) ve açılış süresi ölçümü.
+
+### GL6. Test ve CI
+- [ ] GL6.01 QEMU sınamalarının video kaydı (QMP ekran görüntüsü dizisinden; hareketler izlenebilir).
+- [ ] GL6.02 Kabuk için Qt Test widget testleri (offscreen) CI'da.
+- [ ] GL6.03 ccache ve paket önbelleği (CI süresini kısaltmak).
+- [ ] GL6.04 Her çalışmanın ekranlarını depoya özet sayfası olarak yayımlama (ad/yayın kararından sonra).
+- [ ] GL6.05 Sanitizer (ASan/UBSan) ve libFuzzer işleri (Q1.06).
 
 ## Zaman çizelgesi ve kilometre taşları
 
