@@ -90,9 +90,12 @@ bool calistirilabilir_mi(const std::string &ad)
         return false;
     if (ad.find('/') != std::string::npos)
         return ::access(ad.c_str(), X_OK) == 0;
-    for (const auto &d : bol(ortam("PATH"), ':'))
-        if (::access((d + "/" + ad).c_str(), X_OK) == 0)
+    std::string yol;
+    for (const auto &d : bol(ortam("PATH"), ':')) {
+        yol.assign(d).append(1, '/').append(ad);
+        if (::access(yol.c_str(), X_OK) == 0)
             return true;
+    }
     return false;
 }
 
@@ -171,8 +174,10 @@ std::optional<Uygulama> coz(const std::string &metin, const std::string &kimlik,
         return i == d.end() ? std::string() : i->second;
     };
     auto yerel = [&](const std::string &a) {
+        std::string anahtar;
         for (const auto &dil : o.diller) {
-            const auto i = d.find(a + "[" + dil + "]");
+            anahtar.assign(a).append(1, '[').append(dil).append(1, ']');
+            const auto i = d.find(anahtar);
             if (i != d.end())
                 return i->second;
         }
