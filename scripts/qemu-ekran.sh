@@ -320,11 +320,11 @@ try:
                 return q.cek(), True
         return son, False
 
-    def pin_gir_ve_onayla(taban_im):
+    def pin_gir_ve_onayla(taban_im, girilecek=pin):
         for _ in range(2):
             q.tus("backspace", tut=80)
             time.sleep(0.2)
-        for ch in pin:
+        for ch in girilecek:
             q.tus(ch, tut=100)
             time.sleep(0.45)
         time.sleep(2.0)
@@ -420,6 +420,81 @@ try:
         y3 = os.path.join(hedef, "03_Uygulamalar.png")
         im_uyg.save(y3)
         print(f"  {y3}  (parlaklık={parlaklik(im_uyg):.1f})", flush=True)
+
+    # 4. Zorunlu parola akışı (yalnızca ajan ve LockedHint varsa; imaj snapshot'ta, değişmez):
+    #    varsayılan parola işareti -> Merkez yardımcısıyla rakamlı PIN -> işaret kalkar ->
+    #    ekran kilitlenir -> yeni PIN klavyeden girilir -> LockedHint=no
+    if ipucu:
+        print("Parola akışı sınaması:", flush=True)
+        sonuc = {}
+
+        def kabuk(komut, zaman=30):
+            r = qga.calistir(komut, zaman)
+            return (r[0], r[1].strip()) if r else (-1, "")
+
+        yardimci = "/usr/libexec/pardusm-merkez-yardimci"
+        on = f"U=$(id -u {kullanici}) && printf '%s\\n' "
+        sonuc["isaret_once"] = "var" if kabuk(
+            "test -e /run/pardusm/varsayilan-parola")[0] == 0 else "yok"
+        if kabuk(f"test -x {yardimci}")[0] == 0:
+            kod, _ = kabuk(on + f"147147 | PKEXEC_UID=$U {yardimci} pin-ayarla")
+            sonuc["basit_pin_reddi"] = "evet" if kod == 3 else f"hayir({kod})"
+            yeni_pin = "258369"
+            kod, _ = kabuk(on + f"{yeni_pin} | PKEXEC_UID=$U {yardimci} pin-ayarla")
+            sonuc["yardimci"] = "tamam" if kod == 0 else f"hata({kod})"
+        else:
+            # Merkez yoksa aynı işi chpasswd ile yap (Ayarlar'ın yaptığı da budur)
+            yeni_pin = "258369"
+            kod, _ = kabuk(f"printf '%s:%s\\n' {kullanici} {yeni_pin} | chpasswd")
+            sonuc["yardimci"] = "chpasswd" if kod == 0 else f"hata({kod})"
+        isaret = "var"
+        for _ in range(15):   # pardusm-parola-denetle.path /etc/shadow'u izler
+            time.sleep(2)
+            if kabuk("test -e /run/pardusm/varsayilan-parola")[0] != 0:
+                isaret = "yok"
+                break
+        sonuc["isaret_sonra"] = isaret
+        sonuc["hosgeldin"] = "calisiyor" if kabuk(
+            "pgrep -f /usr/bin/pardusm-hosgeldin")[0] == 0 else "yok"
+
+        kabuk(f"s=$(loginctl show-user {kullanici} -p Display --value); loginctl lock-session \"$s\"")
+        kilitlendi = False
+        for _ in range(15):
+            time.sleep(2)
+            if kilit_durumu(qga) == "yes":
+                kilitlendi = True
+                break
+        sonuc["kilitlendi"] = "evet" if kilitlendi else "hayir"
+        sonuc["yeni_pin_acti"] = "hayir"
+        if kilitlendi:
+            time.sleep(4)
+            for deneme in range(2):
+                q.tus("ret")
+                time.sleep(4)
+                im_t = q.cek(os.path.join(ara, f"p{deneme + 1}_yeni-pin-tus-takimi.png"))
+                pin_gir_ve_onayla(im_t, yeni_pin)
+                for _ in range(12):
+                    time.sleep(3)
+                    if kilit_durumu(qga) == "no":
+                        sonuc["yeni_pin_acti"] = "evet"
+                        break
+                if sonuc["yeni_pin_acti"] == "evet":
+                    break
+                print("  yeni PIN ile açılmadı; yeniden deneniyor…", flush=True)
+        satir = "PARDUSM-PAROLA-TEST " + " ".join(f"{k}={v}" for k, v in sonuc.items())
+        print("  " + satir, flush=True)
+        with open(os.path.join(ara, "..", "parola-test.txt"), "w", encoding="utf-8") as f:
+            f.write(satir + "\n")
+        beklenen = {"isaret_once": "var", "isaret_sonra": "yok", "kilitlendi": "evet",
+                    "yeni_pin_acti": "evet"}
+        kalan = [k for k, v in beklenen.items() if sonuc.get(k) != v]
+        if sonuc.get("yardimci", "").startswith("hata") or \
+                sonuc.get("basit_pin_reddi", "evet") != "evet":
+            kalan.append("yardimci")
+        if kalan:
+            print("HATA: parola akışı sınaması kaldı: " + ", ".join(kalan), flush=True)
+            sys.exit(3)
+        print("  parola akışı sınaması GEÇTİ", flush=True)
 finally:
     q.kapat()
     qga._kapat()
