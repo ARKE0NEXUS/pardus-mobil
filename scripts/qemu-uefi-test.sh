@@ -184,7 +184,7 @@ try:
         "printf 'ag=%s ' \"$(systemctl is-active NetworkManager.service 2>/dev/null || echo yok)\"",
         "printf 'oturum=%s ' \"$(systemctl is-active phosh.service pardusm-kabuk.service 2>/dev/null | grep -m1 '^active$' || echo yok)\"",
         "printf 'gunc=%s ' \"$GUNC_KOD\"",
-        "printf 'onceki=%s ' \"$(test -f /boot/efi/loader/entries/pardusm-onceki.conf && test -f /boot/efi/pardusm/vmlinuz.onceki && echo evet || echo hayir)\"",
+        "printf 'onceki=%s ' \"$(echo '" + pin + "' | sudo -S sh -c 'test -f /boot/efi/loader/entries/pardusm-onceki.conf && test -f /boot/efi/pardusm/vmlinuz.onceki' 2>/dev/null && echo evet || echo hayir)\"",
         "printf '%s-%s\\n' UEFI RAPOR-SON",
         "T",
         "sh /tmp/uefi-t.sh",
