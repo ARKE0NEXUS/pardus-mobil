@@ -77,7 +77,7 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] Depo anahtarı paketi, yedekleme ve rotasyon planı (`docs/DEPO-ANAHTARI.md`)
 - [x] Kullanıcı kılavuzu ve SSS (`docs/KULLANICI.md`)
 - [ ] Disk şifreleme (LUKS)
-- [ ] E-posta (geary) disk yeri açılınca varsayılana alınacak
+- [x] E-posta (geary) varsayılan uygulamalarda (pardusm-uygulamalar 0.2.2)
 
 ## Çalışma planı (2026-12-15)
 Sırayla; her madde test edilip ayrı commit'lenir. Derlemeler GitHub'ın arm64
@@ -91,7 +91,7 @@ sunucusunda yapılır (yerel diskte yer az).
        (parola değişince `parola=degisti`, rakamlı PIN kabulü)
 4. [ ] Pardus Mobil Merkezi'nin Pardus 25 chroot'unda, Pardus'un Rust paketleriyle
        (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7) internetsiz derlenmesi
-5. [ ] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
+5. [x] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
 6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, `qemu-test.sh --sifreli`
 7. [ ] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması
 8. [ ] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması

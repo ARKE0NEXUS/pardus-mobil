@@ -31,8 +31,8 @@
 Telefon (Aramalar), Mesajlar (SMS/MMS ve Matrix), Kişiler, Web (tarayıcı),
 Dosyalar, Metin Düzenleyici, Hesap Makinesi, Hava Durumu, Saatler (alarm,
 kronometre), Takvim, Haritalar, Kamera, Resim Görüntüleyici, Belge
-Görüntüleyici (PDF), Video Oynatıcı, Müzik, Ses Kaydedici, Uçbirim ve
-Yazılım (uygulama kurma ve güncelleme).
+Görüntüleyici (PDF), Video Oynatıcı, Müzik, Ses Kaydedici, Uçbirim, E-posta
+(Geary), Pardus Mobil Merkezi ve Yazılım (uygulama kurma ve güncelleme).
 
 Yeni uygulamaları **Yazılım** uygulamasından kurabilirsiniz. Pardus
 deposundaki her uygulama telefon ekranına uymayabilir. Hazır gelen
