@@ -78,23 +78,32 @@ kilidini hiç açtırmaz. En geniş uyum Halium yaklaşımıyla gelir
 - [x] Güvenlik duvarı (nftables) ve otomatik güvenlik güncellemeleri (`pardusm-guvenlik`)
 - [x] Depo anahtarı paketi, yedekleme ve rotasyon planı (`docs/DEPO-ANAHTARI.md`)
 - [x] Kullanıcı kılavuzu ve SSS (`docs/KULLANICI.md`)
-- [ ] Disk şifreleme (LUKS)
+- [x] Disk şifreleme (LUKS, deneysel; `docs/SIFRELEME.md`)
 - [x] E-posta (geary) varsayılan uygulamalarda (pardusm-uygulamalar 0.2.2)
 
 ## Çalışma planı (2026-12-15)
 Sırayla; her madde test edilip ayrı commit'lenir. Derlemeler GitHub'ın arm64
 sunucusunda yapılır (yerel diskte yer az).
 1. [x] sdm845 ilk imajı (İmaj iş akışı, `cihaz=sdm845`): rootfs + model başına boot.img + SHA256SUMS
-2. [ ] QEMU denetimini sağlamlaştırma: `qemu-guest-agent` ile misafirde komut çalıştırma;
-       kilit açılışı ekran parlaklığından değil logind `LockedHint`'ten doğrulanır;
-       kilit açılmazsa ekranlar yanlış adla kaydedilmez (son çalışmada `03_Uygulamalar.png`
-       aslında PIN ekranıydı)
-3. [ ] Hoş Geldin penceresinin ve zorunlu parola akışının QEMU'da sınanması
-       (parola değişince `parola=degisti`, rakamlı PIN kabulü)
+2. [ ] QEMU denetimini sağlamlaştırma: `qemu-guest-agent` ile misafirde komut çalıştırma.
+       Kilit ölçütü: logind `LockedHint` ve `org.gnome.ScreenSaver.GetActive` Phosh kilidini
+       göstermiyor (ikincisi ekran uyanıklığını izliyor; CI 49521579190'da "GEÇTİ" denmiş
+       ama üç ekran da yanlıştı). Artık: kilit açılışı = aydınlık, sabit ve kilit
+       ekranlarından farklı ekran; pencereler `wlrctl` ile öne alınıp etkinlik + ekran
+       değişimiyle doğrulanır; test oturumunda boşta karartma ve tuş tekrarı kapalı.
+       01 Kilit, 02 Uygulamalar, 03 Hoş Geldin ekranları gözle doğrulandı (CI 49528942529,
+       49532150529). **Kalan:** Merkez süreci açılıyor ama penceresi görünmüyor (tanı sürüyor).
+3. [x] Hoş Geldin penceresinin ve zorunlu parola akışının QEMU'da sınanması: varsayılan
+       parola işareti, basit PIN reddi, yeni PIN, kilitleme, yanlış PIN açmaz, yeni PIN açar
+       (CI 49532150529, wlrctl + ekran ölçütüyle)
 4. [x] Pardus Mobil Merkezi'nin Pardus 25 chroot'unda, Pardus'un Rust paketleriyle
        (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7) internetsiz derlenmesi
 5. [x] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
-6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, QEMU sınaması (`docs/SIFRELEME.md`; uygulandı, CI doğrulaması bekleniyor)
-7. [ ] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması (`uygulamalar/pardusm-hosgeldin` 0.3.0; CI doğrulaması bekleniyor)
+6. [x] LUKS disk şifreleme (deneysel): `PARDUSM_SIFRELI=1`, unl0kr (XKB verisi kendi
+       initramfs kancamızla), QEMU'da disk kilidi açılışı, ilk açılış genişletmesi, Merkez yardımcısıyla
+       birim anahtarı yenileme (443 sn) ve disk parolası değiştirme; yeni parola açar, eski
+       açmaz (CI 49532150529; `docs/SIFRELEME.md`)
+7. [x] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması (`uygulamalar/pardusm-hosgeldin`
+       0.4.0; şifreli kökte "Disk Şifrelemesi" adımı: 6 sayfa, şifresizde 5; QEMU ekranında doğrulandı)
 8. [x] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması (`docs/KADEME4-HALIUM.md`)
 9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)
