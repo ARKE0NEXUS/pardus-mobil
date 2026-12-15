@@ -110,6 +110,9 @@ fi
 
 # LUKS disk şifrelemesi (deneysel): PARDUSM_SIFRELI=1 sudo -E ./build.sh <cihaz>
 SIFRELI="${PARDUSM_SIFRELI:-0}"
+if [ "$SIFRELI" = 1 ] && [ "$CIKTI_TURU" = halium ]; then
+    echo "HATA: Halium cihazlarında LUKS desteklenmiyor (rootfs.img userdata içinde; Droidian'ın şifrelemesi ayrı)"; exit 1
+fi
 ARACLAR=(mmdebstrap mkfs.ext4 curl dpkg-deb)
 if [ "$SIFRELI" = 1 ]; then ARACLAR+=(cryptsetup); fi
 for arac in "${ARACLAR[@]}"; do
@@ -255,14 +258,21 @@ fi
 
 # ---------------------------------------------------------------------------
 adim "4/6 Çekirdek, initrd ve önyükleme dosyaları"
-VMLINUZ=$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sort -V | tail -n1)
-INITRD=$(ls -1 "$ROOTFS"/boot/initrd.img-* | sort -V | tail -n1)
-[ -f "$VMLINUZ" ] && [ -f "$INITRD" ] || { echo "HATA: çekirdek/initrd bulunamadı"; exit 1; }
-KVER=${VMLINUZ##*/vmlinuz-}
+if [ "$CIKTI_TURU" = halium ]; then
+    # Halium: initramfs gömülü hazır boot.img Droidian'ın linux-bootimage paketinden
+    BOOTIMG=$(ls -1 "$ROOTFS"/boot/boot.img-* 2>/dev/null | sort -V | tail -n1)
+    [ -f "$BOOTIMG" ] || { echo "HATA: /boot/boot.img-* yok (linux-bootimage paketi kurulmadı mı?)"; exit 1; }
+    KVER=${BOOTIMG##*/boot.img-}
+else
+    VMLINUZ=$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sort -V | tail -n1)
+    INITRD=$(ls -1 "$ROOTFS"/boot/initrd.img-* | sort -V | tail -n1)
+    [ -f "$VMLINUZ" ] && [ -f "$INITRD" ] || { echo "HATA: çekirdek/initrd bulunamadı"; exit 1; }
+    KVER=${VMLINUZ##*/vmlinuz-}
+fi
 echo "Çekirdek: $KVER"
 # Önceki derlemenin çıktılarını sil. DİKKAT: $KOK_IMAJ de $CIKTI içinde ve şu an
 # bağlı; "*.img" gibi geniş bir desen onu da silerdi (tests/build-test.sh denetler).
-rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \
+rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/pardusm-"$CIHAZ"-{boot,dtbo,vbmeta}.img "$CIKTI"/*.simg "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \
       "$CIKTI"/cmdline.txt "$CIKTI"/SHA256SUMS "$CIKTI"/kaynak-paketler.txt
 # GPL: imaja giren her kaynak paketin adı ve sürümü (docs/KAYNAK-KODU.md)
 chroot "$ROOTFS" dpkg-query -W -f='${source:Package} ${source:Version}\n' | sort -u > "$CIKTI/kaynak-paketler.txt"
@@ -289,6 +299,18 @@ case "$CIKTI_TURU" in
             if [ "$BOYUT" -gt $(( ${ANDROID_BOOT_SINIR_MB:-64} * 1024 * 1024 )) ]; then
                 echo "UYARI: boot-$m.img ${ANDROID_BOOT_SINIR_MB:-64} MB'tan büyük; boot bölümüne sığmayabilir."
                 echo "       initramfs'i küçültün (/etc/initramfs-tools/conf.d, MODULES=list)."
+            fi
+        done
+        ;;
+    halium)
+        # Değiştirilmeden: imzalı/doğrulanmış Droidian paketinin imajları
+        for tur in boot dtbo vbmeta; do
+            kaynak="$ROOTFS/boot/$tur.img-$KVER"
+            if [ -f "$kaynak" ]; then
+                cp "$kaynak" "$CIKTI/pardusm-$CIHAZ-$tur.img"
+                echo "  $tur.img: $(( $(stat -c %s "$kaynak") / 1024 / 1024 )) MB"
+            elif [ "$tur" = boot ]; then
+                echo "HATA: $kaynak yok"; exit 1
             fi
         done
         ;;

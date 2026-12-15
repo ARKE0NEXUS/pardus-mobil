@@ -10,10 +10,10 @@ on:
   workflow_dispatch:
     inputs:
       cihaz:
-        description: "Cihaz: qemu ya da sdm845"
+        description: "Cihaz: qemu, sdm845 ya da halium-miatoll (deneysel)"
         default: qemu
         type: choice
-        options: [qemu, sdm845]
+        options: [qemu, sdm845, halium-miatoll]
       sifreli:
         description: "LUKS disk şifrelemesi (deneysel; PARDUSM_SIFRELI=1)"
         type: boolean
@@ -73,7 +73,10 @@ jobs:
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
           bash scripts/depo-hazirla.sh
-          if [ "${{ inputs.cihaz }}" = sdm845 ]; then bash scripts/dis-paket-al.sh; fi
+          case "${{ inputs.cihaz }}" in
+            sdm845) bash scripts/dis-paket-al.sh ;;
+            halium-*) bash scripts/dis-paket-al.sh "config/halium/${{ inputs.cihaz }}.conf" ;;
+          esac
           bash scripts/paket-derle.sh
           bash scripts/uygulama-depoya-ekle.sh uygulama/*.deb
       - name: İmajı derle
@@ -119,6 +122,8 @@ jobs:
           mkdir -p video4k && cp tanitim/cikti/pardusm-tanitim-4k.mp4 video4k/ 2>/dev/null || true
           if [ "${{ inputs.cihaz }}" = sdm845 ]; then
             sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-sdm845-imajlar.tar.zst *.simg *.img SHA256SUMS" || true
+          elif [ "${{ inputs.cihaz }}" != qemu ]; then
+            sudo sh -c "cd $C && tar -c --zstd -f $PWD/sonuc/pardusm-${{ inputs.cihaz }}-imajlar.tar.zst *.img SHA256SUMS" || true
           fi
           sudo chown -R "$(id -un):" sonuc; ls -la sonuc
       - uses: actions/upload-artifact@v7
