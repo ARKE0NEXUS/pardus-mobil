@@ -27,7 +27,7 @@ Crate sürümleri (gtk4 0.9, libadwaita 0.7) Debian 13 / Pardus 25 deposundaki
 sayede derleme chroot'unda internetsiz (crates.io'ya çıkmadan) derlenir:
 
 ```sh
-sudo ./scripts/uygulama-chroot-derle.sh pardusm-merkez cikti/
+sudo ./scripts/uygulama-chroot-derle.sh cikti/ pardusm-merkez
 ```
 
 Dağıtılan arm64 paketi bu yolla üretilir (İmaj iş akışı). Ayrıca GitHub Actions

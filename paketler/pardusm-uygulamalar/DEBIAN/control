@@ -1,10 +1,10 @@
 Package: pardusm-uygulamalar
-Version: 0.2.2
+Version: 0.2.3
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: metapackages
 Priority: optional
-Depends: pardusm-temel, pardusm-hosgeldin (>= 0.2.0),
+Depends: pardusm-temel, pardusm-hosgeldin (>= 0.3.0),
  gnome-calls, chatty, gnome-contacts,
  epiphany-browser, portfolio-filemanager,
  gnome-text-editor, gnome-calculator, gnome-weather,

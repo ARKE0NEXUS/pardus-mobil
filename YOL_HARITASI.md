@@ -94,6 +94,6 @@ sunucusunda yapılır (yerel diskte yer az).
        (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7) internetsiz derlenmesi
 5. [x] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
 6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, QEMU sınaması (`docs/SIFRELEME.md`; uygulandı, CI doğrulaması bekleniyor)
-7. [ ] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması
+7. [ ] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması (`uygulamalar/pardusm-hosgeldin` 0.3.0; CI doğrulaması bekleniyor)
 8. [ ] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması
 9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)

@@ -24,8 +24,8 @@ on:
         default: true
 
 jobs:
-  merkez:
-    name: Pardus Mobil Merkezi arm64 (Pardus 25 chroot, internetsiz crate)
+  uygulamalar:
+    name: Rust uygulamaları arm64 (Pardus 25 chroot, internetsiz crate)
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v5
@@ -33,23 +33,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mmdebstrap curl ca-certificates dpkg-dev file
-      - name: Pardus 25 chroot'unda derle ve paketle
+      - name: Pardus 25 chroot'unda derle ve paketle (uygulamalar/*)
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
-          sudo -E bash scripts/uygulama-chroot-derle.sh pardusm-merkez merkez
-          sudo chown -R "$(id -un):" merkez
-          dpkg-deb -I merkez/*.deb | sed -n '/Package:/,$p'
+          sudo -E bash scripts/uygulama-chroot-derle.sh uygulama
+          sudo chown -R "$(id -un):" uygulama
+          for d in uygulama/*.deb; do dpkg-deb -I "$d" | sed -n '/Package:/,/Depends:/p'; dpkg-deb -c "$d" | awk '{print "   "$6}'; done
       - uses: actions/upload-artifact@v5
         with:
-          name: merkez-deb
+          name: uygulama-deb
           path: |
-            merkez/*.deb
-            merkez/*.Cargo.lock
+            uygulama/*.deb
+            uygulama/*.Cargo.lock
           retention-days: 3
 
   imaj:
     name: İmaj (${{ inputs.cihaz }}${{ inputs.sifreli && ', şifreli' || '' }})
-    needs: merkez
+    needs: uygulamalar
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
@@ -58,8 +58,8 @@ jobs:
           fetch-depth: 0   # paket changelog'ları git geçmişinden üretilir
       - uses: actions/download-artifact@v5
         with:
-          name: merkez-deb
-          path: merkez
+          name: uygulama-deb
+          path: uygulama
       - name: Araçlar
         run: |
           sudo apt-get update
@@ -75,7 +75,7 @@ jobs:
           bash scripts/depo-hazirla.sh
           if [ "${{ inputs.cihaz }}" = sdm845 ]; then bash scripts/dis-paket-al.sh; fi
           bash scripts/paket-derle.sh
-          bash scripts/uygulama-depoya-ekle.sh merkez/*.deb
+          bash scripts/uygulama-depoya-ekle.sh uygulama/*.deb
       - name: İmajı derle
         run: sudo -E env PARDUSM_GEREKEN_GB=6 PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} bash build.sh "${{ inputs.cihaz }}"
       - name: QEMU testi, ekran görüntüleri, Türkçe denetimi

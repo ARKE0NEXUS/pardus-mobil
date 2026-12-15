@@ -28,7 +28,8 @@ Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) · Kullanıcı kılavuzu ve SS
 | `pardusm-ayarlar` | Phosh'u sistem dilinde açar; Pardus 25 duvar kâğıdı ve `pardus-gnome` ikonları; ilk açılışta disk genişletme |
 | `pardusm-temel` | Sistem + Phosh arayüzü + modem/ses/ağ/sensör servisleri (üst paket) |
 | `pardusm-uygulamalar` | Telefon (gnome-calls), Mesajlar (chatty), Rehber, GNOME Web, Dosyalar, Hesap Makinesi, Hava Durumu, GNOME Yazılım (güncellemeler) (üst paket) |
-| `pardusm-hosgeldin` | İlk girişte açılan tanıtım/ilk ayarlar uygulaması (GTK4 + libadwaita, Python) |
+| `pardusm-hosgeldin` | İlk girişte açılan tanıtım/ilk ayarlar uygulaması; varsayılan parola değişmeden ileri geçilmez (Rust + GTK4 + libadwaita, `uygulamalar/`) |
+| `pardusm-merkez` | Pardus Mobil Merkezi: sistem bilgisi, güvenlik duvarı, güncellemeler, rakamlı PIN, USB ağı, tanı (Rust + GTK4 + libadwaita, `uygulamalar/`) |
 | `pardusm-tani` | Donanım tanı aracı: modem, SIM, mobil veri, SMS, Wi-Fi, ses, sensör denetimi (`pardusm-tani --rapor`) |
 | `pardusm-usb-ag` | Telefon USB ile bağlanınca ağ açar (telefon `172.16.42.1`); ekransız hata ayıklama |
 | `pardusm-guvenlik` | Otomatik güvenlik güncellemeleri (yalnızca Pardus güvenlik deposu) ve nftables güvenlik duvarı (gelen bağlantılar varsayılan kapalı) |

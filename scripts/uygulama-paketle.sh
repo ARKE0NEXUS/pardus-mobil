@@ -29,12 +29,20 @@ A="$GECICI/$AD"
 install -Dm755 "$IKILI" "$A/usr/bin/$AD"
 # veri/ altındaki dosyaların yerleri dosya türüne göre
 for f in "$U"/veri/*; do
+    [ -f "$f" ] || continue
     case "$f" in
         *.desktop) install -Dm644 "$f" "$A/usr/share/applications/${f##*/}" ;;
         *.policy)  install -Dm644 "$f" "$A/usr/share/polkit-1/actions/${f##*/}" ;;
         *.svg)     install -Dm644 "$f" "$A/usr/share/icons/hicolor/scalable/apps/${f##*/}" ;;
         *)         install -Dm755 "$f" "$A/usr/libexec/${f##*/}" ;;
     esac
+done
+# veri/autostart/*.desktop: oturum açılışında başlatılır (/etc/xdg/autostart, conffile)
+KONFFILES=()
+for f in "$U"/veri/autostart/*.desktop; do
+    [ -f "$f" ] || continue
+    install -Dm644 "$f" "$A/etc/xdg/autostart/${f##*/}"
+    KONFFILES+=("/etc/xdg/autostart/${f##*/}")
 done
 install -Dm644 /dev/stdin "$A/usr/share/doc/$AD/copyright" <<KOPYA
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -53,6 +61,7 @@ KOPYA
 
 BOYUT=$(du -sk "$A" | cut -f1)
 mkdir -p "$A/DEBIAN"
+if [ ${#KONFFILES[@]} -gt 0 ]; then printf '%s\n' "${KONFFILES[@]}" > "$A/DEBIAN/conffiles"; fi
 {
     echo "Package: $AD"
     echo "Version: $SURUM"
