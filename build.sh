@@ -201,6 +201,19 @@ if [ -f "$CIHAZ_DIZINI/ozellestir.sh" ]; then
         --customize-hook="chroot \"\$1\" /bin/bash /tmp/cihaz-ozellestir.sh"
     )
 fi
+# APT_SABIT (cihaz.conf, ör. Halium: "ofono=<Droidian sürümü>"): Pardus'ta daha
+# yüksek sürümü olan paketin belirli sürümü kurulsun diye derleme boyunca apt pin
+# 1001. Kurulu sistemde aynı pin'i cihaz paketi /etc/apt/preferences.d ile taşır.
+TERCIH_KANCASI=()
+if [ -n "${APT_SABIT:-}" ]; then
+    for s in $APT_SABIT; do
+        printf 'Package: %s\nPin: version %s\nPin-Priority: 1001\n\n' "${s%%=*}" "${s#*=}"
+    done > "$IS/apt-tercih"
+    TERCIH_KANCASI=(
+        --setup-hook="mkdir -p \"\$1/etc/apt/preferences.d\" && cp '$IS/apt-tercih' \"\$1/etc/apt/preferences.d/pardusm-derleme\""
+        --customize-hook="rm -f \"\$1/etc/apt/preferences.d/pardusm-derleme\""
+    )
+fi
 # Şifreleme kancası ozellestir.sh'den ÖNCE çalışmalı: o betik sonunda apt
 # listelerini siler, sonrasında apt-get install paket bulamaz.
 SIFRELEME_KANCASI=()
@@ -224,6 +237,7 @@ mmdebstrap \
     --variant=important \
     --skip=check/empty \
     --hook-dir=/usr/share/mmdebstrap/hooks/merged-usr \
+    "${TERCIH_KANCASI[@]}" \
     --keyring="$IS/anahtarlar.gpg" \
     --include="$DAHIL" \
     --aptopt='Acquire::Retries "5"' \

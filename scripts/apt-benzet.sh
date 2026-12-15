@@ -17,6 +17,10 @@ mkdir -p "$A"/{lists/partial,cache/archives/partial,etc/trusted.gpg.d,etc/prefer
 : > "$A/status"
 cp "$(bash "$KOK/scripts/pardus-anahtar.sh")" "$A/etc/trusted.gpg.d/pardus.gpg"
 cp "$PARDUSM_VERI/depo/www/pardusm-depo.gpg" "$A/etc/trusted.gpg.d/pardusm.gpg"
+# build.sh ile aynı: APT_SABIT (paket=sürüm) için pin 1001
+for s in ${APT_SABIT:-}; do
+    printf 'Package: %s\nPin: version %s\nPin-Priority: 1001\n\n' "${s%%=*}" "${s#*=}"
+done > "$A/etc/preferences.d/pardusm-derleme"
 D_DEPO="${DERLEME_AYNASI:+$DERLEME_AYNASI/pardus}"; D_DEPO="${D_DEPO:-$DEPO}"
 cat > "$A/etc/sources.list" <<EOF
 deb $D_DEPO $SURUM $BILESENLER

@@ -1,10 +1,10 @@
 Package: pardusm-cihaz-halium-miatoll
-Version: 0.1.1
+Version: 0.1.2
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: misc
 Priority: optional
-Depends: pardusm-temel, pulseaudio,
+Depends: pulseaudio, pardusm-temel,
  linux-bootimage-xiaomi-miatoll, adaptation-hybris-api29-phone,
  adaptation-miatoll-configs, adaptation-miatoll-android,
  ofono-binder-plugin, ofono-configs-binder-common, adaptation-hybris-phosh,
