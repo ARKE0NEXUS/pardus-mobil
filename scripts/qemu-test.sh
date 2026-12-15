@@ -20,6 +20,11 @@ if [ "${1:-}" = "--degerlendir" ]; then
     BASLA=$(date +%s)
 else
     [ -f "$IMAJ" ] || { echo "İmaj yok: $IMAJ  (önce: sudo ./build.sh qemu)"; exit 1; }
+    if [ "$(head -c 4 "$IMAJ")" = "LUKS" ]; then
+        echo "Şifreli imaj: disk parolası ekranda (unl0kr) girilir; ekransız test yapılamaz."
+        echo "Bunun yerine: ./scripts/qemu-ekran.sh  (ya da sudo ./scripts/derleme-sonrasi.sh)"
+        exit 1
+    fi
     command -v qemu-system-aarch64 >/dev/null || { echo "qemu-system-aarch64 yok: sudo ./scripts/hazirla.sh"; exit 1; }
 
     # İlk açılış genişletmesinin denenebilmesi için imaj dosyasını büyüt (seyrek: yer kaplamaz)

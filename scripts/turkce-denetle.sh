@@ -6,11 +6,22 @@
 set -uo pipefail
 HEDEF="${1:?kök dizin ya da .img dosyası}"
 BAGLANDI=""
+ESLEME=""
 if [ -f "$HEDEF" ]; then
     K=$(mktemp -d)
-    mount -o loop,ro "$HEDEF" "$K" || { echo "HATA: $HEDEF bağlanamadı"; exit 1; }
+    AYGIT="$HEDEF"; SECENEK=loop,ro
+    if [ "$(head -c 4 "$HEDEF")" = "LUKS" ]; then
+        # Şifreli imaj (PARDUSM_SIFRELI=1): varsayılan parolayla salt okunur aç
+        KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+        PAROLA="$(sed -n 's/^PAROLA=//p' "$KOK/config/pardusm.conf" | tr -d '"')"
+        ESLEME="pardusm_denetim_$$"
+        printf '%s' "$PAROLA" | cryptsetup open --readonly --key-file=- "$HEDEF" "$ESLEME" \
+            || { echo "HATA: şifreli imaj açılamadı"; exit 1; }
+        AYGIT="/dev/mapper/$ESLEME"; SECENEK=ro
+    fi
+    mount -o "$SECENEK" "$AYGIT" "$K" || { echo "HATA: $HEDEF bağlanamadı"; exit 1; }
     BAGLANDI="$K"
-    trap 'umount "$BAGLANDI"; rmdir "$BAGLANDI"' EXIT
+    trap 'umount "$BAGLANDI"; rmdir "$BAGLANDI"; [ -z "$ESLEME" ] || cryptsetup close "$ESLEME"' EXIT
 else
     K="$HEDEF"
 fi

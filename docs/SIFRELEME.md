@@ -1,0 +1,46 @@
+# Disk şifreleme (LUKS) — deneysel
+
+Pardus Mobil imajı isteğe bağlı olarak şifreli kök dosya sistemiyle derlenebilir.
+Telefon açılırken, sistem başlamadan önce ekranda **unl0kr** dokunmatik klavyesi
+çıkar ve disk parolası sorulur. Parola doğruysa açılış normal sürer.
+
+```sh
+PARDUSM_SIFRELI=1 sudo -E ./build.sh qemu      # ya da sdm845
+./scripts/qemu-ekran.sh                         # disk parolasını QMP ile yazar, Phosh'u sınar
+```
+
+GitHub Actions'ta: **Actions → İmaj → cihaz=qemu, sifreli=true**.
+
+## Nasıl çalışır
+
+| Adım | Nerede | Ne yapar |
+|---|---|---|
+| Paketler | `build.sh` | `cryptsetup-initramfs` ve `unl0kr` imaja eklenir |
+| `hooks/sifreleme.sh` | imaj içinde | `/etc/crypttab` (`pardusm_kok`, unl0kr anahtar betiği), `CRYPTSETUP=y`, QEMU için initramfs'e virtio ekran/klavye sürücüleri; initramfs yeniden üretilir ve içinde cryptsetup, unl0kr ve crypttab olduğu denetlenir |
+| 5b/6 adımı | `build.sh` | küçültülmüş ext4 imaj, LUKS2 kabına (aes-xts-plain64, 512 bit, argon2id 4 tur / 256 MB) şifrelenerek yazılır |
+| İlk açılış | `pardusm-genislet` | önce `cryptsetup resize`, sonra `resize2fs` |
+| Denetim | `qemu-ekran.sh`, `turkce-denetle.sh` | şifreli imajı tanır (`LUKS` imzası); biri parolayı ekrana yazar, diğeri imajı salt okunur açar |
+
+Disk parolası başlangıçta varsayılan PIN'dir (`config/pardusm.conf` → `PAROLA`).
+unl0kr klavye düzeni `us`'tir; rakamlardan oluşan bir PIN her düzende aynı yazılır.
+
+## Bilinen sınırlar (önemli)
+
+1. **Bütün imajlar aynı birim anahtarını (volume key) paylaşır.** Parolayı
+   değiştirmek (`cryptsetup luksChangeKey`) birim anahtarını değiştirmez. Aynı
+   imajı indiren biri, LUKS başlığından birim anahtarını bildiği varsayılan
+   parolayla çıkarabilir ve bu anahtar parola değişse bile geçerli kalır.
+   Gerçek koruma için telefonda **ilk iş birim anahtarı yenilenmelidir**:
+   ```sh
+   sudo cryptsetup reencrypt --resilience checksum /dev/<kök-bölüm>
+   ```
+   (Çevrim içi çalışır, sistem açıkken yapılabilir; sürer ama yarıda kalırsa
+   kaldığı yerden devam eder.) Ardından disk parolası değiştirilmelidir:
+   `sudo cryptsetup luksChangeKey /dev/<kök-bölüm>`.
+   Bu iki adımı Pardus Mobil Merkezi'nden yapılabilir hâle getirmek planlanıyor.
+2. Kilit ekranı PIN'i ile disk parolası ayrıdır; biri değişince öteki değişmez.
+3. sdm845 telefonlarda boot.img içindeki initramfs'in unl0kr ile dokunmatik ekranı
+   açabildiği gerçek cihazda **denenmedi**. Gerçek telefona yalnızca QEMU'da
+   sınanmış, şifresiz imajlar yazılmalıdır.
+4. Şifreli imaj seyrek (sparse) değildir: rootfs dosyası şifresiz olana göre büyük
+   yer kaplar ve fastboot ile yazması daha uzun sürer.

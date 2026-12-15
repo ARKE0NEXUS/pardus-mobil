@@ -14,6 +14,10 @@ on:
         default: qemu
         type: choice
         options: [qemu, sdm845]
+      sifreli:
+        description: "LUKS disk şifrelemesi (deneysel; PARDUSM_SIFRELI=1)"
+        type: boolean
+        default: false
       video:
         description: "Tanıtım videosu üret (yalnızca qemu)"
         type: boolean
@@ -44,7 +48,7 @@ jobs:
           retention-days: 3
 
   imaj:
-    name: İmaj (${{ inputs.cihaz }})
+    name: İmaj (${{ inputs.cihaz }}${{ inputs.sifreli && ', şifreli' || '' }})
     needs: merkez
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
@@ -61,7 +65,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             mmdebstrap reprepro gnupg curl ca-certificates xz-utils zstd e2fsprogs dosfstools \
-            dpkg-dev android-sdk-libsparse-utils qemu-system-arm \
+            dpkg-dev android-sdk-libsparse-utils qemu-system-arm cryptsetup-bin \
             ipxe-qemu python3 python3-pil ffmpeg fonts-ubuntu librsvg2-bin
           uname -m; nproc; free -h; df -h / /mnt 2>/dev/null || true
           ls -l /dev/kvm 2>/dev/null || echo "KVM yok: QEMU testi yazılım öykünmesiyle"
@@ -73,7 +77,7 @@ jobs:
           bash scripts/paket-derle.sh
           bash scripts/uygulama-depoya-ekle.sh merkez/*.deb
       - name: İmajı derle
-        run: sudo -E env PARDUSM_GEREKEN_GB=6 bash build.sh "${{ inputs.cihaz }}"
+        run: sudo -E env PARDUSM_GEREKEN_GB=6 PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} bash build.sh "${{ inputs.cihaz }}"
       - name: QEMU testi, ekran görüntüleri, Türkçe denetimi
         if: inputs.cihaz == 'qemu'
         run: sudo -E bash scripts/derleme-sonrasi.sh

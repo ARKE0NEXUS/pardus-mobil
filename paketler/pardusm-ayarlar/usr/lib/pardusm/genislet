@@ -1,0 +1,19 @@
+#!/bin/sh
+# Kök dosya sistemini bölümün (ya da sanal diskin) tamamına genişletir; ilk açılışta
+# pardusm-genislet.service çalıştırır. Kök LUKS şifreliyse (PARDUSM_SIFRELI=1
+# imajları) önce şifreli kap büyütülür: LUKS2 birim anahtarı açılışta çekirdek
+# anahtarlığına konduğu için "cryptsetup resize" parola sormaz.
+set -eu
+
+kaynak=$(findmnt -no SOURCE /)
+case "$kaynak" in
+    /dev/mapper/*)
+        ad=${kaynak#/dev/mapper/}
+        if command -v cryptsetup >/dev/null && cryptsetup status "$ad" 2>/dev/null | grep -q 'type: *LUKS'; then
+            cryptsetup resize "$ad"
+        fi
+        ;;
+esac
+resize2fs "$kaynak"
+mkdir -p /var/lib/pardusm
+touch /var/lib/pardusm/genisletildi

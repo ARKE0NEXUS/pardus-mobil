@@ -92,7 +92,7 @@ sunucusunda yapılır (yerel diskte yer az).
 4. [ ] Pardus Mobil Merkezi'nin Pardus 25 chroot'unda, Pardus'un Rust paketleriyle
        (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7) internetsiz derlenmesi
 5. [x] E-posta (geary) varsayılan uygulamalara (derleme artık GitHub'da; yer sorunu yok)
-6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, `qemu-test.sh --sifreli`
+6. [ ] LUKS disk şifreleme: `PARDUSM_SIFRELI=1`, unl0kr, QEMU sınaması (`docs/SIFRELEME.md`; uygulandı, CI doğrulaması bekleniyor)
 7. [ ] Hoş Geldin'in Rust + GTK4 + libadwaita'ya taşınması
 8. [ ] Droidian anahtar parmak izinin bağımsız kaynaklardan doğrulanması
 9. [ ] Kullanıcı kararı bekleyen: apt deposunun yayın yeri (öneri: GitHub Pages)

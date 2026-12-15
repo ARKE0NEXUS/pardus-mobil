@@ -5,7 +5,7 @@ After=local-fs.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'resize2fs "$(findmnt -no SOURCE /)" && mkdir -p /var/lib/pardusm && touch /var/lib/pardusm/genisletildi'
+ExecStart=/usr/lib/pardusm/genislet
 
 [Install]
 WantedBy=multi-user.target

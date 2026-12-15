@@ -84,6 +84,10 @@ temizle() {
         kill -TERM "$MMDEBSTRAP_PID" 2>/dev/null || true
         sleep 5
     fi
+    # Yarıda kalan LUKS eşlemesi (5b adımı)
+    if [ -n "${ESLEME:-}" ] && [ -e "/dev/mapper/$ESLEME" ]; then
+        cryptsetup close "$ESLEME" 2>/dev/null || true
+    fi
     bagi_coz
 }
 trap temizle EXIT
@@ -104,7 +108,11 @@ if [ -d /mnt/c ]; then
     BEKCI=$!
 fi
 
-for arac in mmdebstrap mkfs.ext4 curl dpkg-deb; do
+# LUKS disk şifrelemesi (deneysel): PARDUSM_SIFRELI=1 sudo -E ./build.sh <cihaz>
+SIFRELI="${PARDUSM_SIFRELI:-0}"
+ARACLAR=(mmdebstrap mkfs.ext4 curl dpkg-deb)
+if [ "$SIFRELI" = 1 ]; then ARACLAR+=(cryptsetup); fi
+for arac in "${ARACLAR[@]}"; do
     command -v "$arac" >/dev/null || { echo "HATA: '$arac' yok. Önce: sudo ./scripts/hazirla.sh"; exit 1; }
 done
 if [ "$(dpkg --print-architecture)" != "$MIMARI" ] && [ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]; then
@@ -158,6 +166,8 @@ mapfile -t PAKETLER < <(
         liste_oku "$KOK"/config/paketler/*.list
         # shellcheck disable=SC2086
         printf '%s\n' $CIHAZ_PAKETLERI
+        # Şifreli imaj: initramfs'te cryptsetup ve dokunmatik parola ekranı (unl0kr)
+        if [ "$SIFRELI" = 1 ]; then printf '%s\n' cryptsetup-initramfs unl0kr; fi
     } | sort -u
 )
 EKSIK=()
@@ -190,6 +200,15 @@ if [ -f "$CIHAZ_DIZINI/ozellestir.sh" ]; then
         --customize-hook="chroot \"\$1\" /bin/bash /tmp/cihaz-ozellestir.sh"
     )
 fi
+SIFRELEME_KANCASI=()
+SIFRELI_UUID=""
+if [ "$SIFRELI" = 1 ]; then
+    SIFRELI_UUID=$(cat /proc/sys/kernel/random/uuid)
+    SIFRELEME_KANCASI=(
+        --customize-hook="cp '$KOK/hooks/sifreleme.sh' \"\$1/tmp/sifreleme.sh\""
+        --customize-hook="chroot \"\$1\" env SIFRELI_UUID='$SIFRELI_UUID' CIHAZ='$CIHAZ' /bin/bash /tmp/sifreleme.sh"
+    )
+fi
 OVERLAY=()
 for d in "$KOK/overlay" "$CIHAZ_DIZINI/overlay"; do
     [ -d "$d" ] && OVERLAY+=(--customize-hook="cp -a '$d/.' \"\$1/\"")
@@ -212,6 +231,7 @@ mmdebstrap \
     --customize-hook="cp '$KOK/hooks/ozellestir.sh' \"\$1/tmp/ozellestir.sh\"" \
     --customize-hook="chroot \"\$1\" env KULLANICI='$KULLANICI' PAROLA='$PAROLA' MAKINE_ADI='$MAKINE_ADI' DIL='$DIL' SAAT_DILIMI='$SAAT_DILIMI' KLAVYE='$KLAVYE' KOK_ETIKET='$KOK_ETIKET' CIHAZ='$CIHAZ' /bin/bash /tmp/ozellestir.sh" \
     "${CIHAZ_KANCASI[@]}" \
+    "${SIFRELEME_KANCASI[@]}" \
     --hook-dir=/usr/share/mmdebstrap/hooks/file-mirror-automount \
     "$SURUM-deb" "$ROOTFS" "${DERLEME_KAYNAKLARI[@]}" &
 # Arka planda + wait: betik durdurulursa (TERM/INT) wait hemen döner, EXIT
@@ -301,6 +321,31 @@ BOYUT_MB=$(( BLOK_SAYISI * BLOK_BOYUTU / 1024 / 1024 + 512 ))
 truncate -s "${BOYUT_MB}M" "$KOK_IMAJ"
 resize2fs "$KOK_IMAJ" >/dev/null 2>&1
 echo "Kök imaj: $KOK_IMAJ (dosya sistemi ${BOYUT_MB} MB, kullanılan $KULLANILAN)"
+
+if [ "$SIFRELI" = 1 ]; then
+    adim "5b/6 LUKS2 şifreli kap (deneysel)"
+    # ext4 imajı, başına LUKS2 başlığı (32 MB pay) eklenmiş bir kaba şifrelenerek
+    # yazılır. Parola başlangıçta varsayılan PIN'dir; argon2id maliyeti sabit
+    # (4 tur, 256 MB): CI'nin hızlı işlemcisinde ölçülüp telefonda dakikalar sürmesin.
+    # DİKKAT: tüm imajlar aynı birim anahtarını paylaşır; telefonda ilk iş
+    # "cryptsetup reencrypt" ile yenilenmeli (docs/SIFRELEME.md).
+    LUKS_IMAJ="$KOK_IMAJ.luks"
+    ESLEME="pardusm_derleme_$$"
+    rm -f "$LUKS_IMAJ"
+    truncate -s $(( $(stat -c %s "$KOK_IMAJ") + 32 * 1024 * 1024 )) "$LUKS_IMAJ"
+    printf '%s' "$PAROLA" | cryptsetup luksFormat -q --type luks2 \
+        --uuid "$SIFRELI_UUID" --label pardusm-sifreli \
+        --cipher aes-xts-plain64 --key-size 512 \
+        --pbkdf argon2id --pbkdf-memory 262144 --pbkdf-parallel 2 --pbkdf-force-iterations 4 \
+        --key-file=- "$LUKS_IMAJ"
+    printf '%s' "$PAROLA" | cryptsetup open --key-file=- "$LUKS_IMAJ" "$ESLEME"
+    # conv=sparse KULLANMA: yazılmayan şifreli bloklar sıfır değil rastgele okunur
+    dd if="$KOK_IMAJ" of="/dev/mapper/$ESLEME" bs=4M conv=fsync status=none
+    e2fsck -fn "/dev/mapper/$ESLEME" >/dev/null || { cryptsetup close "$ESLEME"; echo "HATA: şifreli kaptaki dosya sistemi tutarsız" >&2; exit 1; }
+    cryptsetup close "$ESLEME"
+    mv -f "$LUKS_IMAJ" "$KOK_IMAJ"
+    cryptsetup luksDump "$KOK_IMAJ" | grep -E '^(Version|UUID|Label|	Cipher|	PBKDF)' || true
+fi
 
 # ---------------------------------------------------------------------------
 adim "6/6 Cihaza özel çıktı ($CIKTI_TURU)"
