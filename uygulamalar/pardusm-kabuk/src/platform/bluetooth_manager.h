@@ -20,7 +20,11 @@
 #include <QVariantMap>
 
 #include <functional>
+#include <utility>
+#include <vector>
 
+class QDBusPendingCall;
+class QDBusPendingCallWatcher;
 class QDBusServiceWatcher;
 
 
@@ -98,6 +102,7 @@ private Q_SLOTS:
     void on_interfaces_added(const QDBusMessage &msg);
     void on_interfaces_removed(const QDBusMessage &msg);
     void on_properties_changed(const QDBusMessage &msg);
+    void on_call_finished(QDBusPendingCallWatcher *watcher);
 
 private:
     friend class BluetoothAgent;
@@ -114,12 +119,16 @@ private:
                       const Callback &on_success = {}, const ErrorCallback &on_error = {});
     void call(const QString &path, const QString &iface, const QString &method, const QVariantList &args,
               const QString &busy_path, int timeout_ms, const Callback &on_success = {});
+    void watch(const QDBusPendingCall &call, const std::function<void(const QDBusMessage &)> &handler);
     void set_busy(const QString &path, bool busy);
     void report_error(const QString &device_path, const QString &error);
     void begin_agent_request(const QDBusMessage &msg, const QString &device_path, int passkey);
     void drop_agent_request(bool accept);
 
     QDBusServiceWatcher *watcher_ = nullptr;
+    using Handler = std::function<void(const QDBusMessage &)>;
+    using PendingCall = std::pair<QDBusPendingCallWatcher *, Handler>;
+    std::vector<PendingCall> pending_calls_;
     BluetoothAgent *agent_ = nullptr;
     QString adapter_path_;
     bool powered_ = false;

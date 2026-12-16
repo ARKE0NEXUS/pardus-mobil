@@ -84,7 +84,7 @@ bool is_valid_address(const std::string &address)
 
 std::string display_name(const Device &device)
 {
-    const std::string name = trim(device.name);
+    std::string name = trim(device.name);
     if (name.empty() || is_address_alias(name, device.address))
         return device.address;
     return name;

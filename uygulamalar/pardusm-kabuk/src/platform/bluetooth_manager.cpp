@@ -13,6 +13,8 @@
 #include <QDBusVariant>
 #include <QProcess>
 
+#include <algorithm>
+
 namespace {
 
 using InterfaceMap = QMap<QString, QVariantMap>;
@@ -200,10 +202,7 @@ void BluetoothManager::load_objects()
         return;
     QDBusMessage msg = QDBusMessage::createMethodCall(BLUEZ, QStringLiteral("/"), OBJECT_MANAGER_IFACE,
                                                       QStringLiteral("GetManagedObjects"));
-    auto *w = new QDBusPendingCallWatcher(bus.asyncCall(msg, 5000), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
-        call->deleteLater();
-        const QDBusMessage reply = call->reply();
+    watch(bus.asyncCall(msg, 5000), [this](const QDBusMessage &reply) {
         if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
             return;  // bluetoothd not running: stay quiet, the watcher re-runs us
         const auto objects = demarshal<ManagedObjects>(reply.arguments().constFirst());
@@ -340,6 +339,28 @@ void BluetoothManager::on_properties_changed(const QDBusMessage &msg)
     }
 }
 
+void BluetoothManager::watch(const QDBusPendingCall &call, const std::function<void(const QDBusMessage &)> &handler)
+{
+    // Watchers are parented to `this`; the handler table keeps ownership explicit and
+    // lets on_call_finished run through a member slot (no capturing functor objects).
+    auto *w = new QDBusPendingCallWatcher(call, this);
+    pending_calls_.emplace_back(w, handler);
+    connect(w, &QDBusPendingCallWatcher::finished, this, &BluetoothManager::on_call_finished);
+}
+
+void BluetoothManager::on_call_finished(QDBusPendingCallWatcher *watcher)
+{
+    const auto it = std::find_if(pending_calls_.begin(), pending_calls_.end(),
+                                 [watcher](const PendingCall &p) { return p.first == watcher; });
+    watcher->deleteLater();
+    if (it == pending_calls_.end())
+        return;
+    const Handler handler = std::move(it->second);
+    pending_calls_.erase(it);
+    if (handler)
+        handler(watcher->reply());
+}
+
 // ------------------------------------------------------------------ operations
 
 void BluetoothManager::set_busy(const QString &path, bool busy)
@@ -370,10 +391,7 @@ void BluetoothManager::call(const QString &path, const QString &iface, const QSt
     QDBusMessage msg = QDBusMessage::createMethodCall(BLUEZ, path, iface, method);
     msg.setArguments(args);
     set_busy(busy_path, true);
-    auto *w = new QDBusPendingCallWatcher(bus.asyncCall(msg, timeout_ms), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this, path, busy_path, on_success](QDBusPendingCallWatcher *c) {
-        c->deleteLater();
-        const QDBusMessage reply = c->reply();
+    watch(bus.asyncCall(msg, timeout_ms), [this, path, busy_path, on_success](const QDBusMessage &reply) {
         set_busy(busy_path, false);
         if (reply.type() == QDBusMessage::ErrorMessage)
             report_error(path, reply.errorName());
@@ -392,10 +410,7 @@ void BluetoothManager::set_property(const QString &path, const QString &iface, c
     QDBusMessage msg = QDBusMessage::createMethodCall(BLUEZ, path, shell::dbus::DBUS_PROPERTIES,
                                                       QStringLiteral("Set"));
     msg << iface << name << QVariant::fromValue(QDBusVariant(value));
-    auto *w = new QDBusPendingCallWatcher(bus.asyncCall(msg, 10000), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this, path, on_success, on_error](QDBusPendingCallWatcher *c) {
-        c->deleteLater();
-        const QDBusMessage reply = c->reply();
+    watch(bus.asyncCall(msg, 10000), [this, path, on_success, on_error](const QDBusMessage &reply) {
         if (reply.type() == QDBusMessage::ErrorMessage) {
             if (on_error)
                 on_error(reply.errorName());
@@ -511,10 +526,7 @@ void BluetoothManager::register_agent()
     QDBusMessage reg = QDBusMessage::createMethodCall(BLUEZ, manager_path, AGENT_MANAGER_IFACE,
                                                       QStringLiteral("RegisterAgent"));
     reg << QVariant::fromValue(QDBusObjectPath(AGENT_PATH)) << QStringLiteral("DisplayYesNo");
-    auto *w = new QDBusPendingCallWatcher(bus.asyncCall(reg, 5000), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this, manager_path](QDBusPendingCallWatcher *c) {
-        c->deleteLater();
-        const QDBusMessage reply = c->reply();
+    watch(bus.asyncCall(reg, 5000), [this, manager_path](const QDBusMessage &reply) {
         const bool already = reply.errorName() == QLatin1String("org.bluez.Error.AlreadyExists");
         if (reply.type() == QDBusMessage::ErrorMessage && !already) {
             shell::log_line(QStringLiteral("bluetooth: RegisterAgent failed: %1").arg(reply.errorName()));

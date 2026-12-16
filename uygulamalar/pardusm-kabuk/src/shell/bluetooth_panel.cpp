@@ -251,7 +251,7 @@ QWidget *BluetoothPanel::make_row(const QString &path)
     text_col->addWidget(detail_lbl);
     layout->addLayout(text_col, 1);
 
-    auto add_btn = [&](const QString &label, const QString &accessible, const QString &style, auto slot) {
+    auto add_btn = [&](const QString &label, const QString &accessible, const QString &style, const auto &slot) {
         auto *btn = new QPushButton(label, row);
         btn->setAccessibleName(accessible);
         btn->setMinimumHeight(38);
