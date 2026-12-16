@@ -6,6 +6,8 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <vector>
+
 class QDBusPendingCallWatcher;
 class QMouseEvent;
 
@@ -48,6 +50,7 @@ private:
 
     QTimer zaman_;
     QString saat_;
+    std::vector<QDBusPendingCallWatcher *> bekleyenler_;
     Ag ag_ = Ag::Bilinmiyor;
     bool tam_erisim_ = true;
     bool pil_var_ = false;

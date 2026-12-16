@@ -52,7 +52,9 @@ void Panel::bildirim_bagla()
                 SLOT(bildirim_durumu(int, bool)));
     QDBusMessage ms = QDBusMessage::createMethodCall(BILDIRIM, BILDIRIM_YOL, BILDIRIM, QStringLiteral("BildirimSayisi"));
     auto *w1 = new QDBusPendingCallWatcher(bus.asyncCall(ms, 2000), this);
+    bekleyenler_.push_back(w1);
     connect(w1, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        bekleyenler_.erase(std::remove(bekleyenler_.begin(), bekleyenler_.end(), w), bekleyenler_.end());
         const QDBusPendingReply<int> r = *w;
         if (r.isValid()) {
             bildirim_sayisi_ = std::max(0, r.value());
@@ -62,7 +64,9 @@ void Panel::bildirim_bagla()
     });
     QDBusMessage mr = QDBusMessage::createMethodCall(BILDIRIM, BILDIRIM_YOL, BILDIRIM, QStringLiteral("RahatsizEtme"));
     auto *w2 = new QDBusPendingCallWatcher(bus.asyncCall(mr, 2000), this);
+    bekleyenler_.push_back(w2);
     connect(w2, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        bekleyenler_.erase(std::remove(bekleyenler_.begin(), bekleyenler_.end(), w), bekleyenler_.end());
         const QDBusPendingReply<bool> r = *w;
         if (r.isValid()) {
             rahatsiz_etme_ = r.value();
@@ -99,7 +103,9 @@ void Panel::ozellik_iste(const QString &servis, const QString &yol, const QStrin
                                                     QStringLiteral("Get"));
     m << arayuz << ad;
     auto *bekleyen = new QDBusPendingCallWatcher(bus.asyncCall(m, 3000), this);
+    bekleyenler_.push_back(bekleyen);
     connect(bekleyen, &QDBusPendingCallWatcher::finished, this, [this, isle](QDBusPendingCallWatcher *c) {
+        bekleyenler_.erase(std::remove(bekleyenler_.begin(), bekleyenler_.end(), c), bekleyenler_.end());
         const QDBusPendingReply<QDBusVariant> yanit = *c;
         if (!yanit.isError())
             (this->*isle)(yanit.value().variant());
