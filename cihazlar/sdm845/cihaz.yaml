@@ -1,0 +1,73 @@
+# Pardus Mobil cihaz tanımı (CK1.03): Qualcomm Snapdragon 845 ailesi (DR5.1 uyumlu)
+sema_surumu: 1
+kimlik: sdm845
+ad: "Qualcomm Snapdragon 845 (OnePlus 6/6T, Poco F1)"
+aile: sdm845
+mimari: arm64
+destek: deneysel
+cikti_turu: android
+cihaz_paketi: pardusm-cihaz-sdm845
+uyumlu: "qcom,sdm845"
+eol: null
+
+cekirdek:
+  paket: linux-image-6.12-sdm845
+  ek: config/cekirdek/sdm845.ek
+  dtb: qcom/sdm845-oneplus-enchilada.dtb
+
+acilis:
+  bicim: android-bootimg
+  surum: 0
+  dtb_ekle: true
+  sayfa: 4096
+  taban: 0x0
+  cekirdek_ofset: 0x8000
+  ramdisk_ofset: 0x1000000
+  ikincil_ofset: 0x0
+  etiket_ofset: 0x100
+  cmdline: "root=LABEL=pardusm-root rw quiet splash"
+  ab: true
+  araclar: [pardusm-bootimg, qbootctl]
+
+ekran:
+  tip: oled
+  cozunurluk: [1080, 2280]
+  olcek: 2.5
+  yenileme_hz: [60]
+  koseler: 28
+
+modeller:
+  - kisa_ad: enchilada
+    uyumlu: "oneplus,enchilada"
+    dtb: qcom/sdm845-oneplus-enchilada.dtb
+    ek_cmdline: "console=ttyMSM0,115200"
+  - kisa_ad: fajita
+    uyumlu: "oneplus,fajita"
+    dtb: qcom/sdm845-oneplus-fajita.dtb
+    ek_cmdline: "console=ttyMSM0,115200"
+  - kisa_ad: beryllium-tianma
+    uyumlu: "xiaomi,beryllium"
+    dtb: qcom/sdm845-xiaomi-beryllium-tianma.dtb
+    ek_cmdline: "-"
+  - kisa_ad: beryllium-ebbg
+    uyumlu: "xiaomi,beryllium-ebbg"
+    dtb: qcom/sdm845-xiaomi-beryllium-ebbg.dtb
+    ek_cmdline: "-"
+
+dokunmatik: {donus: 0, avuc_reddi: true, kenar_olu_bolge: 6}
+gpu: {surucu: freedreno, vulkan: turnip}
+ses: {ucm: "sdm845/OnePlus6", arama_yolu: "q6voice", aec_profil: "mobil-varsayilan"}
+kamera: {boru_hatti: "libcamera-softisp"}
+video: {v4l2_cozucu: "qcom-venus", kodekler: [h264, hevc, vp8, vp9]}
+modem: {bicim: qmi-qrtr, cift_sim: true, ims: arastirilacak, ssr: true}
+sensorler: {yakinlik: true, isik: true}
+haptik: {tip: lra, profil: "sdm845-varsayilan"}
+usb: {pd: true, otg: true, dp_alt: false, bilesik_gadget: [ncm, mtp]}
+guc: {pil_kapasite_mah: 3300, sarj_sinir_ma: 3000, termal_profil: "sdm845-varsayilan"}
+firmware: {kaynak: droid-juicer}
+
+bilinen_sorunlar:
+  - "Gerçek cihazda henüz doğrulanmadı (CI sdm845 imajı üretildi)"
+  - "Kamera: libcamera SoftISP geliştirmesi sürüyor"
+  - "Parmak izi: ana hat sürücüsü yok"
+  - "VoLTE ve 112: gerçek cihazda doğrulanacak"

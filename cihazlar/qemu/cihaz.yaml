@@ -1,0 +1,35 @@
+# Pardus Mobil cihaz tanımı (CK1.03): QEMU sanal telefon (arm64)
+sema_surumu: 1
+kimlik: qemu
+ad: "QEMU sanal telefon"
+aile: qemu
+mimari: arm64
+destek: sanal
+cikti_turu: qemu
+cihaz_paketi: pardusm-cihaz-qemu
+eol: null
+
+cekirdek:
+  paket: linux-image-arm64
+  ek: null
+  dtb: null
+
+acilis:
+  bicim: qemu-dogrudan
+  cmdline: "root=LABEL=pardusm-root rw console=tty0 console=ttyAMA0 quiet"
+  ab: false
+
+ekran:
+  tip: sanal
+  cozunurluk: [720, 1440]
+  olcek: 2.0
+  yenileme_hz: [60]
+  koseler: 0
+
+gpu: {surucu: virtio-gpu, vulkan: lavapipe}
+ses: {ucm: null, arama_yolu: null}
+firmware: {kaynak: yok}
+
+bilinen_sorunlar:
+  - "Sanal cihaz: donanım modem, kamera ve pil sensörü yok"
+  - "KVM'siz arm64 öykünmesinde yazılım çizimi (llvmpipe/pixman) kullanılır"

@@ -1,0 +1,35 @@
+# Pardus Mobil cihaz tanımı (CK1.03): QEMU sanal cihaz (x86_64 KVM)
+sema_surumu: 1
+kimlik: qemu-amd64
+ad: "QEMU sanal cihaz (x86_64 KVM)"
+aile: qemu-amd64
+mimari: amd64
+destek: sanal
+cikti_turu: qemu
+cihaz_paketi: pardusm-cihaz-qemu-amd64
+eol: null
+
+cekirdek:
+  paket: linux-image-amd64
+  ek: null
+  dtb: null
+
+acilis:
+  bicim: qemu-dogrudan
+  cmdline: "root=LABEL=pardusm-root rw console=tty0 console=ttyS0,115200 quiet"
+  ab: false
+
+ekran:
+  tip: sanal
+  cozunurluk: [720, 1440]
+  olcek: 2.0
+  yenileme_hz: [60]
+  koseler: 0
+
+gpu: {surucu: virtio-gpu, vulkan: lavapipe}
+ses: {ucm: null, arama_yolu: null}
+firmware: {kaynak: yok}
+
+bilinen_sorunlar:
+  - "Sanal cihaz: hızlı KVM doğrulama ve kabuk geliştirme ortamı"
+  - "Donanım modem, kamera ve pil sensörü yok"

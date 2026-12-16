@@ -1,0 +1,36 @@
+# Pardus Mobil cihaz tanımı (CK1.03): x86_64 UEFI tablet, 2-in-1 ve büyük dokunmatik ekranlar
+sema_surumu: 1
+kimlik: amd64-uefi
+ad: "x86_64 UEFI tablet, dizüstü ve akıllı tahta"
+aile: amd64-uefi
+mimari: amd64
+destek: deneysel
+cikti_turu: uefi
+cihaz_paketi: pardusm-cihaz-amd64-uefi
+eol: null
+
+cekirdek:
+  paket: linux-image-amd64
+  ek: null
+  dtb: null
+
+acilis:
+  bicim: uefi
+  cmdline: "root=LABEL=pardusm-root rw quiet splash console=ttyS0,115200 console=tty0"
+  ab: false
+  araclar: [systemd-boot, pardusm-uefi-guncelle]
+
+ekran:
+  tip: genel
+  cozunurluk: [1920, 1080]
+  olcek: 1.0
+  yenileme_hz: [60]
+  koseler: 0
+
+gpu: {surucu: mesa-genel, vulkan: radv-anv}
+ses: {ucm: genel, arama_yolu: null}
+firmware: {kaynak: linux-firmware}
+
+bilinen_sorunlar:
+  - "Secure Boot imzalama (shim/UKI) henüz eklenmedi (E25.01)"
+  - "Gerçek x86 tablet donanımlarında ekran döndürme ve kamera profili cihaza göre değişir"

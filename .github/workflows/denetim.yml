@@ -16,7 +16,7 @@ jobs:
       - name: Araçlar
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck mkbootimg
       - name: build.sh durağan denetimleri
-        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh && bash tests/yardimci-test.sh && bash tests/uefi-test.sh && bash tests/bootimg-test.sh
+        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh && bash tests/yardimci-test.sh && bash tests/uefi-test.sh && bash tests/bootimg-test.sh && bash tests/cihaz-test.sh
       - name: shellcheck
         run: |
           mapfile -t EK_BETIK < <(grep -rlE '^#!/bin/(ba)?sh' paketler uygulamalar/*/veri 2>/dev/null || true)
