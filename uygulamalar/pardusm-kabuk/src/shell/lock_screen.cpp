@@ -5,6 +5,7 @@
 #include "common/painter_utils.h"
 #include "common/theme.h"
 #include "common/translator.h"
+#include "core/brightness.h"
 #include "core/layout_catalog.h"
 #include "core/lock_state.h"
 #include "core/text_util.h"

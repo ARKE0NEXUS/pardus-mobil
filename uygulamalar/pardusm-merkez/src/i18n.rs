@@ -25,14 +25,7 @@ pub fn is_turkish_locale() -> bool {
 
 /// Translates a static English string to Turkish when the Turkish locale is active.
 pub fn tr(msgid: &'static str) -> &'static str {
-    if !is_turkish_locale() {
-        return msgid;
-    }
-    catalog()
-        .get(msgid)
-        .filter(|s| !s.is_empty())
-        .map(String::as_str)
-        .unwrap_or(msgid)
+    lookup_tr(msgid, is_turkish_locale())
 }
 
 /// Looks up a dynamic message key in the embedded Turkish catalog.
