@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Güvenlik Açığı Bildirimi (Gizli)
+    url: https://github.com/ARKE0NEXUS/pardus-mobil/security/advisories/new
+    about: Güvenlik açıklarını herkese açık konu açmadan gizli olarak bildirin (SECURITY.md).
+  - name: Yönetici Proje Taslağı ve Ana Plan
+    url: https://github.com/ARKE0NEXUS/pardus-mobil/blob/ana/docs/PROJE-TASLAGI.md
+    about: Özellik önermeden önce mevcut yol haritası ve 619 maddelik ANA-PLAN.md belgesini inceleyin.

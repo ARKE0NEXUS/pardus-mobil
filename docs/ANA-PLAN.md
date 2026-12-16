@@ -1,10 +1,11 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-15): 582 etkin ana madde (34 yapıldı, 16 doğrulanıyor, 532 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.17` tasarımlarıyla toplam ≈ 980 etkin iş kalemi.
+**Madde sayısı (2026-12-16): 619 etkin ana madde (36 yapıldı, 42 doğrulanıyor, 541 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.20` tasarımlarıyla toplam ≈ 1.050 etkin iş kalemi.
 
-Sürüm: 2026-12-15. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
-sırayla, hangi ölçütle yapacağımızı. Ayrıntılı tasarımlar ayrı belgelerdedir
-(`KABUK-TASARIM.md`, `ORTA-VADE.md`, `SIFRELEME.md`, `CIHAZLAR.md`, `MIMARI.md`; tarihî arşiv:
+Sürüm: 2026-12-16. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
+sırayla, hangi ölçütle yapacağımızı. Yöneticiler ve karar vericiler için stratejik özet ve
+kurumsal teklif: [`PROJE-TASLAGI.md`](PROJE-TASLAGI.md). Ayrıntılı tasarımlar ayrı belgelerdedir
+(`KABUK-TASARIM.md`, `ORTA-VADE.md`, `SIFRELEME.md`, `CIHAZLAR.md`, `MIMARI.md`, `X86-GELISTIRME.md`; tarihî arşiv:
 `KADEME4-HALIUM.md`); bu plan onları birbirine bağlar ve eksiklerini kapatır.
 
 Madde kimlikleri kalıcıdır (`A3.01`, `K3.07` …): commit iletilerinde, sorunlarda ve
@@ -116,9 +117,9 @@ Cihaz farkı yalnızca 1-2. katmanlardadır; 3-6. katmanlar her cihazda aynı ik
 
 - [x] CK1.01 Cihaz paketi düzeni: `paketler/pardusm-cihaz-<aile>` (`qemu`, `sdm845`; yeni ana hat aileleri aynı düzende; eski `halium-miatoll` temizlenecek: `A3.10`).
 - [x] CK1.02 sdm845 model tablosu (`sdm845.conf`) ve `pardusm-bootimg` (model başına `boot.img`; 50 birim testi).
-- [ ] CK1.03 Tek cihaz tanımı biçimi `cihazlar/<kod>/cihaz.yaml` (`MIMARI.md` 1. bölüm ve `DR5.1` şeması; ana hat telefon, tablet ve akıllı tahta)
+- [~] CK1.03 (`cc4ff84`, CI `49772287874` yeşil: `docs/sema/cihaz.schema.json` v1 ve `qemu`/`qemu-amd64`/`amd64-uefi`/`sdm845` tanımları eklendi; kalan: yeni aileler) Tek cihaz tanımı biçimi `cihazlar/<kod>/cihaz.yaml` (`MIMARI.md` 1. bölüm ve `DR5.1` şeması; ana hat telefon, tablet ve akıllı tahta)
   ve JSON Schema doğrulayıcı (CI adımı, altın dosya testleriyle).
-- [ ] CK1.04 Tanımdan üretici (`pardusm-cihaz-uret`): `boot.img`/U-Boot/UEFI parametreleri, `udev`/`hwdb` kuralları (dokunmatik/sensör eksen
+- [~] CK1.04 (`cc4ff84`, CI `49772287874` yeşil: `scripts/cihaz-uret.py` ile `cihaz.conf`, boot tablosu, `phoc.ini` ve özet üretimi; kalan: `udev`/`hwdb`, UCM2 ve termal profil üretimi) Tanımdan üretici (`pardusm-cihaz-uret`): `boot.img`/U-Boot/UEFI parametreleri, `udev`/`hwdb` kuralları (dokunmatik/sensör eksen
   dönüşümü), WirePlumber/UCM2 ayarları, compositor ekran ayarı (ölçek, yenileme hızı, köşe/çentik maskesi), modem ve termal profilleri.
 - [ ] CK1.05 Ekran: panel türü (OLED/LCD), çözünürlük, ölçek, yenileme hızı adımları (60/90/120 Hz), yuvarlak köşe ve çentik/delik
   maskesi compositor ve kabuğa iletilir (durum çubuğu ve güvenli alanlar buna göre yerleşir; `K3.09`).
@@ -130,7 +131,7 @@ Cihaz farkı yalnızca 1-2. katmanlardadır; 3-6. katmanlar her cihazda aynı ik
 - [ ] CK1.10 Güç: şarj akımı ve gerilim sınırları, sysfs şarj kesme yolu (%80 sınırı: `E17.01`), `s2idle` derin uyku tuhaflıkları ve uyanma kaynakları.
 - [ ] CK1.11 Firmware politikası: yalnızca telefonun kendi bölümlerinden (`droid-juicer`) veya özgür `linux-firmware`'den alınır; SHA256 denetimi ve yeniden çıkarma kurtarması; imajda asla kapalı blob yok (`Y1.15`, `A3.07`).
 - [ ] CK1.12 Bilinen sorunlar ve yetenek matrisi tanımdan otomatik üretilir: Merkez/Hakkında (`SY5.16`) ve `CIHAZLAR.md`/`D1.07` sayfalarına yansır.
-- [ ] CK1.13 Cihaz katmanı testleri: `cihaz.yaml` şema ve üretilen dosya altın testleri; QEMU tanımı da aynı biçimde doğrulanır.
+- [x] CK1.13 (`cc4ff84`, CI `Denetim` `49772287874` yeşil: `tests/cihaz-test.sh` şema, olumsuz girdi ve `sdm845.conf` altın dosya testleri) Cihaz katmanı testleri: `cihaz.yaml` şema ve üretilen dosya altın testleri; QEMU tanımı da aynı biçimde doğrulanır.
 - [ ] CK1.14 Donanım video kod çözücü/kodlayıcı ve GPU bildirimi: `V4L2` aygıt yolları (`qcom-venus`/`qcom-iris`/`hantro`), desteklenen kodek profilleri (H.264/HEVC/VP9/AV1) ve Mesa sürücü adı (`freedreno`/`turnip`/`panfrost`).
 - [ ] CK1.15 Termal bölge haritası ve cilt sıcaklığı kestirimi: SoC, pil, şarj IC ve modem sensör eşlemesi; kademeli kısma eşikleri (`S1.15`, `DR5.11`).
 - [ ] CK1.16 Haptik motor profili: LRA/ERM türü, rezonans frekansı ve dokunsal dalga biçimleri (`feedbackd` cihaz eşlemesi).
@@ -280,13 +281,13 @@ politikası (`droid-juicer`/`linux-firmware`) · kurulum belgesi · `dtbs_check`
 - [ ] A2.24 **Qualcomm `msm8953` / `sdm660`** (Xiaomi Redmi Note 4 `mido`, Redmi Note 5/7 vb.): Türkiye ikinci el pazarında çok yaygın ve ucuz, ana hat çekirdeği olgun.
 - [ ] A2.25 **Qualcomm `sm8150` / `sm8250`** (OnePlus 7/7T/8, Poco F2 Pro / F3 `alioth`, Xiaomi Pad 5 `nabu`): güçlü ana hat GPU/ekran/tablet desteği.
 - [ ] A2.26 **Ana hat tabletler:** Xiaomi Pad 5 (`sm8250`), Lenovo/Samsung Snapdragon (`sc7180`/`sc7280`), MediaTek `mt8183`/`mt8195` Chromebook/okul tabletleri (`T1.10`).
-- [~] A2.27 **`amd64` UEFI tablet, 2-in-1 ve akıllı tahtalar:** standart Debian/Pardus ana hat çekirdeğiyle aynı imajın `amd64` sürümü (`cihazlar/qemu-amd64`, `cihazlar/amd64-uefi`, `pardusm-cihaz-amd64-uefi`, `build.sh` GPT+`systemd-boot` 512 MB ESP, `growpart` genişletme, `scripts/qemu-uefi-test.sh`; CI doğrulaması sürüyor; `T1.02`).
+- [~] A2.27 **`amd64` UEFI tablet, 2-in-1 ve akıllı tahtalar:** standart Debian/Pardus ana hat çekirdeğiyle aynı imajın `amd64` sürümü (`cihazlar/qemu-amd64`, `cihazlar/amd64-uefi`, `pardusm-cihaz-amd64-uefi`, `build.sh` GPT+`systemd-boot` 512 MB ESP, `growpart` genişletme, `scripts/qemu-uefi-test.sh`; `qemu-amd64` CI `49773691546` yeşil, `amd64-uefi` `lsblk -rno` `PARTN` düzeltmesi `5fbacb5` yeniden doğrulama bekliyor; `T1.02`).
 - [ ] A2.28 Aile ekleme şablonu: `cihazlar/<aile>/cihaz.yaml`, `paketler/pardusm-cihaz-<aile>/`, çekirdek config parçası ve üretici entegrasyonu (`CK1.04`).
 - [ ] A2.29 **Qualcomm `sm7125` (`miatoll` ana hat portu: Redmi Note 9S/9 Pro/Poco M2 Pro) ve `sm8350`/`sm8450`:** Türkiye'de çok yaygın modellerin Halium olmadan doğrudan ana hat Linux çekirdeğiyle getirilmesi; gelecek açık RISC-V/ARM64 donanım takibi.
 
 ### A3. Ana hat cihaz getirme (Mainline Bringup) hattı ve ortak mühendislik
 - [ ] A3.01 **Mainline cihaz getirme rehberi ve araç takımı ("Ana Hatta Port"):** seri konsol (UART), `ramoops`/`pstore`, USB gadget, stok `dtb`/panel parametre çıkarımı, `dt-validate` ve 8 adımlı doğrulama akışı (`DR5.9`, `D1.03`).
-- [ ] A3.02 **Çoklu SoC ana hat çekirdek derleme matrisi:** `scripts/cekirdek-derle.sh`'nin aile parametreli (`sdm845`, `qcom-mainline`, `rockchip`, `amd64`) genelleştirilmesi ve CI'da paralel `arm64`/`amd64` paket üretimi.
+- [~] A3.02 (`faef732`, CI `49772287874` yeşil: `scripts/cekirdek-derle.sh` çoklu aile parametresiyle genelleştirildi; kalan: 2. SoC ailesi CI matrisi) **Çoklu SoC ana hat çekirdek derleme matrisi:** `scripts/cekirdek-derle.sh`'nin aile parametreli (`sdm845`, `qcom-mainline`, `rockchip`, `amd64`) genelleştirilmesi ve CI'da paralel `arm64`/`amd64` paket üretimi.
 - [ ] A3.03 **Açık önyükleyici (`U-Boot` / `lk2nd` / `systemd-boot` UEFI) geçişi:** destekleyen Qualcomm ve ARM64 cihazlarda Android `boot.img` kısıtlarını kaldırıp standart UEFI/BLS + güvenli A/B açılışına geçiş (`CK1.19`).
 - [ ] A3.04 **Ana hat kamera programı (`libcamera` SoftISP + GPU debayering):** `CAMSS`/sensör aygıt ağacı yamaları, 3A (AE/AWB/AF) profilleri ve `sdm845`/`sm7225`/`sm8250` cihazlarında günlük kullanılabilir kamera (`MÇ1.09`, `E21.01`).
 - [ ] A3.05 **Ana hat ses ve VoLTE/IMS programı:** `ALSA UCM2`, `q6voice`/`AudioReach`, `callaudiod`/WirePlumber ve yukarı akış Qualcomm/ModemManager VoLTE/IMS desteği takibi (`MS1.04`, `DR5.12`).
@@ -294,16 +295,16 @@ politikası (`droid-juicer`/`linux-firmware`) · kurulum belgesi · `dtbs_check`
 - [ ] A3.07 **`droid-juicer` ve `linux-firmware` güvenli firmware hattı:** yeni cihazlar için otomatik firmware çıkarma kuralları, SHA256 bütünlük denetimi ve yeniden çıkarma kurtarması (`CK1.11`).
 - [ ] A3.08 **postmarketOS, Mobian ve Linux ana hat topluluklarıyla ortak yama akışı:** paylaşılan `dts`, `ucm2`, `libcamera` ve çekirdek yamalarının yukarı akışa (`lore.kernel.org`) gönderilmesi ve yama borcunun azaltılması (`MÇ1.22`, `E20.01`).
 - [ ] A3.09 **Türkiye'de erişilebilir ana hat cihaz kataloğu:** ikinci el bulunabilirlik, kilit açma kolaylığı, ana hat olgunluğu ve destek düzeyi matrisi (`E13.02`).
-- [ ] A3.10 **Arşivlenen Halium iskeletinin depodan temizlenmesi:** `build.sh`, `imaj.yml`, `paketler/pardusm-cihaz-halium-miatoll`, `cihazlar/halium-miatoll`, `config/halium/` ve `scripts/halium-kapanis.py`'nin ayrı bir temizlik commit'iyle kaldırılması; `pardusm-temel`'de saf PipeWire bağımlılığına dönüş; `./tests/hepsi.sh` + CI doğrulaması.
+- [x] A3.10 (`8ed9e28`, CI `Denetim` `49772287874` yeşil) **Arşivlenen Halium iskeletinin depodan temizlenmesi:** `build.sh`, `imaj.yml`, `paketler/pardusm-cihaz-halium-miatoll`, `cihazlar/halium-miatoll`, `config/halium/` ve `scripts/halium-kapanis.py` temizlendi; `pardusm-temel` 0.1.3 saf PipeWire'a döndü.
 
 ### A4. `x86_64` hızlı doğrulama ve referans platform kulvarı
 Ayrıntı: `DR5.17`. Telefon donanımı beklemeden 3–6. katmanların tamamını günlük geliştirmede ve CI'da
 doğrulayan hızlı çapraz mimari referans kulvarı.
-- [ ] A4.01 KVM hızlandırmalı günlük geliştirici VM profili (`qemu-amd64`): tek komutla açılan, ses/ağ/dokunmatik ekranlı ve paylaşım klasörlü yerel test ortamı (`E11.02` ile uyumlu).
+- [~] A4.01 (`fe00214`: `scripts/qemu-gelistir.sh` eklendi, `qemu-amd64` imajı CI `49773691546` yeşil; son commit CI doğrulaması bekleniyor) KVM hızlandırmalı günlük geliştirici VM profili (`qemu-amd64`): tek komutla açılan, ses/ağ/dokunmatik ekranlı ve paylaşım klasörlü yerel test ortamı (`E11.02` ile uyumlu).
 - [ ] A4.02 `amd64-uefi` canlı/kurulabilir GPT + `systemd-boot` referans imajı: `OVMF` CI açılış denetimi, `dm-verity` ve Secure Boot/`UKI` (`E25.01`) ön denemeleri (`A2.27`).
 - [ ] A4.03 `x86_64` grafik ve video hızlandırma doğrulaması: `intel` (`i915`/`xe`), `amdgpu`, `VA-API`/`V4L2` ve dokunmatik 2'si-1 arada tablet/eski dizüstü profilleri (`E16.08`).
 - [ ] A4.04 Çapraz mimari eşitlik kapısı (CI): `amd64` ve `arm64` imajlarının aynı paket kümesini, aynı kabuk/servis sürümlerini ve aynı `DR2` işlevsel senaryolarını geçtiğinin otomatik karşılaştırılması.
-- [ ] A4.05 Geliştirici hızlı döngü belgesi (`docs/X86-GELISTIRME.md`): `x86_64`'te kabuk/compositor/OTA geliştirip ardından aynı kaynakla `arm64` (`sdm845`) paketine geçiş akışı.
+- [~] A4.05 (`fe00214`: `docs/X86-GELISTIRME.md` yazıldı; CI doğrulaması bekleniyor) Geliştirici hızlı döngü belgesi (`docs/X86-GELISTIRME.md`): `x86_64`'te kabuk/compositor/OTA geliştirip ardından aynı kaynakla `arm64` (`sdm845`) paketine geçiş akışı.
 
 ---
 
@@ -396,7 +397,7 @@ doğrulayan hızlı çapraz mimari referans kulvarı.
 - [ ] S1.09 Servis yalıtımı: bütün Pardus Mobil servislerinde `ProtectSystem=strict`, `PrivateTmp`, `ProtectHome`,
   `NoNewPrivileges`, `CapabilityBoundingSet`, `SystemCallFilter`; `systemd-analyze security` ortalama exposure < 3.0 CI kapısı (`DR2`, `Q1.11`).
 - [ ] S1.10 `systemd-repart` ile bildirimli bölüm kurulumu: `S1.03` sonrası `pardusm-genislet`'in yerini alarak ilk açılışta şifreli veri bölümü ve A/B yuvalarını otomatik oluşturur.
-- [ ] S1.11 Açılış süresi bütçesi (`systemd-analyze` + kritik zincir grafiği): hedef < 15 sn (cihaz), < 90 sn (QEMU, KVM'siz); her imaj CI'da ölçülür (`DR2`).
+- [~] S1.11 (`141306e`: `pardusm-tani 0.1.2` ile `systemd-analyze` süre ve eşik denetimi eklendi; QEMU CI doğrulaması bekleniyor) Açılış süresi bütçesi (`systemd-analyze` + kritik zincir grafiği): hedef < 15 sn (cihaz), < 90 sn (QEMU, KVM'siz); her imaj CI'da ölçülür (`DR2`).
 - [ ] S1.12 Uygulamaların arka planda askıya alınması (cgroupv2 `freezer`): görünmeyen uygulama CPU/pil yemez; bildirim, ses ve etkin indirme izinleriyle dengeli (`E2.02`).
 - [ ] S1.13 Dosya sistemi ve flaş (UFS/eMMC) ömrü: F2FS vs ext4 karşılaştırması, düzenli `fstrim`, `noatime`, günlük/önbellek yazım bütçesi (< 150 MB/gün; `DR2`).
 - [ ] S1.14 Derin bekleme ve arka plan birleştirme (Doze eşdeğeri): ekran kapalıyken zamanlayıcı birleştirme, ağ bakım pencereleri, agresif `S1.12` dondurma ile `< %1 / saat` bekleme pili (`DR5.11`).
@@ -406,7 +407,7 @@ doğrulayan hızlı çapraz mimari referans kulvarı.
 ### S2. Güncelleme
 - [ ] S2.01 İmzalı güncelleme paketi (tüm sistem) ve delta (zchunk / casync / RAUC delta; hedef < 200 MB; `DR5.2`).
 - [ ] S2.02 A/B ile güvenli geçiş: etkin olmayan yuvaya yaz → "bir kez dene" (`qbootctl`/önyükleyici bayrağı) → sağlık denetimi → kalıcı.
-- [ ] S2.03 Sağlık denetimi (`pardusm-saglik`): açılıştan 5 dk içinde kabuk hazır, ağ, (telefonsa) modem ve `pardusm-tani` kritik maddeleri.
+- [~] S2.03 (`141306e`: `pardusm-tani 0.1.2 --saglik` sağlık denetim kapısı eklendi; A/B yuva geçişi `S2.02` ile bütünleşecek) Sağlık denetimi (`pardusm-saglik`): açılıştan 5 dk içinde kabuk hazır, ağ, (telefonsa) modem ve `pardusm-tani` kritik maddeleri.
 - [ ] S2.04 Geri dönüş: sağlık denetimi geçmezse veya açılış başarısız olursa önceki yuvaya otomatik dönüş ve kullanıcıya neden bildirimi (`SY1.03`).
 - [ ] S2.05 Güncelleme kanalları: kararlı / deneme / gece; Pardus güvenlik güncellemeleriyle hizalı; kanal değiştirme uyarısı.
 - [ ] S2.06 Arayüz: Merkez/Ayarlar güncelleme sayfası (`SY5.15`); ölçülü ağda (mobil veri) indirmeme, pil < %30 bekleme, gece yeniden başlatma seçeneği.
@@ -440,10 +441,10 @@ Ayrıntı: `docs/KABUK-TASARIM.md`. Kabuk süreçlerinin hiçbiri `libQt6Qml`/`l
 - [x] K1.07 Qt'siz çekirdek kütüphane (`kabuk_cekirdek`), 37 birim testi; CI'da `-Werror` + `clang-tidy` temiz (`Denetim` `49638906419` `pardusm-kabuk` yeşil).
 
 ### K2. Telefon için zorunlular (G1)
-- [ ] K2.01 Bildirim sunucusu (`org.freedesktop.Notifications` 1.2, ayrı `--bildirim` süreci; `DR5.4`): bildirim kartları, gruplama,
+- [~] K2.01 (`0dc33b6`, CI `49772287874` ve `49773691546` yeşil: kabuk 0.6.0 `--bildirim` sunucusu ve çekirdek testleri; kalan: satır içi yanıt, kanallar, kalıcı 24 saat geçmiş) Bildirim sunucusu (`org.freedesktop.Notifications` 1.2, ayrı `--bildirim` süreci; `DR5.4`): bildirim kartları, gruplama,
   eylemler, satır içi yanıt, kilit ekranında gizlilik seçeneği, rahatsız etme kipi.
-- [ ] K2.02 Bildirim çekmecesi yüzeyi ve fiziği: üst kenardan yaylı aşağı açılma, hızlı ayarlar ızgarası, yana kaydırarak kapatma, uzun basınca bildirim ayarı (`GL2.04` panel tetiklemesiyle).
-- [ ] K2.03 Hızlı ayarlar (`DR5.5`): Wi-Fi, mobil veri, Bluetooth, uçak kipi, el feneri, döndürme kilidi,
+- [~] K2.02 (`0dc33b6`, CI `49772287874` ve `49773691546` yeşil: panel tetiklemeli çekmece ilk sürüm; kalan: yaylı kaydırma ve yana atma fiziği) Bildirim çekmecesi yüzeyi ve fiziği: üst kenardan yaylı aşağı açılma, hızlı ayarlar ızgarası, yana kaydırarak kapatma, uzun basınca bildirim ayarı (`GL2.04` panel tetiklemesiyle).
+- [~] K2.03 (`0dc33b6`, CI `49772287874` ve `49773691546` yeşil: temel hızlı ayar ızgarası; kalan: canlı NM/BlueZ/PipeWire/VPN alt sayfaları ve ses çıkışı seçici) Hızlı ayarlar (`DR5.5`): Wi-Fi, mobil veri, Bluetooth, uçak kipi, el feneri, döndürme kilidi,
   karanlık tema, gece ışığı, rahatsız etme/odaklanma, konum, sıcak nokta, VPN, parlaklık sürgüsü, ses sürgüsü ve ses çıkışı seçici (`SY4.19`).
 - [ ] K2.04 Gelen arama ekranı (kilitliyken de, ayrı yüksek öncelikli yüzey): `gnome-calls` / ModemManager ile; yanıtlama/reddetme/mesajla reddetme, yakınlık sensörü ekran kapatma (`SY3.06`).
 - [ ] K2.05 Kilitliyken acil arama (112) tuş takımı ve tıbbi bilgi kartı (kan grubu, alerji, acil kişiler; `SY3.05`).
@@ -456,15 +457,15 @@ Ayrıntı: `docs/KABUK-TASARIM.md`. Kabuk süreçlerinin hiçbiri `libQt6Qml`/`l
 - [ ] K2.12 Ses denetimi: donanım ses düğmeleri (`PipeWire`), akış seçici (zil/medya/arama/alarm: `MS1.17`), ses çıkışı değiştirici ve sessiz/titreşim göstergesi (`SY4.10`).
 - [ ] K2.13 Pil düşük (%15/%5) uyarıları, aşırı ısınma/düşük depolama bildirimleri, şarj animasyonu, güç tasarrufu kipi (`SY4.16`).
 - [ ] K2.14 Ekran görüntüsü (güç + ses kısma, `screencopy` ile), kayan önizleme kartı, kırpma/işaretleme ve paylaşım (`SY4.11`, `E16.01`).
-- [ ] K2.15 Kilit ekranı güvenlik sınırları: kilitliyken uçak kipi, mobil veri kapatma, sıcak nokta, USB veri ve hassas hızlı ayarları PIN'siz değiştirme engeli (`G1.05`, `E18.02`).
+- [~] K2.15 (`d839c1b`: kilit D-Bus sinyali ve kilitliyken hassas hızlı ayar/bildirim sınırı yazıldı; CI doğrulaması bekleniyor) Kilit ekranı güvenlik sınırları: kilitliyken uçak kipi, mobil veri kapatma, sıcak nokta, USB veri ve hassas hızlı ayarları PIN'siz değiştirme engeli (`G1.05`, `E18.02`).
 - [ ] K2.16 Bildirim kanalları, sessiz bildirimler ve 24 saatlik bildirim geçmişi (yanlışlıkla kaydırılan bildirimleri geri görme; `MS1.09`, `SY4.24`).
 - [ ] K2.17 Odaklanma ve uyku kipleri: İş / Ders / Uyku profilleri (seçili uygulama/bildirim süzgeci, gri tonlama, takvim/saat otomasyonu).
 - [ ] K2.18 Canlı etkinlik çubuğu (durum çubuğu hap göstergesi): süren arama, zamanlayıcı, yol tarifi, ekran/ses kaydı ve etkin indirme için anlık durum ve tek dokunuşla dönüş.
 
 ### K3. Gezinme ve çoklu görev (G2)
-- [ ] K3.01 Son uygulamalar ekranı (`--son`, `DR5.6`): canlı kartlar (`screencopy` / `ext-image-copy-capture`), yatay
+- [~] K3.01 (`d1f3642`: `--son` süreci, yatay kart listesi ve sabitleme yazıldı; kalan: `screencopy` canlı önizleme ve CI doğrulaması) Son uygulamalar ekranı (`--son`, `DR5.6`): canlı kartlar (`screencopy` / `ext-image-copy-capture`), yatay
   yaylı kaydırma, yukarı atarak kapatma, "tümünü kapat", uygulama kilitleme/sabitleme (`SY4.08`).
-- [ ] K3.02 Ana ekranda alt kenardan yukarı = son uygulamalar; yana = son uygulamaya dön.
+- [~] K3.02 (`d1f3642`: gezinme çubuğu → son uygulamalar bağlantısı yazıldı; QEMU doğrulaması bekleniyor) Ana ekranda alt kenardan yukarı = son uygulamalar; yana = son uygulamaya dön.
 - [ ] K3.03 Uygulama değiştirme sırasında kart geçişi (yaylı; prototip parametreleriyle).
 - [ ] K3.04 Ana ekran düzeni veri modeli ve kalıcılığı: klasörler, sabitlenmiş alt satır (dock), özel sıralama, uygulama gizleme (JSON şeması + yedekleme; etkileşim arayüzü: `GL4.02`).
 - [ ] K3.05 Arama sağlayıcıları mimarisi: D-Bus `SearchProvider2` köprüsüyle ayarlar, kişiler, dosyalar, hesap makinesi ve çevrimdışı sözlük sorgulama (arayüz sunumu: `GL4.05`).
@@ -577,12 +578,12 @@ sınıflar için isteğe bağlı modül ve ETAP'la ortak bileşen paylaşımı (
   dolaşım, askıya alma/uyanma döngüsü (1000 kez), bekleme pil tüketimi (saatlik), sıcaklık.
 - [ ] Q1.04 Performans ölçümü ve gerileme kapısı: açılış süresi, kabuğun ilk karesi, uygulama açılış/devam süresi, dokunma gecikmesi, bellek (`DR2`, `E12.07`).
 - [ ] Q1.05 Güncelleme testleri: her kararlı sürümden bir sonrakine yükseltme, güç kesilmesi (`E12.02`), bozuk imza reddi ve geri dönüş senaryosu (`S2.04`).
-- [ ] Q1.06 Bulanık sınama (fuzzing) hedefleri ve korpusları: `.desktop` okuyucu, SVG yol çözücü, `cihaz.yaml` okuyucu, bildirim biçimlendirici ve Wayland/IPC ayrıştırıcıları (CI çalıştırması: `GL6.05`).
+- [~] Q1.06 (`16a4d9b`: 4 `libFuzzer` hedefi + duman sınaması ve ASan/UBSan eklendi; kalan: `cihaz.yaml`/Wayland hedefleri ve CI doğrulaması) Bulanık sınama (fuzzing) hedefleri ve korpusları: `.desktop` okuyucu, SVG yol çözücü, `cihaz.yaml` okuyucu, bildirim biçimlendirici ve Wayland/IPC ayrıştırıcıları (CI çalıştırması: `GL6.05`).
 - [ ] Q1.07 Kullanılabilirlik testleri: öğrenciler, öğretmenler ve görme engelli kullanıcılarla oturumlar; bulguların herkese açık özeti.
 - [ ] Q1.08 Termal ve pil gerilim testi: 2 saatlik yüksek CPU/GPU/video/modem yükü altında sıcaklık eğrisi, termal kısma (`S1.15`) ve şarj kesme doğrulaması.
 - [ ] Q1.09 Ağ ve kesinti dayanıklılık testi: Wi-Fi ↔ 4G/5G geçişi, IPv6-only/464XLAT benzetimi (`MS1.18`), zayıf sinyal, captive portal (`MS1.19`) ve uçak kipi döngüleri.
 - [ ] Q1.10 Erişilebilirlik otomatik CI kapısı: Qt/GTK erişilebilirlik ağacında 0 etiketsiz öğe, ≥ WCAG AA 4.5:1 kontrast ve ≥ 48 px dokunma hedefi denetimi (`DR2`, `K5`).
-- [ ] Q1.11 Güvenlik ve sızma test paketi: `systemd-analyze security` eşiği (< 3.0), açık port/nftables doğrulaması, Flatpak portal/kaçış sınamaları, kilit ekranı ve USBGuard bypass testleri (`G1`).
+- [~] Q1.11 (`141306e`: `pardusm-tani 0.1.2` ile `systemd-analyze security` ve açık port denetimi eklendi; kalan: Flatpak/USBGuard bypass testleri) Güvenlik ve sızma test paketi: `systemd-analyze security` eşiği (< 3.0), açık port/nftables doğrulaması, Flatpak portal/kaçış sınamaları, kilit ekranı ve USBGuard bypass testleri (`G1`).
 
 ## G. Güvenlik ve gizlilik
 
@@ -590,7 +591,7 @@ sınıflar için isteğe bağlı modül ve ETAP'la ortak bileşen paylaşımı (
 - [x] G1.02 Zorunlu parola değişimi; varsayılan parolayla günlük kullanım engelli (`pardusm-parola-denetle`).
 - [ ] G1.03 Doğrulanmış açılış (verified boot) ve geri alma koruması (anti-rollback): kendi anahtarlarımızla imzalı `boot.img`/UEFI çekirdek (cihazın AVB2/Secure Boot izni ölçüsünde) + `dm-verity` salt okunur kök (`S1.04`, `DR5.10`).
 - [ ] G1.04 Uygulama yalıtımı: Flatpak portalları + `wp-security-context-v1` (`K4.12`); kamera/mikrofon/konum etkin kullanımında kabuk gizlilik göstergeleri (`E5.01`).
-- [ ] G1.05 Kilit ekranı gizlilik ve güvenlik koruması: bildirim içeriğini gizleme (`DR5.4`), kilitliyken hassas hızlı ayarları kapatma (`K2.15`) ve USB veri erişimini engelleme (`E5.07`, `MS1.13`).
+- [~] G1.05 (`d839c1b`: kilitliyken bildirim gizliliği ve hızlı ayar kısıtı eklendi; kalan: USBGuard `E5.07` ve CI doğrulaması) Kilit ekranı gizlilik ve güvenlik koruması: bildirim içeriğini gizleme (`DR5.4`), kilitliyken hassas hızlı ayarları kapatma (`K2.15`) ve USB veri erişimini engelleme (`E5.07`, `MS1.13`).
 - [ ] G1.06 Kayıp/çalıntı cihaz koruması: isteğe bağlı ve kendi sunucusuna/imzalı SMS komutuna dayalı uzaktan kilitleme ve güvenli silme (`MS1.13`, `E5.08`) — araştırma.
 - [ ] G1.07 Bağımsız güvenlik denetimi ve tehdit modeli doğrulaması (sürüm 1.0 öncesi; rapor kamuya açık yayımlanır: `D1.06`).
 - [ ] G1.08 **Bellek ve derleyici sertleştirmesi:** tüm sistem ikililerinde PIE, Full RELRO, `-fstack-clash-protection`, `-D_FORTIFY_SOURCE=3`, ARM64 `PAC`/`BTI`; `hardened_malloc`/Scudo değerlendirmesi ve medya/görüntü/belge ayrıştırıcılarının sıkı `seccomp` kutularında çalışması (`MÇ1.20`).
@@ -826,7 +827,56 @@ Gözden geçirmede bulunan boşluklar ve ileri düzey mobil işletim sistemi yet
 - [ ] E26.03 **USB4 / Thunderbolt / DisplayPort Alt Mode:** `amd64` 2'si-1 arada ve üst sınıf tablet/telefonlarda tek kablo güç + ekran + ağ (`E7.01`, `CK1.17`).
 - [ ] E26.04 **Bulutsuz eşitleme ve mesh VPN:** **Syncthing** (cihazlar arası şifreli fotoğraf/belge eşitleme) ve isteğe bağlı **Headscale/Tailscale** uyumlu mesh VPN (`E5.03` WireGuard üstünde).
 - [ ] E26.05 **İçerik ve iletişim standartları:** açık **IMAP/SMTP/JMAP** e-posta doğrulaması, **podcast** oynatıcı ve **EPUB/PDF** e-kitap okuyucu (`SY6` uygulamaları).
-- [ ] E26.06 **İsteğe bağlı cihaz-içi (yerel) yapay zekâ araştırması:** NPU / Vulkan compute hızlandırma (`llama.cpp` vb.), tamamen çevrimdışı Türkçe metin özetleme/arama/sesli not transkripsiyonu (**varsayılan kapalı**, telemetrisiz, `opt-in`).
+- [ ] E26.06 **İsteğe bağlı cihaz-içi (yerel) yapay zekâ araştırması:** NPU / Vulkan compute hızlandırma (`llama.cpp` vb.), tamamen çevrimdışı Türkçe metin özetleme/arama/sesli not transkripsiyonu (**varsayılan kapalı**, telemetrisiz, `opt-in`; ayrıntılı modül: `E31`).
+
+### E27. Kamu, kurumsal ve yüksek güvence kipi (G, S, MS, Y)
+Ayrıntı: `DR5.18`. Bakanlıklar, belediyeler, Ar-Ge kuruluşları ve yüksek güvenlik gereksinimli kurumlar için standart Pardus Mobil çekirdeği üstünde tek politikayla etkinleştirilebilen sertleştirme katmanı.
+- [ ] E27.01 **Yüksek Güvence Sertleştirme Profili (`pardusm-profil-kamu`):** MDM veya kurulumla açılan tek profil: kablosuz radyo kesme matrisi, Bluetooth/NFC/Wi-Fi Direct varsayılan kapalı, tarayıcıda JIT kapalı (`W^X`), zorunlu Always-On WireGuard/IPsec VPN, zorunlu DNS-over-TLS, yalnızca imzalı kurum mağazası ve sıkı `USBGuard` beyaz listesi (`SY5.21`).
+- [ ] E27.02 **Mevzuat ve Standart İzlenebilirlik Matrisi (`docs/UYUM-MATRISI.md`):** Sistem gereksinimlerinin **TSE / Common Criteria (MDFPP — Mobile Device Fundamentals Protection Profile)**, **ISO/IEC 27001**, **CB DDO Bilgi ve İletişim Güvenliği Rehberi (BİGR)** ve **AB Cyber Resilience Act (CRA)** maddeleriyle birebir eşleştirilmesi.
+- [ ] E27.03 **Uzaktan Cihaz Tasdiki (Remote Attestation — DICE / TPM 2.0 / Measured Boot):** Kurumsal VPN, e-posta ve kamu servislerine erişim öncesi cihazın değiştirilmemiş, imzalı Pardus Mobil imajı ve etkin `dm-verity` çalıştırdığını kriptografik olarak kanıtlama (`E25.01` üstüne, `SY5.21`).
+- [ ] E27.04 **Kriptografik Çeviklik ve Kuantum Sonrası Hazırlık (PQC):** OTA imzalarında hibrit Ed25519 + ML-DSA (Dilithium), TLS 1.3 ve VPN anahtar değişiminde hibrit X25519 + ML-KEM-768 (Kyber) desteği (`OpenSSL 3.5+` / `liboqs` takibi) — uzun ömürlü veriler için "şimdi topla, sonra çöz" (HNDL) koruması.
+- [ ] E27.05 **Hava Boşluklu (Air-Gapped) Kurum ve Saha Dağıtım Hattı:** İnternetsiz kurum ağlarında çevrimdışı imaj üretimi, yerel HSM/YubiKey imzalı depo aynası, fiziksel medyadan delta OTA (`S2.10`) ve çevrimdışı SPDX SBOM/denetim raporu paketi.
+- [ ] E27.06 **Akıllı Kart / e-İmza / Donanım Kimlik Entegrasyonu:** `pcscd` / OpenSC / PKCS#11 üzerinden USB-C veya NFC akıllı kart (T.C. e-İmza, TÜBİTAK AKİS, YubiKey PIV) ile oturum/VPN (EAP-TLS/IKEv2)/SSH kimlik doğrulaması ve PDF belge imzalama (`E9.02` ile bütünleşik).
+- [ ] E27.07 **Saha Görev Terminali ve Kiosk Profili:** Enerji, sağlık, belediye ve afet saha ekipleri için tek amaçlı görev kipi: harita + bas-konuş (PTT) + form/kamera + çevrimdışı eşitleme + yüksek güneş parlaklığı ve eldiven dokunmatik duyarlılığı.
+- [ ] E27.08 **Fiziksel Gizlilik ve Adli İz Azaltma Sertleştirmesi:** Bellek serbest bırakmada sıfırlama (`init_on_free=1`), kapanışta hassas RAM/takas temizliği, donanım/yazılım kamera-mikrofon-modem kesme göstergesi, zorlama/panik sıfırlama tetikleyicisi (`G1.11`) ve değiştirilebilir ağ kimlikleri.
+
+### E28. Uygulama ekosistemi, çapraz çerçeveler ve geliştirici ekonomisi (U, MS, D, Ç)
+- [ ] E28.01 **Çoklu UI Çerçevesi Mobil Rehberi (Qt 6, GTK4, Flutter Linux-Wayland, Slint, PWA):** Yerel C++/Qt 6 ve Rust/GTK4 yanında Türkiye'deki mobil geliştiricilerin hızla uygulama taşıyabilmesi için **Flutter Linux (Wayland/arm64 + dokunmatik klavye ve portal yamaları)** ve **Slint** şablonları ve CI uyumluluk denetimi.
+- [ ] E28.02 **Birleşik Platform İzin ve Yaşam Döngüsü SDK'sı (`libpardusm-uygulama`):** Uygulamaların çentik/güvenli alan (`K3.09`), ekran yönü, tema belirteçleri, dokunsal geri bildirim (`feedbackd`), arka plan dondurma sinyali (`K3.08`), bildirim kanalları ve UnifiedPush aboneliğini tek kararlı C/C++/Rust/Python arayüzünden kullanması.
+- [ ] E28.03 **Yalıtılmış Android Uyumluluk Politikası ve Güvenlik Sınırları (`U1.08` derinleştirme):** İsteğe bağlı Waydroid kapsayıcısında ayrı ağ ad alanı (`nftables`), seçici dosya köprüsü (tüm `/home` erişimi kapalı), isteğe bağlı açık konum/microG değerlendirmesi, tek dokunuşla dondurma/kapatma ve RAM/pil bütçesi sınırı (`SY5.20`).
+- [ ] E28.04 **Kamu ve Kurum Servisleri Göç Programı (PWA → Yerel Uygulama):** Bakanlık, belediye ve üniversite web servislerinin yalıtılmış PWA (`E9.01`), UnifiedPush (`E2.01`), akıllı kart/e-İmza (`E27.06`) ve kamera/QR portallarıyla sorunsuz çalışması için kurum entegrasyon kiti ve örnek referans uygulamaları.
+- [ ] E28.05 **Geliştirici Portalı, Otomatik Kabul Hattı ve Akademik İnkübasyon:** Flatpak gönderiminde otomatik statik tarama (lisans, SBOM, 360 px mobil uyum, 0 izleyici), TEKNOFEST / TÜBİTAK 2209-A/B öğrenci proje şablonları ve şeffaf güvenlik açığı ödül (bug bounty) çerçevesi.
+- [ ] E28.06 **Çoklu Ortam ve Grafik Hızlandırma Ekosistemi:** Vulkan 1.3 (`turnip`/`panthor`), Mesa `zink`, oyun/grafik başarım profili (GameMode eşdeğeri), donanım video kod çözme doğrulaması (`E16.08`) ve açık kaynak oyun/eğitim uygulamaları uyumluluk listesi.
+
+### E29. Afet haberleşmesi, acil dayanıklılık ve şebekesiz iletişim (MS, MÇ, E1)
+Ayrıntı: `DR5.19`. Türkiye'nin deprem ve afet gerçeklerine göre baz istasyonu/elektrik kesintisinde dahi hayati iletişim sağlayan açık protokol katmanı.
+- [ ] E29.01 **Şebekesiz Afet Haberleşme Kipi (Off-Grid Mesh):** GSM şebekesi çöktüğünde Wi-Fi Direct / BLE Mesh ve harici USB-C/BT **LoRa (Meshtastic / Reticulum)** köprüsü üzerinden çevrimdışı metin, GPS konumu ve SOS işareti (beacon) paylaşımı (`SY6.14`).
+- [ ] E29.02 **Deprem ve Afet Modu (≥ 72 Saat Ultra Pil + Acil Araçlar):** Tek dokunuşla veya AFAD uyarısı sonrası açılan profil: gereksiz servisleri ve arka planı durdurma, OLED siyah-beyaz/düşük parlaklık, yüksek desibel SOS düdüğü, mors kodlu fener, çevrimdışı toplanma alanı haritası (`E19.01` OSM katmanı) ve tıbbi bilgi kartı (`K2.05`).
+- [ ] E29.03 **Uydu Haberleşmesi ve 3GPP NTN (Non-Terrestrial Networks) Hazırlığı:** Yeni nesil ana hat modemlerde 3GPP Rel-17/18 uydu acil mesajlaşma arayüzlerinin `ModemManager` düzeyinde izlenmesi ve afet uygulamasına soyut arayüz hazırlanması.
+- [ ] E29.04 **Kesintili / Zayıf Sinyal Saha İletişimi (DTN):** Zayıf veya aralıklı şebekede gecikme toleranslı mesaj kuyruklama, veri sıkıştırma ve kritik harita/belge çevrimdışı önbelleği.
+- [ ] E29.05 **Şifreli Gerçek Zamanlı VoIP ve Kilit Ekranı Çağrı Bütünleşmesi:** Açık SIP / WebRTC (Matrix Element Call / Linphone uyumlu) için PipeWire WebRTC AEC/NS (`E1.09`) ve kilit ekranında yerel çağrı arayüzü bütünleşmesi (`MS1.01`).
+
+### E30. Öz-iyileştirme, kriptografik denetim günlüğü ve filo sağlığı (S, MS, Q, Ç)
+- [ ] E30.01 **Öz-İyileştiren (Self-Healing) Servis Gözetmeni:** Kritik servislerde (`ModemManager`, `PipeWire`, `NetworkManager`, `rmtfs`, kabuk alt süreçleri) `systemd` watchdog (`WatchdogSec=`), üstel geri çekilme, alt sistem kurtarma (`MÇ1.21`) ve kullanıcıya şeffaf kesinti bildirimi.
+- [ ] E30.02 **Değiştirilemez Yerel Güvenlik Denetim Günlüğü (Tamper-Evident Audit):** `journald` Forward Secure Sealing (FSS) ile PIN başarısızlığı, USB bağlantısı, sertifika ekleme, yetki yükseltme ve OTA geçişlerinin kriptografik mühürlü kaydı (kurumsal DFIR için; `SY5.18`).
+- [ ] E30.03 **Öngörücü Depolama ve Pil Sağlığı Koruması:** UFS/eMMC flaş aşınma yüzdesi (`mmc-utils` / `ufs-utils`) ve pil döngü/kapasite eğilimi takibi; donanım arızası öncesi proaktif yedekleme uyarısı (`SY5.07`–`SY5.08`).
+- [ ] E30.04 **Kurumsal Filo Sağlık Paneli (Yalnızca MDM, Kendi Sunucusunda, Sıfır Kişisel Veri):** Yalnızca kurum/okul yöneticisinin kaydettiği cihazlarda kendi sunucusuna sürüm, güvenlik yama düzeyi, pil sağlığı, depolama doluluğu ve başarısız OTA sayısını anonim bildirme (bireysel cihazlarda kesinlikle kapalı).
+- [ ] E30.05 **Yapılandırma Sapma (Drift) Koruması:** Salt okunur kök + bildirimli `/etc` katmanında kritik sistem/güvenlik ayarlarının açılışta bütünlük denetimi ve istenmeyen sapmalarda otomatik onarım.
+
+### E31. Gizlilik öncelikli, isteğe bağlı cihaz-içi yapay zekâ katmanı (MS, U, MÇ)
+Ayrıntı: `DR5.20`. Hiçbir veri buluta çıkmaz, varsayılan **kapalıdır (opt-in)** ve ağ erişimi olmadan cihaz içinde çalışır.
+- [ ] E31.01 **Yalıtılmış Cihaz-İçi Çıkarım Servisi (`pardusm-yz-servisi`):** Paylaşımlı yerel motor (ONNX Runtime / `llama.cpp` CPU-Vulkan-NPU arka ucu); `PrivateNetwork=yes` (sıfır internet erişimi), `cgroupv2` RAM/CPU tavanı ve pil < %25 veya termal eşikte otomatik duraklatma (`SY5.22`).
+- [ ] E31.02 **Açık Ağırlıklı Türkçe Dil ve Konuşma Model Paketleri:** Çevrimdışı Türkçe nöral TTS (`E22.03`), Türkçe konuşmadan yazıya (`E3.03`), canlı altyazı (`E22.04`), belge OCR (`U1.14`) ve isteğe bağlı hafif Türkçe metin özetleme/çeviri modelleri — SHA256 doğrulamalı, Pardus Mağaza'dan isteğe bağlı kurulum.
+- [ ] E31.03 **Ana Hat NPU / DSP Hızlandırıcı Sürücü Takibi:** Qualcomm `fastrpc`/Hexagon, Rockchip `rknpu` (Teflon/Rocket) ve x86 `drm/accel` alt sistemlerinin yukarı akış Linux'ta izlenmesi ve `cihaz.yaml`'a (`yz_hizlandirici`) işlenmesi.
+- [ ] E31.04 **YZ Şeffaflık, Lisans ve KVKK Sözleşmesi:** Her modelin açık lisansı, eğitim veri özet bilgisi, RAM/disk maliyeti ve tek dokunuşla tamamen kaldırma/devre dışı bırakma garantisi (`Y1.18`, `SY5.22`).
+
+### E32. Stratejik yönetişim, pilot programları ve ölçekleme ekonomisi (Y, D, E14)
+Ayrıntı: [`PROJE-TASLAGI.md`](PROJE-TASLAGI.md). Teknik yol haritasını kurumsal karar, finansman ve saha pilotlarına bağlayan program yönetimi iş kolu.
+- [ ] E32.01 **Kurumsal Paydaş ve İşbirliği Protokolleri:** TÜBİTAK ULAKBİM (Pardus çekirdek hizalaması ve marka kararı `Y1.01`), MEB (ETAP ortak bileşen paylaşımı `T1.11`), Üniversiteler (BAP/tez/ayna ağı `Ç1.07`), Yerli Donanım Üreticileri (`E13.03`, `CK2`) ve Telekom Operatörleri (VoLTE/112 AML/AFAD test laboratuvarı).
+- [ ] E32.02 **Aşamalı Ekip ve Yetkinlik Ölçekleme Planı:** Çekirdek tohum ekibinden (3–4 mühendis) kurumsal ürün ekibine (8–10) ve ulusal platform ekibine (15–18) geçişin rol tanımları (Çekirdek/BSP, Kabuk/Compositor, Güvenlik/OTA, Uygulama/UX, QA/Cihaz Lab) ve iş paketi (İP1–İP8) kırılımı.
+- [ ] E32.03 **Üç Kulvarlı Saha Pilot Programı:** (1) Geliştirici & Akademik Pilot (50–100 cihaz, `sdm845`/`amd64`), (2) Kamu/Kurum Yüksek Güvence Pilotu (20–50 cihaz, MDM + `E27.01`), (3) Eğitim/Tablet Kiosk Pilotu (1–3 okul, `T` modülü); her kulvarda giriş/çıkış KPI'ları ve kamuya açık değerlendirme raporu.
+- [ ] E32.04 **Toplam Sahip Olma Maliyeti (TCO) ve Dijital Egemenlik Ölçüm Modeli:** Lisans/bağımlılık tasarrufu, ana hat Linux LTS ile 5+ yıl donanım ömrü uzatma (e-atık azaltımı), veri egemenliği ve yerel Ar-Ge katma değer göstergeleri.
+- [ ] E32.05 **1.0 Sürüm Yayın ve Yönetici Onay Kapısı (GA Launch Readiness Review):** Bağımsız güvenlik denetimi (`G1.07`), %100 GPL/SBOM tamlığı, 112/VoLTE/AFAD doğrulama raporu, cihaz laboratuvarı yeşil sonucu, marka/hukuk onayı ve 24+ ay destek SLA taahhüdü.
 
 ## GL. Yapılmış parçaların geliştirilmesi
 
@@ -838,18 +888,18 @@ Bugün çalışan (ya da yazılmış) her parça için sıradaki somut iyileşti
 - [ ] GL1.03 Kilit ekranından kamera ve el feneri kısayolu; acil arama düğmesi (`K2.05`) ve pil/şarj ayrıntısı (`SY3.09`).
 - [ ] GL1.04 Yukarı kaydırarak tuş takımına geçiş (prototip hareketi) ve saat/tuş takımı yay geçişi; dokunmatik erişilebilirlik odak sırası.
 - [ ] GL1.05 PIN uzunluğu bilinirse otomatik onay (isteğe bağlı), karıştırılmış tuş takımı seçeneği ve parmak izi doğrulama halkası (`E18.03`).
-- [ ] GL1.06 Yanlış deneme bekleme süresinin yeniden başlatmalar arasında kalıcı olması (şifreli/korumalı sayaç, `MS1.13`).
+- [~] GL1.06 (`d839c1b`: `kilit_durumu.cpp` ile kalıcı PIN beklemesi yazıldı; CI doğrulaması bekleniyor) Yanlış deneme bekleme süresinin yeniden başlatmalar arasında kalıcı olması (şifreli/korumalı sayaç, `MS1.13`).
 
 ### GL2. Durum çubuğu (`--panel`)
 - [ ] GL2.01 Sinyal gücü (dBm/çubuk), ağ teknolojisi (5G/4G/VoLTE) ve operatör adı (`ModemManager`), Wi-Fi gücü, VPN, Bluetooth, rahatsız etme ve uçak kipi göstergeleri.
 - [ ] GL2.02 D-Bus `PropertiesChanged` sinyallerine tam abonelik (süreli yoklama yerine; sıfır gereksiz uyanma, pil tasarrufu).
 - [ ] GL2.03 Çentik/delik ve yuvarlak köşeye göre uyarlanır yerleşim (`CK1.05`), canlı gizlilik noktaları (`E5.01`) ve canlı etkinlik hapı (`K2.18`).
-- [ ] GL2.04 Üst durum çubuğundan parmakla aşağı çekme hareketini bildirim çekmecesine (`K2.02`) pürüzsüz aktarma.
+- [~] GL2.04 (`0dc33b6`, CI `49772287874` yeşil: panelden çekmece tetiklemesi eklendi; parmakla pürüzsüz sürükleme iyileştirilecek) Üst durum çubuğundan parmakla aşağı çekme hareketini bildirim çekmecesine (`K2.02`) pürüzsüz aktarma.
 
 ### GL3. Gezinme çubuğu (`--gezinme`)
 - [ ] GL3.01 Hareket eşik geçişlerinde dokunsal geri bildirim (`feedbackd`, `CK1.16`).
 - [ ] GL3.02 Tam ekran uygulamalarda (video/oyun) otomatik gizlenme ve yalnızca kenar kaydırmayla belirme; tek elle kipi için aşağı kaydırma (`E4.07`).
-- [ ] GL3.03 Sürükle-bırak = son uygulamalar (`K3.01`), kenar geri hareketi (`K3.07`) ve `pardusm-hareket-v1` protokolüne geçiş (`K4.03`).
+- [~] GL3.03 (`d1f3642`: sürükle-bırak → `--son` bağlantısı eklendi; `pardusm-hareket-v1` geçişi G3'te) Sürükle-bırak = son uygulamalar (`K3.01`), kenar geri hareketi (`K3.07`) ve `pardusm-hareket-v1` protokolüne geçiş (`K4.03`).
 - [~] GL3.04 (CI 49611241143 kök neden bulundu: `phoc` 22 px şeritten yukarı çıkınca `wl_pointer.leave` yollayıp `mouseReleaseEvent`'i üstteki pencereye iletiyordu) Gezinme çubuğuna gerçek dokunmatik için yerel `QTouchEvent` ve fare/`phoc` için aktif sürüklemede üst kenar `leaveEvent` desteği eklendi; yeni QEMU çalışmasında doğrulanıyor.
 
 ### GL4. Ana ekran
@@ -863,17 +913,17 @@ Bugün çalışan (ya da yazılmış) her parça için sıradaki somut iyileşti
 - [ ] GL4.08 Başarım: simge ve `.desktop` önbelleğinin diske yazılması (soğuk açılış hızı), tembel yükleme ve 60/120 fps kaydırma profili.
 
 ### GL5. Çekirdek ve açılış
-- [ ] GL5.01 `build.sh` ve imaj iş akışında seçilebilir çekirdek (`PARDUSM_CEKIRDEK=pardusm|mobian`; `A2.12` doğrulaması sonrası).
+- [~] GL5.01 (`faef732`, CI `49772287874` yeşil: `PARDUSM_CEKIRDEK=pardusm|mobian` seçeneği eklendi; `A2.12` cihaz doğrulaması bekleniyor) `build.sh` ve imaj iş akışında seçilebilir çekirdek (`PARDUSM_CEKIRDEK=pardusm|mobian`; `A2.12` doğrulaması sonrası).
 - [ ] GL5.02 Otomatik çekirdek derleme akışında sürüm farkı/yapılandırma karşılaştırma raporu ve QEMU duman testi (`MÇ1.16`, `A2.13`).
 - [ ] GL5.03 `config/cekirdek/*.ek` sertleştirme ekinin KSPP/ARM64 PAC-BTI seçenekleriyle genişletilmesi (`A2.14`, `MÇ1.20`).
 - [ ] GL5.04 Plymouth önyükleme animasyonu entegrasyonu (`SY1.01`) ve `systemd-analyze` açılış süresi bütçe grafiği (`S1.11`).
 
 ### GL6. Test ve CI
 - [ ] GL6.01 QEMU sınamalarının video kaydı (QMP ekran görüntüsü dizisinden; hareket ve geçişler görsel olarak incelenebilir).
-- [ ] GL6.02 `denetim.yml` içinde Qt Test offscreen widget testleri (`K6.01`) ve görsel altın ekran gerileme denetimi.
-- [ ] GL6.03 `ccache`, `sccache` (Rust) ve paket/chroot önbelleğiyle CI süresinin yarıya indirilmesi (`Ç1.13`).
+- [~] GL6.02 (`0dc33b6`, CI `49772287874` yeşil: `arayuz_test.cpp` offscreen Qt Test CI'da koşuyor; altın ekran gerileme denetimi kalan) `denetim.yml` içinde Qt Test offscreen widget testleri (`K6.01`) ve görsel altın ekran gerileme denetimi.
+- [~] GL6.03 (`8ed9e28`, CI `49772287874` yeşil: `concurrency` ve Cargo önbelleği eklendi; `ccache`/chroot önbelleği kalan) `ccache`, `sccache` (Rust) ve paket/chroot önbelleğiyle CI süresinin yarıya indirilmesi (`Ç1.13`).
 - [ ] GL6.04 Her çalışmanın ekran görüntüsü ve başarım sonuçlarını özet sayfası olarak yayımlama (`Y1.01`/`S2.09` kararından sonra; `E12.07`).
-- [ ] GL6.05 CI'da ASan/UBSan/LSan bellek sızıntısı ve sürekli `libFuzzer` işleri (`K6.03`, `Q1.06`).
+- [~] GL6.05 (`16a4d9b`: ASan/UBSan + bulanık sınama duman kapısı `denetim.yml`'ye eklendi; sürekli `libFuzzer` korpus işi kalan) CI'da ASan/UBSan/LSan bellek sızıntısı ve sürekli `libFuzzer` işleri (`K6.03`, `Q1.06`).
 
 ### GL7. Pardus Mobil Merkezi ve Hoş Geldin (Rust + GTK4)
 - [ ] GL7.01 Merkez'in tam birleşik Ayarlar uygulamasına (`U1.04`, `SY5`) evrilmesi: modüler sayfa yönlendirici, anlık ayar araması, D-Bus asenkron durum akışı.
@@ -934,9 +984,9 @@ her biri `DR1` tamamlanma tanımına göre (QEMU ekran görüntüsü + Türkçe/
 - [~] SY4.03 Uygulama açılış geçişi ve "açılamadı" bildirimi.
 - [~] SY4.04 Durum çubuğu (saat, ağ, pil; CI 49605173048 "hazır"; `GL2`).
 - [~] SY4.05 Gezinme çubuğu (hareket kararı QEMU'da henüz doğrulanamadı: `GL3.04`).
-- [ ] SY4.06 Bildirim çekmecesi ve bildirim kartları (`K2.01`–`K2.02`).
-- [ ] SY4.07 Hızlı ayarlar ızgarası ve ayrıntı açılır sayfaları (Wi-Fi listesi, Bluetooth aygıtları, VPN, odaklanma) (`K2.03`).
-- [ ] SY4.08 Son uygulamalar (`K3.01`).
+- [~] SY4.06 Bildirim çekmecesi ve bildirim kartları (`K2.01`–`K2.02`; 0.6.0'da eklendi, tam QEMU ekran doğrulaması sürüyor).
+- [~] SY4.07 Hızlı ayarlar ızgarası ve ayrıntı açılır sayfaları (Wi-Fi listesi, Bluetooth aygıtları, VPN, odaklanma) (`K2.03`; ilk sürüm 0.6.0'da eklendi).
+- [~] SY4.08 Son uygulamalar (`K3.01`; `--son` eklendi, `screencopy` ve QEMU doğrulaması sürüyor).
 - [ ] SY4.09 Güç menüsü (uzun basma: kapat, yeniden başlat, kilitle, kurtarma, acil SOS; `E18.01`–`E18.02`).
 - [ ] SY4.10 Ses (akış başına) ve parlaklık göstergesi (`K2.12`).
 - [ ] SY4.11 Ekran görüntüsü ve ekran kaydı önizlemesi, kırpma ve paylaş (`K2.14`, `E16.06`).
@@ -983,6 +1033,9 @@ Her sayfa için alt maddeler: tasarım · D-Bus bağlantısı · QEMU senaryosu 
 - [ ] SY5.17 İş profili ve çoklu kullanıcı yönetimi: İş profili oluşturma/duraklatma, çocuk ve misafir profilleri, profil arası veri politikası (`MS1.25`).
 - [ ] SY5.18 Güvenlik durumu ve denetim günlüğü: doğrulanmış açılış, şifreleme, güvenlik duvarı, açık portlar, 2G koruması, çekirdek yama düzeyi, kurulu CA sertifikaları (`G1.12`).
 - [ ] SY5.19 Parola yöneticisi, otomatik doldurma ve geçiş anahtarları (`Passkeys`/FIDO2) sayfası (`MS1.20`, `U1.13`).
+- [ ] SY5.20 Android Uyumluluk (Waydroid) yalıtım, dosya paylaşım, dondurma ve kaynak sınırı sayfası (`E28.03`, `U1.08`).
+- [ ] SY5.21 Kurumsal / Kamu Yüksek Güvence Profili, MDM politikası, uzaktan cihaz tasdiki (Attestation) ve akıllı kart/e-İmza sayfası (`E27.01`, `E27.03`, `E27.06`).
+- [ ] SY5.22 Cihaz-içi yapay zekâ modelleri, çevrimdışı dil paketleri ve sıfır-ağ gizlilik denetimi sayfası (`E31.01`–`E31.04`).
 
 ### SY6. Temel uygulamaların ekranları
 - [ ] SY6.01 Telefon: tuş takımı, son aramalar, kişiler, arama sırasında (sessiz, hoparlör/BT seçici, bekletme,
@@ -1000,6 +1053,7 @@ Her sayfa için alt maddeler: tasarım · D-Bus bağlantısı · QEMU senaryosu 
 - [ ] SY6.11 Geçiş yardımcısı (`E8.01`), Yedekleme ve geri yükleme (`U1.10`, `MS1.12`).
 - [ ] SY6.12 Ses kaydedici, Belge tarayıcı (PDF dışa aktarım; `U1.14`) ve Parola/2FA yöneticisi (`U1.13`).
 - [ ] SY6.13 Sistem izleyicisi (canlı CPU/RAM/pil/ağ/uyanma görünümü; `E24.02`) ve çevrimdışı Türkçe sözlük.
+- [ ] SY6.14 Afet ve Acil Durum uygulaması: şebekesiz Mesh SOS (`E29.01`), 72 saat Afet Kipi (`E29.02`), yüksek desibel düdük/mors feneri, çevrimdışı toplanma haritası ve tıbbi kimlik kartı (`K2.05`).
 
 ### SY7. Akıllı tahta / tablet ekranları
 - [~] SY7.01 Yatay ana ekran ve kilit ekranı (`scripts/qemu-tahta.sh`, 09-10 ekranları; CI 49611241143 sürüyor).
@@ -1065,6 +1119,11 @@ Her sürümde ölçülür, `E12.07` panosunda yayımlanır. "Hedef" sürüm 1.0 
 | Çekirdek yaşı (ana hat) | yukarı akış Linux LTS'ye fark | en çok 1 ara sürüm | 6.12.117 (Mobian ile aynı) |
 | Erişilebilirlik | otomatik denetim (`Q1.10`) | 0 etiketsiz öğe, ≥ 4.5:1 kontrast, ≥ 48 px hedef | ölçülmedi |
 | Türkçe yerelleştirme kapsamı | çekirdek kabuk + sistem uygulamaları (`K5.04`) | %100 | ölçülecek |
+| Bellek güvenliği ve bulanık sınama | ASan/UBSan + `libFuzzer` CI kapısı (`Q1.06`, `GL6.05`) | 0 bellek/UB hatası, tüm C++ ayrıştırıcılar kapsamda | 4 hedef + duman eklendi (`16a4d9b`) |
+| SBOM ve GPL kaynak tamlığı | CI paket + kaynak eşleştirme (`Y1.14`, `Y1.16`) | %100 kaynak paketi eşleşmesi, 0 eksik kaynak | dış + Rust izi etkin |
+| AFAD hücre yayını ve afet kipi | BFU/sessizde uyarı gecikmesi + afet bekleme (`E1.07`, `E29.02`) | < 5 sn tam ekran uyarı; ≥ 72 saat afet kipi bekleme | yok |
+| Donanım destek ömrü | ana hat LTS çekirdek + güvenlik güncelleme takvimi (`E12.01`, `CK2.06`) | ≥ 5 yıl güvenlik güncellemesi | 6.12 LTS tabanı |
+| Cihaz-içi YZ kaynak/ağ sınırı | `PrivateNetwork=yes` + cgroupv2 denetimi (`E31.01`) | 0 bayt dış ağ trafiği, pil < %25 otomatik duraklatma | varsayılan kapalı |
 
 ### DR3. Bağımlılık zinciri (kritik yollar)
 
@@ -1102,6 +1161,14 @@ Her sürümde ölçülür, `E12.07` panosunda yayımlanır. "Hedef" sürüm 1.0 
 7. Okul, akıllı tahta ve kurum (M7):
    T1.01 tahta düzeni + T1.02 amd64 UEFI ─▶ T1.03 dokunmatik çerçeve + T1.06 sınav kipi
                                         └▶ T1.11 ETAP/MEB kararı + E10.02 MDM + T1.12 QR kurulum ─▶ D1.05 pilot
+
+8. Kamu / savunma yüksek güvence ve kurumsal dağıtım (E27, E32):
+   G1.03 doğrulanmış açılış + E25.01 UKI/TPM2 ─▶ E27.03 uzaktan tasdik + E27.01 kamu profili
+   E27.06 akıllı kart/e-İmza + E27.04 PQC + E27.05 hava boşluklu OTA ─▶ E27.02 uyum matrisi ─▶ E32.03 kurum pilotu
+
+9. Afet ve şebekesiz dayanıklılık (E29):
+   E1.07 AFAD hücre yayını + E5.06 BFU/AFU ─▶ E29.02 72 saat afet kipi + E19.01 çevrimdışı toplanma haritası
+                                          └▶ E29.01 BLE/Wi-Fi Direct/LoRa Mesh SOS ─▶ SY6.14 afet uygulaması
 ```
 
 ### DR4. İlk 24 hafta (öneri; her hafta sonunda CI kanıtı)
@@ -1387,22 +1454,42 @@ rootfs olarak değişmeden kurulur:
 - **Eşitlik kuralı:** `x86_64`'te geçen her özellik `uygulamalar/` ve `paketler/` düzeyinde tek kaynaktır;
   `arm64` chroot derlemesi (`Denetim` `uygulamalar-arm64`) ve `sdm845` imajı aynı CI hattında doğrulanır.
 
+#### DR5.18 Kamu / savunma yüksek güvence profili, uzaktan tasdik ve PQC mimarisi (`E27`)
+
+- **Katmanlı profil yaklaşımı:** Standart bireysel kullanıcı imajı ile kurumsal/kamu imajı **aynı ikilileri** taşır; fark yalnızca imzalı `systemd-confext` (`S2.11`) ve MDM politika profilidir (`pardusm-profil-kamu`).
+- **Sıkı güvenlik tabanı:** `W^X` zorlaması (tarayıcıda JIT kapalı), `init_on_free=1`, varsayılan kapalı BT/NFC/Wi-Fi Direct, zorunlu Always-On WireGuard/IPsec VPN + kill-switch, zorunlu DoT, sıkı `USBGuard` cihaz beyaz listesi, `journald` FSS mühürlü denetim günlüğü (`E30.02`).
+- **Uzaktan tasdik (`E27.03`):** Önyükleme sırasında `UKI` + `dm-verity` kök özeti + politika özeti donanım PCR'larına (`TPM 2.0` / `OP-TEE` `fTPM`) ölçülür; kurumsal VPN veya e-posta bağlantısında cihaz bu kriptografik tasdik kanıtını (DICE/TPM quote) sunmadan ağa kabul edilmez.
+- **Kriptografik çeviklik ve PQC (`E27.04`):** OTA dizin imzaları hibrit `Ed25519 + ML-DSA` doğrulamasını destekleyecek biçimde sürümlü zarf (`sig_v2`) kullanır; TLS 1.3 ve VPN tünellerinde hibrit `X25519 + ML-KEM-768` anahtar değişimine geçiş izlenir.
+- **Mevzuat eşlemesi (`E27.02`):** Common Criteria MDFPP, CB DDO BİGR, ISO 27001, KVKK ve AB CRA maddeleri her sürümde otomatik denetim raporuyla (`Q1.11`, `pardusm-tani --saglik`) ilişkilendirilir.
+
+#### DR5.19 Afet / şebekesiz haberleşme (Off-Grid Mesh) ve acil dayanıklılık mimarisi (`E29`)
+
+- **Çok katmanlı acil iletişim:** GSM/4G şebekesi varsa standart 112 + AML (`E1.08`) ve AFAD hücre yayını (`E1.07`, BFU kilitliyken bile tam ekran); şebeke çökerse otomatik olarak **Şebekesiz Afet Kipi (`E29.01`)** devreye alınabilir.
+- **Açık şebekesiz protokoller:** Telefonlar arası kısa/orta menzil için Wi-Fi Direct ve BLE Mesh rölesi; uzun menzil (kilometreler) için USB-C veya Bluetooth üzerinden harici açık kaynak **LoRa (Meshtastic / Reticulum)** alıcı-verici desteği. Tüm paketler imzalı, konum isteğe bağlı, yayın fırtınasını önleyen TTL/hız sınırlı.
+- **≥ 72 saat Afet Kipi (`E29.02`):** Tek dokunuşla modem veri/BT/arka plan senkronizasyonu kapatılır, ekran OLED siyah-beyaz + düşük parlaklık + 60 Hz'e çekilir, yalnızca acil araçlar (SMS/arama, Mesh SOS, çevrimdışı toplanma haritası, yüksek sesli düdük, mors feneri, tıbbi bilgi kartı) açık kalır.
+
+#### DR5.20 Gizlilik öncelikli cihaz-içi yapay zekâ (`pardusm-yz-servisi`) mimarisi (`E31`)
+
+- **Sıfır bulut ve açık rıza kuralı:** Sistem varsayılan olarak hiçbir YZ modeli kurulu veya etkin gelmez (`opt-in`). Kullanıcı Pardus Mağaza'dan yalnızca istediği açık ağırlıklı Türkçe dil/konuşma paketini (`E31.02`: Piper TTS, Whisper/Vosk STT, OCR, özetleyici) indirir.
+- **Tam sistem yalıtımı:** `pardusm-yz-servisi` `systemd` altında `PrivateNetwork=yes`, `ProtectSystem=strict`, `ProtectHome=read-only` (yalnızca açık portal/D-Bus üzerinden iletilen tekil metin/ses arabelleği) ve `MemoryMax=` / `CPUQuota=` sınırlarıyla çalışır.
+- **Donanım ve pil farkındalığı:** Pil < %25 veya termal kademe ≥ 2 (`DR5.11`) olduğunda ağır çıkarım görevleri otomatik duraklatılır; destekleyen SoC'lerde ana hat Vulkan compute veya NPU sürücüleri (`E31.03`) kullanılır.
+
 ## Zaman çizelgesi ve kilometre taşları
 
-Süreler bir kişilik çekirdek ekip + yapay zekâ desteği varsayımıyla, gerçekçi aralıklardır.
+Süreler **tek çekirdek geliştirici + yapay zekâ desteği** ile **kurumsal çekirdek ekip (6–8 mühendis)** için gerçekçi karşılaştırmalı aralıklardır (ayrıntılı ekip/bütçe ve iş paketi kırılımı: [`PROJE-TASLAGI.md`](PROJE-TASLAGI.md)).
 
-| Taş | İçerik | Ön koşul | Çıkış ölçütü | Tahmini |
-|---|---|---|---|---|
-| M0 | Kabuk 0.5 + `5df0dc2`/`1e8bfc9` QEMU doğrulaması (`GL3.04` dahil); kendi `sdm845` ana hat çekirdeği derlemesi | — | 05–10 ekranları yeşil; `K1.01`–`K1.07` `[x]` | günler |
-| M0.5 | `x86_64` hızlı doğrulama kulvarı (`A4`): `qemu-amd64` + `amd64-uefi` (`OVMF`/`systemd-boot`/GPT) CI yeşil, geliştirici VM akışı | M0 | `A2.27` + `A4.01`–`A4.04` yeşil | 3–7 gün |
-| M1 | **OnePlus 6'da ilk açılış** (`A2.04`) ve temel telefon işlevleri (`A2.05`–`A2.07`, `A2.12`) | (C) cihaz | arama + SMS + mobil veri + Wi-Fi + ses (C) | 2-6 hafta |
-| M2 | Kabuk G1–G2 (bildirim, hızlı ayarlar, gelen arama, karartma, son uygulamalar, ses odağı) | M0 | `SY4.06`–`SY4.10` QEMU + 1 hafta günlük test | 1-2 ay |
-| M3 | İmaj tabanlı sistem, `dm-verity`, A/B OTA, bootloop koruması ve kurtarma (`S1`–`S3`) | (K) `S1.03` | 100× güç kesilmesi (`E12.02`) + 3× bootloop testi %100 | 2-3 ay |
-| M4 | **Ana hat genişleme 1:** `sdm845` 3 model (`A2.15`), `cihaz.yaml`, `U-Boot`/`lk2nd`, `libcamera` SoftISP, `venus` video, 2. ana hat SoC (`sm7225`/`sm8250`) | M1, (C) | 2 SoC ailesinde günlük kullanım + SoftISP kamera + donanım video | 2-4 ay |
-| M5 | Kendi compositor'ümüz (`K4`, saf DRM/KMS + Mesa) + 1:1 hareketler + `ext-session-lock` + direct scanout | M2 | 60 fps, < %1 kaçan kare, < 50 ms gecikme (`DR2`) | 3-6 ay |
-| M6 | **Mainline Bringup fabrikası:** çoklu SoC çekirdek matrisi (`A3.02`), cihaz laboratuvarı (`Q1.02`), Türkiye'de yaygın ana hat aileleri (`sm7125`, `msm8953`, `sm8150`–`sm8450`) + yukarı akış yamaları (`A3.08`) | M4 | 5+ ana hat SoC ailesi `cihaz.yaml`'dan otomatik derlenir ve laboratuvarda açılır | 3-6 ay |
-| M7 | *(İkincil)* Büyük ekran / tabletli sınıf / kiosk kipi (`T`, ETAP yerine geçmeden ortak bileşen: `T1.11`) | M2 | isteğe bağlı pilot veya ETAP bileşen paylaşımı raporu | talep oldukça |
-| M8 | **1.0 Sürümü:** bağımsız güvenlik denetimi (`G1.07`), yayımlanmış depo, Windows/WebUSB kurucu, 10+ "günlük/altın" ana hat cihaz | hepsi | `DR2` tüm hedefleri yeşil; 7 gün kesintisiz test (`E12.03`) | 12-18 ay |
+| Taş | İçerik | Ön koşul | Çıkış ölçütü | Tek geliştirici | Kurumsal ekip (6–8 kişi) |
+|---|---|---|---|---|---|
+| M0 | Kabuk 0.6 + QEMU doğrulaması (`GL3.04`, bildirim, son uygulamalar, fuzzing); kendi `sdm845` ana hat çekirdeği derlemesi | — | 05–10 ekranları yeşil; `K1.01`–`K1.07` `[x]` | günler | günler |
+| M0.5 | `x86_64` hızlı doğrulama kulvarı (`A4`): `qemu-amd64` (CI `49773691546` yeşil) + `amd64-uefi` (`OVMF`/`systemd-boot`/GPT) CI yeşil, geliştirici VM akışı | M0 | `A2.27` + `A4.01`–`A4.05` yeşil | 3–7 gün | 3–5 gün |
+| M1 | **OnePlus 6'da ilk açılış** (`A2.04`) ve temel telefon işlevleri (`A2.05`–`A2.07`, `A2.12`) | (C) cihaz | arama + SMS + mobil veri + Wi-Fi + ses (C) | 2–6 hafta | 2–3 hafta |
+| M2 | Kabuk G1–G2 (bildirim, hızlı ayarlar, gelen arama, 112/tıbbi kart, karartma, son uygulamalar, ses odağı) | M0 | `SY4.06`–`SY4.10` QEMU + 1 hafta günlük test | 1–2 ay | 3–5 hafta |
+| M3 | İmaj tabanlı sistem, `dm-verity`, A/B OTA, bootloop koruması ve kurtarma (`S1`–`S3`) | (K) `S1.03` | 100× güç kesilmesi (`E12.02`) + 3× bootloop testi %100 | 2–3 ay | 4–6 hafta |
+| M4 | **Ana hat genişleme 1:** `sdm845` 3 model (`A2.15`), `cihaz.yaml`, `U-Boot`/`lk2nd`, `libcamera` SoftISP, `venus` video, 2. ana hat SoC (`sm7225`/`sm8250`) | M1, (C) | 2 SoC ailesinde günlük kullanım + SoftISP kamera + donanım video | 2–4 ay | 6–8 hafta |
+| M5 | Kendi compositor'ümüz (`K4`, saf DRM/KMS + Mesa) + 1:1 hareketler + `ext-session-lock` + direct scanout | M2 | 60 fps, < %1 kaçan kare, < 50 ms gecikme (`DR2`) | 3–6 ay | 2–3 ay |
+| M6 | **Mainline Bringup fabrikası & Kamu/Afet paketi:** çoklu SoC çekirdek matrisi (`A3.02`), cihaz laboratuvarı (`Q1.02`), `E27` yüksek güvence profili, `E29` afet kipi, 5+ SoC ailesi | M4 | 5+ ana hat SoC ailesi laboratuvarda açılır; kamu/akademik pilotlar başlar (`E32.03`) | 3–6 ay | 2–3 ay |
+| M7 | *(İkincil)* Büyük ekran / tabletli sınıf / kiosk kipi (`T`, ETAP yerine geçmeden ortak bileşen: `T1.11`) | M2 | isteğe bağlı okul pilotu veya ETAP bileşen paylaşımı raporu | talep oldukça | 4–6 hafta (paralel) |
+| M8 | **1.0 Sürümü (GA):** bağımsız güvenlik denetimi (`G1.07`), yayımlanmış depo, Windows/WebUSB kurucu, `E32.05` onay kapısı, 10+ "günlük/altın" ana hat cihaz | hepsi | `DR2` tüm hedefleri yeşil; 7 gün kesintisiz test (`E12.03`); pilot raporları | 12–18 ay | 9–12 ay |
 
 **Kritik yol:** M1 (OnePlus 6'da ilk açılış ve temel telefon işlevleri). Kabuk ve sistem
 tabanı ne kadar iyi olursa olsun, gerçek bir telefonda arama ve mobil veri doğrulanmadan
@@ -1427,14 +1514,18 @@ tabanı ne kadar iyi olursa olsun, gerçek bir telefonda arama ve mobil veri do�
 | Banka/kamu uygulamalarının çalışmaması (Play Integrity) | kesin | orta | baştan dürüst beyan; yalıtılmış PWA paketi (`E9.01`, `U1.09`) |
 | OEM / BSP çatallanması ve rootfs'in cihazlara göre bozulması | orta | yüksek | `CK2.01` sürümlü BSP sözleşmesi (`DR5.16`), rootfs değiştirme yasağı, `systemd-sysext`/`confext` (`S2.11`) |
 | Çekirdek-userland arasında gereksiz kapsayıcı/katman karmaşası | düşük | yüksek | `0.5` mimari kararı: `PID 1 = systemd` korunur; kapsayıcı yalnızca `Flatpak` (`MS1.10`) ve geliştirici ortamı (`S2.08`) |
+| Uygulama ekosistemi boşluğu (geliştirici çekememe) | yüksek | yüksek | `E28.01` çoklu UI çerçevesi (Qt6/GTK4/Flutter/PWA), `E9.01` kamu PWA paketi, `E28.05` üniversite/TEKNOFEST programı ve isteğe bağlı yalıtılmış Waydroid (`E28.03`) |
+| Kurumsal/kamu pilotunda sertifikasyon ve tedarik zinciri beklentisi | orta | yüksek | `E27.02` TSE/Common Criteria/BİGR uyum matrisi, `Ç1.11` SLSA+SBOM, `E27.05` hava boşluklu kurum hattı ve `E32.05` 1.0 onay kapısı |
+| Afet anında şebeke kesintisi ve pil tükenmesi | orta | kritik | `E29.01` şebekesiz BLE/Wi-Fi Direct/LoRa Mesh SOS, `E29.02` ≥ 72 saat Afet Kipi ve BFU'da çalışan AFAD hücre yayını (`E1.07`) |
 
-## Bekleyen kararlar (proje sahibi)
+## Bekleyen kararlar (proje sahibi ve yöneticiler)
 
 Planda `(K)` ile işaretli tüm açık karar maddeleri burada toplanır *(kapatılan kararlar: `H1.04` — 2026-12-15, Halium kapsam dışı bırakıldı, yalnızca ana hat Linux seçildi; `T1.11` — 2026-12-15, ETAP yerine geçilmeyecek, `T` ikincil hedef/ortak bileşen olarak düşürüldü)*:
 
 1. **`Y1.01`** Proje adı ve marka (TÜBİTAK ULAKBİM ile resmî işbirliği mi, bağımsız ad + "Pardus tabanlı" mı).
 2. **`S1.03`** İmaj ve A/B güncelleme aracı (`systemd-sysupdate` + `systemd-repart` vs `RAUC` vs `OSTree`; `DR5.8` karşılaştırma raporuyla).
-3. **`S2.09`** `apt` / Flatpak deposu ve OTA güncelleme sunucusu yayın yeri (öneri: GitHub Pages + üniversite aynası).
+3. **`S2.09`** `apt` / Flatpak deposu ve OTA güncelleme sunucusu yayın yeri (öneri: GitHub Pages + üniversite/ULAKNET aynası).
 4. **`U1.11`** Varsayılan kamera uygulaması seçimi (`Megapixels` / `Snapshot` / özgün mobil kamera — `libcamera` `SoftISP` üstünde).
 5. **`E11.04`** Kabuk eklenti politikası (öneri: güvenlik için üçüncü taraf kabuk eklentisi yok).
-6. **Gerçek cihaza yazma zamanları** (`A2.04`–`A2.16`, yeni ana hat aileleri; her biri ayrı onay ve `docs/CIHAZLAR.md` süreciyle).
+6. **`E32.01`–`E32.03`** Kurumsal sponsorluk, pilot kulvarı seçimi (Geliştirici / Kamu Yüksek Güvence / Eğitim Tablet), donanım test laboratuvarı ve çekirdek ekip bütçesi (ayrıntılar: [`PROJE-TASLAGI.md`](PROJE-TASLAGI.md)).
+7. **Gerçek cihaza yazma zamanları** (`A2.04`–`A2.16`, yeni ana hat aileleri; her biri ayrı onay ve `docs/CIHAZLAR.md` süreciyle).

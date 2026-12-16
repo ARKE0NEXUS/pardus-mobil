@@ -1,182 +1,170 @@
 # Pardus Mobil (PardusM)
 
-Pardus 25 (yirmibes) tabanlı, telefonlar için arm64 işletim sistemi.
-Sistem paketleri resmî Pardus deposundan (`depo.pardus.org.tr`) gelir;
-Pardus Mobil'e özgü paketler onun üstüne eklenen küçük, imzalı bir depoda durur.
-Varsayılan arayüz Phosh'tur (GNOME'un mobil kabuğu). Kendi kabuğumuz **Pardus Mobil kabuğu**
-(C++ / Qt Widgets, QML yok; kilit ekranı, durum ve gezinme çubukları, ana ekran ayrı süreçler;
-telefon, tablet ve akıllı tahtaya uyarlanır) deneysel olarak imajdadır; uygulama ızgarasından
-geçilir ve geri dönülür.
+[![Denetim](https://github.com/ARKE0NEXUS/pardus-mobil/actions/workflows/denetim.yml/badge.svg?branch=ana)](https://github.com/ARKE0NEXUS/pardus-mobil/actions/workflows/denetim.yml)
+[![Lisans: GPL-3.0-or-later](https://img.shields.io/badge/Lisans-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Mimari: arm64 | amd64](https://img.shields.io/badge/Mimari-arm64%20%7C%20amd64-0f766e.svg)](docs/MIMARI.md)
+[![Çekirdek: Mainline Linux 6.12+ LTS](https://img.shields.io/badge/%C3%87ekirdek-Mainline%20Linux%206.12%2B-15803d.svg)](docs/ANA-PLAN.md)
+[![Kabuk: C++17 / Qt 6 Widgets](https://img.shields.io/badge/Kabuk-C%2B%2B17%20%2F%20Qt%206%20Widgets%20(QML%20yok)-0369a1.svg)](docs/KABUK-TASARIM.md)
 
-Ana plan: [docs/ANA-PLAN.md](docs/ANA-PLAN.md) · Mimari: [docs/MIMARI.md](docs/MIMARI.md) · Devam rehberi: [docs/DEVAM-REHBERI.md](docs/DEVAM-REHBERI.md) · Yol haritası: [YOL_HARITASI.md](YOL_HARITASI.md) ·
-Kabuk: [docs/KABUK-TASARIM.md](docs/KABUK-TASARIM.md) · Kullanıcı kılavuzu ve SSS: [docs/KULLANICI.md](docs/KULLANICI.md)
+**Pardus 25 (`yirmibes`, Debian 13 tabanlı)** üzerine inşa edilen, **yalnızca ana hat (mainline) Linux çekirdeği ve özgür sürücülerle** çalışan, telefon, tablet ve dokunmatik akıllı tahtalar için sıfır telemetrili, özgür yazılım mobil işletim sistemi (`arm64` ve `amd64`).
+
+Sistem paketleri resmî Pardus deposundan (`depo.pardus.org.tr`) gelir; Pardus Mobil'e özgü paketler onun üstüne eklenen küçük, imzalı bir depoda durur. Varsayılan kararlı arayüz **Phosh**'tur. Özgün mobil kabuğumuz **Pardus Mobil kabuğu** (`pardusm-kabuk 0.6.0`, C++17 / Qt 6 Widgets, QML yok; kilit ekranı, durum çubuğu, bildirim/hızlı ayar çekmecesi, gezinme çubuğu, son uygulamalar ve ana ekran ayrı Wayland süreçleri; telefon, tablet ve akıllı tahtaya uyarlanır) imajda kuruludur ve uygulama ızgarasından tek dokunuşla geçilip geri dönülebilir.
+
+> **Yöneticiler ve Karar Vericiler İçin:** Projenin stratejik gerekçesi, küresel karşılaştırması, 6 katmanlı mimarisi, iş paketleri (İP1–İP8), ekip/laboratuvar planı ve 12 slaytlık sunum akışı → **[`docs/PROJE-TASLAGI.md`](docs/PROJE-TASLAGI.md)**
+
+**Temel Belgeler:** [Yönetici Proje Taslağı](docs/PROJE-TASLAGI.md) · [Ana Plan (619 madde)](docs/ANA-PLAN.md) · [Mimari](docs/MIMARI.md) · [Yol Haritası](YOL_HARITASI.md) · [Kabuk Tasarımı](docs/KABUK-TASARIM.md) · [x86_64 Hızlı Geliştirme](docs/X86-GELISTIRME.md) · [Devam Rehberi](docs/DEVAM-REHBERI.md) · [Kullanıcı Kılavuzu](docs/KULLANICI.md)
+
+---
 
 ## Katmanlar
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│ pardusm-cihaz-<cihaz>  çekirdek, firmware, boot.img aracı│  cihaza özel
-├──────────────────────────────────────────────────────────┤
-│ pardusm-uygulamalar    Telefon, Mesajlar, Rehber, Web ...│
-│ pardusm-temel          Phosh, modem, ses, ağ, sensörler  │  Pardus Mobil
-│ pardusm-ayarlar        Türkçe, Pardus teması, ilk açılış │  deposu
-├──────────────────────────────────────────────────────────┤
-│ Pardus 25 (yirmibes + yirmibes-deb + güvenlik), arm64    │  Pardus deposu
-└──────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 6. Uygulamalar         Telefon, Mesajlar, Merkez, Hoş Geldin, Mağaza ... │
+│ 5. Kabuk ve Deneyim    pardusm-kabuk (C++/Qt6, ayrı süreçler) / Phosh    │
+│ 4. Mobil Servisler     ModemManager, PipeWire, NetworkManager, OTA ...   │  Pardus Mobil
+│ 3. Pardus Mobil Temel  Pardus 25 (arm64/amd64), systemd, güvenlik, LUKS2 │  deposu + Pardus 25
+├──────────────────────────────────────────────────────────────────────────┤
+│ 2. Mobil Çekirdek      %100 Ana Hat (Mainline) Linux 6.12+ LTS (SoC)     │  cihaza özel
+│ 1. Cihaz Katmanı       cihaz.yaml, DTB, UCM2, boot.img / UEFI, firmware  │  (ince BSP)
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Üst paketler sayesinde telefonlar yeni uygulama ve ayarları `apt upgrade` ile alır.
+Üst paketler sayesinde cihazlar yeni uygulama ve ayarları standart paket/imaj güncellemeleriyle alır; 3–6. katmanlar tüm mimari ve cihazlarda aynı kaynaktan üretilir.
 
-| Paket | Görevi |
+| Paket / Uygulama | Görevi |
 |---|---|
-| `pardusm-ayarlar` | Phosh'u sistem dilinde açar; Pardus 25 duvar kâğıdı ve `pardus-gnome` ikonları; ilk açılışta disk genişletme |
-| `pardusm-temel` | Sistem + Phosh arayüzü + modem/ses/ağ/sensör servisleri (üst paket) |
-| `pardusm-uygulamalar` | Telefon (gnome-calls), Mesajlar (chatty), Rehber, GNOME Web, Dosyalar, Hesap Makinesi, Hava Durumu, GNOME Yazılım (güncellemeler) (üst paket) |
-| `pardusm-hosgeldin` | İlk girişte açılan tanıtım/ilk ayarlar uygulaması; varsayılan parola değişmeden ileri geçilmez (Rust + GTK4 + libadwaita, `uygulamalar/`) |
-| `pardusm-merkez` | Pardus Mobil Merkezi: sistem bilgisi, güvenlik duvarı, güncellemeler, rakamlı PIN, USB ağı, tanı (Rust + GTK4 + libadwaita, `uygulamalar/`) |
-| `pardusm-kabuk` | Pardus Mobil kabuğu (deneysel): ana ekran, kilit ekranı (PIN/PAM), durum ve gezinme çubukları; telefon/tablet/akıllı tahta düzeni (C++ + Qt 6 Widgets, `uygulamalar/`; varsayılan kapalı) |
-| `pardusm-tani` | Donanım tanı aracı: modem, SIM, mobil veri, SMS, Wi-Fi, ses, sensör denetimi (`pardusm-tani --rapor`) |
+| `pardusm-ayarlar` | Phosh'u sistem dilinde açar; Pardus 25 duvar kâğıdı ve `pardus-gnome` ikonları; ilk açılışta disk genişletme (`growpart`/ext4/LUKS2) |
+| `pardusm-temel` | Sistem + Phosh arayüzü + saf PipeWire/WirePlumber + modem/ağ/sensör servisleri (üst paket) |
+| `pardusm-uygulamalar` | Telefon (`gnome-calls`), Mesajlar (`chatty`), Rehber, GNOME Web, E-posta (`geary`), Haritalar, Kamera, Dosyalar, Saat, Takvim, PDF, Medya, GNOME Yazılım (üst paket) |
+| `pardusm-hosgeldin` | İlk girişte açılan tanıtım/kurulum uygulaması; varsayılan parola değişmeden ileri geçilmez, şifreli kökte disk şifrelemesi adımı (Rust + GTK4 + libadwaita, `0.4.0`) |
+| `pardusm-merkez` | Pardus Mobil Merkezi: sistem bilgisi, güvenlik duvarı, güncellemeler, PIN, LUKS2 birim anahtarı yenileme, USB ağı, tanı (Rust + GTK4 + libadwaita, `0.4.1`) |
+| `pardusm-kabuk` | Özgün Pardus Mobil kabuğu (deneysel): ana ekran, kilit ekranı (PIN/PAM, kalıcı bekleme, gizlilik sınırı), durum çubuğu, bildirim sunucusu ve hızlı ayar çekmecesi, gezinme çubuğu, son uygulamalar (`--son`); telefon/tablet/akıllı tahta uyarlanır düzeni (C++17 + Qt 6 Widgets, QML yok, `0.6.0`) |
+| `pardusm-tani` | Donanım ve sistem tanı aracı: modem, SIM, veri, SMS, Wi-Fi, ses, sensör ve `DR2` açılış/güvenlik kapısı (`pardusm-tani --saglik`, `--rapor`) |
 | `pardusm-usb-ag` | Telefon USB ile bağlanınca ağ açar (telefon `172.16.42.1`); ekransız hata ayıklama |
-| `pardusm-guvenlik` | Otomatik güvenlik güncellemeleri (yalnızca Pardus güvenlik deposu) ve nftables güvenlik duvarı (gelen bağlantılar varsayılan kapalı) |
-| `pardusm-cihaz-qemu` | Sanal telefon: çekirdek + açılış durum raporu (otomatik test) |
-| `pardusm-cihaz-sdm845` | OnePlus 6/6T, Poco F1: sdm845 çekirdeği, Qualcomm modem/DSP servisleri, firmware çıkarma, `pardusm-bootimg` |
+| `pardusm-guvenlik` | Otomatik güvenlik güncellemeleri (yalnızca Pardus güvenlik deposu) ve `nftables` güvenlik duvarı (gelen bağlantılar varsayılan kapalı) |
+| `pardusm-cihaz-qemu` / `qemu-amd64` | `arm64` ve `x86_64` (KVM) sanal telefon/tablet geliştirme ve CI test imajları |
+| `pardusm-cihaz-amd64-uefi` | `x86_64` tablet, 2'si-1 arada ve akıllı tahtalar için GPT + 512 MB ESP + `systemd-boot` önyüklenebilir UEFI imajı |
+| `pardusm-cihaz-sdm845` | OnePlus 6/6T, Poco F1: `sdm845` ana hat çekirdeği (Mobian veya kaynaktan `6.12.117-pardusm-sdm845`), Qualcomm modem/DSP servisleri, `droid-juicer`, `pardusm-bootimg` |
 
-Varsayılan kullanıcı `pardus`, parola `147147` (`config/pardusm.conf`).
+Varsayılan kullanıcı `pardus`, geçici başlangıç parolası `147147` (`config/pardusm.conf`; ilk açılışta değiştirilmesi zorunludur).
 
 ## Dizin yapısı
 
 ```
 build.sh                    imaj derler:  sudo ./build.sh <cihaz>
 config/pardusm.conf         sürüm, depolar, kullanıcı, dil
+config/cekirdek/            ana hat çekirdek yapılandırma ekleri (MGLRU, PSI, BBR)
 config/paketler/*.list      imaja kurulacak üst paketler
-config/dis-paketler.conf    başka depolardan (imza doğrulamalı) alınan paketler
-hooks/ozellestir.sh         chroot içinde: kullanıcı, dil, saat, servisler
-paketler/<ad>/              Pardus Mobil paketleri (DEBIAN/control + dosyalar)
-uygulamalar/<ad>/           kendi uygulamalarımız (Rust + GTK4 + libadwaita)
-depo/conf/                  yerel apt deposu yapılandırması (reprepro)
+config/dis-paketler.conf    başka depolardan (GPG imza + SHA256 doğrulamalı) alınan paketler
+hooks/                      chroot özelleştirme ve LUKS2 şifreleme kancaları
+paketler/<ad>/              Pardus Mobil Debian paketleri (DEBIAN/control + dosyalar)
+uygulamalar/<ad>/           özgün bileşenler (C++17/Qt6 kabuk + Rust/GTK4 uygulamalar)
+depo/conf/                  yerel apt deposu yapılandırması (reprepro, arm64 + amd64)
 depo/dis-anahtarlar/        dış depoların genel anahtarları
-cihazlar/qemu/              sanal telefon
-cihazlar/sdm845/            OnePlus 6/6T, Poco F1 (+ KURULUM.md)
-cihazlar/android-sablon/    yeni telefon ailesi ekleme rehberi
-scripts/                    yardımcı betikler (aşağıda)
+cihazlar/<hedef>/           cihaz.yaml (şema doğrulamalı), cihaz.conf ve kurulum belgeleri
+  qemu/                     arm64 sanal telefon
+  qemu-amd64/               x86_64 KVM hızlı geliştirme VM'i
+  amd64-uefi/               x86_64 UEFI GPT + systemd-boot tablet/tahta imajı
+  sdm845/                   OnePlus 6/6T, Poco F1 (+ KURULUM.md)
+  android-sablon/           yeni ana hat cihaz ailesi ekleme rehberi
+scripts/                    derleme, çekirdek, cihaz-uret.py, KVM/QEMU test ve flaşlama betikleri
 tests/                      otomatik testler (./tests/hepsi.sh)
+docs/PROJE-TASLAGI.md       yöneticiler için stratejik proje teklifi ve 12 slaytlık sunum akışı
+docs/ANA-PLAN.md            619 etkin ana maddelik ayrıntılı teknik plan ve DR5 tasarımları
+docs/X86-GELISTIRME.md      x86_64 KVM hızlı geliştirme ve arm64 çapraz geçiş rehberi
 docs/CIHAZLAR.md            desteklenen cihazlar ve test süreci (112/VoLTE dahil)
 docs/KULLANICI.md           kullanıcı kılavuzu ve SSS
-docs/KAYNAK-KODU.md         GPL: kaynak koduna erişim
+docs/SIFRELEME.md           LUKS2 + unl0kr disk şifreleme (deneysel)
+docs/KAYNAK-KODU.md         GPL: kaynak koduna erişim ve statik Rust crate izi
 docs/DEPO-ANAHTARI.md       depo imza anahtarı: yedekleme ve rotasyon
-docs/ORTA-VADE.md           LUKS, güvenli güncelleme, kurtarma, Waydroid planı
+docs/sema/cihaz.schema.json cihaz.yaml JSON Schema v1 tanımı
 tanitim/                    4K tanıtım videosu üretici (video.py)
 ```
 
-## Derleme (Windows + WSL Ubuntu)
+## Derleme ve Hızlı Geliştirme
+
+Ayrıntılı `x86_64` KVM geliştirici akışı için: [`docs/X86-GELISTIRME.md`](docs/X86-GELISTIRME.md).
 
 ```bash
 cd PardusM                         # projenin bulunduğu klasör
 
 sudo ./scripts/hazirla.sh          # bir kez: derleme araçları, arm64 öykünmesi
 ./scripts/depo-hazirla.sh          # bir kez: Pardus Mobil deposu + imza anahtarı
-./scripts/dis-paket-al.sh          # dış paketler (sdm845 çekirdeği)
+./scripts/dis-paket-al.sh          # dış paketler (sdm845 çekirdeği, kaynak paketiyle)
 ./scripts/paket-derle.sh           # paketler/* -> .deb -> depo (bağımlılık denetimli)
 
-sudo ./build.sh qemu               # sanal telefon imajı (arm64 öykünmesiyle 30-60 dk)
+sudo ./build.sh qemu-amd64         # hızlı x86_64 KVM sanal cihaz imajı
+./scripts/qemu-gelistir.sh         # tek komutla KVM geliştirici VM'i (telefon/tablet/tahta)
+
+sudo ./build.sh amd64-uefi         # x86_64 UEFI GPT + systemd-boot tablet/tahta imajı
+sudo ./scripts/qemu-uefi-test.sh   # OVMF UEFI + genişletme otomatik testi
+
+sudo ./build.sh qemu               # arm64 sanal telefon imajı
 ./scripts/qemu-test.sh             # ekransız aç, otomatik sına
-./scripts/qemu-calistir.sh         # telefon boyutunda pencerede aç
-./scripts/qemu-ekran.sh            # Phosh'tan gerçek ekran görüntüleri (tanitim/ekranlar)
+./scripts/qemu-ekran.sh            # Phosh ve kabuktan gerçek ekran görüntüleri
 
-sudo ./build.sh sdm845             # OnePlus 6/6T, Poco F1 imajı
+sudo ./build.sh sdm845             # OnePlus 6/6T, Poco F1 imajı (kendi çekirdeğimiz: PARDUSM_CEKIRDEK=pardusm)
 ```
 
-Hepsi tek komutla (testler → depo → paketler → imaj → QEMU testi):
-`./scripts/tam-derleme.sh [cihaz]`
+Hepsi tek komutla (testler → depo → paketler → imaj → QEMU testi): `./scripts/tam-derleme.sh [cihaz]`.
+Diğer yardımcılar: `./scripts/surum-artir.sh <paket> [yama|kucuk|buyuk]`, `./scripts/temizle.sh [--is | --cikti <cihaz>]`, `./scripts/arkaplanda-derle.sh <cihaz>`.
 
-Diğer yardımcılar: `./scripts/surum-artir.sh <paket> [yama|kucuk|buyuk]`,
-`./scripts/temizle.sh [--is | --cikti <cihaz>]` (disk kullanımı / artık silme).
+## Çıktılar
 
-Uzun derlemeyi arka planda çalıştırmak için: `./scripts/arkaplanda-derle.sh <cihaz>`
-(günlük: `/var/tmp/pardusm-build.log`). `--ayrik` ile terminalden bağımsız başlar
-(WSL'de systemd varsa geçici bir systemd birimi olarak).
+Çıktılar `/srv/pardusm/cikti/<cihaz>/` altında oluşur. Her çıktı klasöründe `SHA256SUMS` ve `kaynak-paketler.txt` (GPL kaynak izi) bulunur.
 
-## Tanıtım videosu
+| Cihaz | Mimari | Çıktılar |
+|---|---|---|
+| `qemu` | `arm64` | `pardusm-qemu-rootfs.img`, `vmlinuz`, `initrd.img`, `cmdline.txt` |
+| `qemu-amd64` | `amd64` | `pardusm-qemu-amd64-rootfs.img`, `vmlinuz`, `initrd.img`, `cmdline.txt` |
+| `amd64-uefi` | `amd64` | `pardusm-amd64-uefi-disk.img` (GPT + 512 MB ESP + `systemd-boot` + kök) |
+| `sdm845` | `arm64` | `pardusm-sdm845-rootfs.simg` (`fastboot`), `pardusm-sdm845-boot-<model>.img` |
 
-```bash
-./scripts/qemu-ekran.sh            # isteğe bağlı: gerçek ekran görüntüleri
-python3 tanitim/video.py --onizleme 4,13,26   # PNG önizleme
-python3 tanitim/video.py           # tanitim/cikti/pardusm-tanitim-4k.mp4 (3840x2160, ffmpeg gerekir)
-```
+### Disk alanı koruması (WSL)
+WSL'in sanal diski C: üzerinde durur ve derleme sırasında büyür:
+- Sistem doğrudan seyrek bir imaj dosyasına kurulur ve sonunda küçültülür.
+- `build.sh`, C: üzerinde 2 GB'tan az yer varsa başlamaz (`PARDUSM_GEREKEN_GB`); bekçi 1 GB altında derlemeyi durdurur (`PARDUSM_ALT_SINIR_MB`).
+- Büyük imaj ve çekirdek derlemeleri GitHub Actions'ın yerel `arm64`/`x86_64` sunucularında çalıştırılır.
 
-Çıktılar `/srv/pardusm/cikti/<cihaz>/` altında (Windows'tan:
-`\\wsl$\Ubuntu-24.04\srv\pardusm\cikti`). Her çıktı klasöründe `SHA256SUMS` bulunur.
-
-| Cihaz | Çıktılar |
-|---|---|
-| qemu | `pardusm-qemu-rootfs.img`, `vmlinuz`, `initrd.img`, `cmdline.txt` |
-| sdm845 | `pardusm-sdm845-rootfs.simg` (fastboot), `pardusm-sdm845-boot-<model>.img` |
-
-### Disk alanı
-
-WSL'in sanal diski C: üzerinde durur ve derleme sırasında büyür; C: dolarsa WSL
-G/Ç hatasıyla çöker. Önlemler:
-
-- Sistem doğrudan seyrek bir imaj dosyasına kurulur (kopya yok), sonunda küçültülür.
-- `build.sh`, C: üzerinde 2 GB'tan az yer varsa başlamaz (`PARDUSM_GEREKEN_GB`).
-- Derleme boyunca bir bekçi C:'yi izler; 1 GB'ın altına düşerse derlemeyi
-  durdurur (`PARDUSM_ALT_SINIR_MB`).
-- WSL içinde silinen dosyaların yeri Windows'a kendiliğinden dönmez; sanal
-  diski küçültmek için WSL kapalıyken (`wsl --shutdown`) yönetici olarak
-  `diskpart` → `select vdisk file="...\ext4.vhdx"` → `compact vdisk`.
-
-## Testler
+## Testler ve Kalite Kapıları
 
 ```bash
 ./tests/hepsi.sh          # hızlı testler (imaj derlemesi gerekmez, ~1 dk)
 ./scripts/qemu-test.sh    # derlenmiş qemu imajını ekransız açıp sınar
 ```
 
-| Test | Ne denetler |
+| Test / Kapı | Ne denetler |
 |---|---|
-| `tests/bootimg-test.sh` | `pardusm-bootimg` her sdm845 modeli için gerçek `boot.img` üretir; `unpack_bootimg` ile açılıp adresler, sayfa boyutu, başlık sürümü, komut satırı ve doğru DTB eklenmesi Mobian değerleriyle karşılaştırılır; hata durumları |
-| `tests/paket-test.sh` | Bütün paketler depoya dokunmadan derlenir: bağımlılıklar, sahiplik/izinler, bakım betikleri, conffiles, systemd birimleri ve etkinleştirilmeleri, desktop dosyaları, Python söz dizimi, NetworkManager profil izinleri |
-| `tests/build-test.sh` | `build.sh` durağan denetimleri (bağlı kök imajın silinmemesi, kaynak paket listesi, SHA256SUMS) |
-| `tests/telefona-yaz-test.sh` | `scripts/telefona-yaz.sh` sahte fastboot ile: tek cihaz, desteklenen ürün, model uyumu, kilit, SHA256, onay, komut sırası |
-| `scripts/turkce-denetle.sh` | Derlenmiş imajda dil, klavye, squeekboard Türkçe düzeni, çeviriler, hunspell-tr |
-| shellcheck | Bütün betikler |
-| GitHub Actions | Yukarıdakiler + paket testleri ve bağımlılık denetimi; Pardus Mobil Merkezi'ni derler, birim testleri, clippy, rustfmt, arm64 .deb |
-| `scripts/qemu-test.sh` | Açılışta Phosh çalışıyor mu, kullanıcı/dil doğru mu, disk genişledi mi, çöken servis var mı, güvenlik duvarı etkin mi |
+| `tests/bootimg-test.sh` | `pardusm-bootimg` her `sdm845` modeli için gerçek `boot.img` üretir; `unpack_bootimg` ile adresler, sayfa boyutu, başlık sürümü, komut satırı ve DTB doğrulanır |
+| `tests/cihaz-test.sh` | `cihaz.yaml` JSON Schema v1 doğrulaması, olumsuz girdi reddi ve `scripts/cihaz-uret.py` altın dosya testleri |
+| `tests/paket-test.sh` | Bütün paketler derlenerek bağımlılık, sahiplik/izin, bakım betikleri, `conffiles`, `systemd` birimleri, `.desktop` ve NetworkManager profilleri denetlenir |
+| `tests/uefi-test.sh` | `amd64-uefi` GPT/ESP/systemd-boot yapılandırma ve genişletme denetimleri |
+| `tests/build-test.sh` & `yardimci-test.sh` | `build.sh` durağan güvenlik denetimleri, kaynak paket listesi, `SHA256SUMS` ve yardımcı betikler |
+| `tests/telefona-yaz-test.sh` | `scripts/telefona-yaz.sh` sahte `fastboot` ile 18 güvenlik denetimi (model uyumu, kilit, SHA256, onay, A/B sırası) |
+| `pardusm-kabuk` CI | Debian 13'te `-Werror`, `clang-tidy`, **QML/Qt Quick bağımlılığı yok** (`readelf`), Qt'siz çekirdek + offscreen arayüz testleri, **ASan/UBSan + 4 `libFuzzer` hedefi** |
+| `uygulama` & `uygulamalar-arm64` CI | `pardusm-merkez` ve `pardusm-hosgeldin` (`rustfmt`, `clippy -D warnings`, birim testleri) + Pardus 25 chroot'unda internetsiz `arm64` `.deb` üretimi ve crate lisans izi |
+| `shellcheck` & Python AST | Bütün betikler ve Python araçları |
+| `qemu-ekran.sh` & `qemu-tahta.sh` | Phosh, zorunlu parola, LUKS2 disk şifreleme, özgün kabuk (kilit, ana ekran, uygulama açma, bildirim, son uygulamalar) ve 1920×1080 akıllı tahta doğrulaması |
 
-Not: Ubuntu 24.04'ün `mkbootimg` paketi bozuktur (`No module named 'gki'`);
-test bunun için yer tutucu kullanır. İmaj derlemesi etkilenmez, çünkü
-`boot.img` Pardus'un kendi `mkbootimg`'si ile chroot içinde üretilir.
+## Tanıtım videosu
 
-## Pardus Mobil deposu (yerel)
+```bash
+./scripts/qemu-ekran.sh                      # isteğe bağlı: gerçek ekran görüntüleri
+python3 tanitim/video.py --onizleme 4,13,26  # PNG önizleme
+python3 tanitim/video.py                     # tanitim/cikti/pardusm-tanitim-4k.mp4 (3840x2160, ffmpeg)
+```
 
-Yapılandırma projede (`depo/conf/`), veriler WSL'de `/srv/pardusm/`
-(depo, imza anahtarı, indeks). Şimdilik yereldir; yayın adresi belirlenince
-`config/pardusm.conf` içindeki `PARDUSM_DEPO_URL` doldurulur ve imajlara
-eklenir.
+## Gerçek telefona kurulum ve katkı
 
-- **Kendi paketlerimiz:** `paketler/<ad>/` altında dosya ağacı olarak durur.
-  Sürüm `DEBIAN/control` içinden artırılır. `paket-derle.sh`, her bağımlılığın
-  Pardus deposunda (ya da `paketler/` altında) olduğunu derlemeden önce denetler.
-- **Dış paketler:** `config/dis-paketler.conf` (ör. Mobian'ın sdm845 çekirdeği).
-  `dis-paket-al.sh` kaynağın imzalı InRelease dosyasını, anahtarın parmak
-  izini ve paketin SHA256 sağlamasını doğrulamadan depoya almaz.
+- Gerçek telefona kurulum: [`cihazlar/sdm845/KURULUM.md`](cihazlar/sdm845/KURULUM.md) *(Uyarı: Kurulum telefondaki Android'i ve tüm verileri siler).*
+- Yeni ana hat cihaz ailesi ekleme: [`cihazlar/android-sablon/YENI_CIHAZ.md`](cihazlar/android-sablon/YENI_CIHAZ.md).
+- Katkı ve davranış kuralları: [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · [`SECURITY.md`](SECURITY.md).
 
-## Gerçek telefona kurulum
+## Lisans ve Yasal Bildirim
 
-Bkz. [cihazlar/sdm845/KURULUM.md](cihazlar/sdm845/KURULUM.md).
-Yeni telefon ailesi: [cihazlar/android-sablon/YENI_CIHAZ.md](cihazlar/android-sablon/YENI_CIHAZ.md).
+Pardus Mobil'in kendi kodu (kabuk, uygulamalar, betikler, paketler, belgeler) **GNU GPL sürüm 3 ya da sonrası** (`GPL-3.0-or-later`) ile lisanslanmıştır; tam metin: [LICENSE](LICENSE).
 
-> Uyarı: Kurulum telefondaki Android'i ve tüm verileri siler.
+İmajlara giren Pardus/Debian paketleri ve dış depolardan alınan paketler kendi lisanslarıyla dağıtılır. GPL lisanslı ikili paketler dağıtılırken kaynak kodlarına eksiksiz erişim sağlanır (ayrıntılar: [docs/KAYNAK-KODU.md](docs/KAYNAK-KODU.md)).
 
-## Lisans
-
-Pardus Mobil'in kendi kodu (betikler, paketler, belgeler) **GNU GPL sürüm 3
-ya da sonrası** (GPL-3.0-or-later) ile lisanslanmıştır; tam metin: [LICENSE](LICENSE).
-
-İmajlara giren Pardus/Debian paketleri ve dış depolardan alınan paketler
-(ör. Mobian'ın sdm845 çekirdeği) kendi lisanslarıyla dağıtılır. GPL lisanslı
-ikili paketler dağıtılırken kaynak kodlarına erişim de sağlanmalıdır
-(ayrıntılar: [docs/KAYNAK-KODU.md](docs/KAYNAK-KODU.md)).
-
-"Pardus" adı ve logosu TÜBİTAK'a aittir. Pardus Mobil bağımsız bir projedir;
-TÜBİTAK ULAKBİM'in resmî ürünü değildir.
+> "Pardus" adı ve logosu TÜBİTAK'a aittir. Pardus Mobil bağımsız bir özgür yazılım projesidir; TÜBİTAK ULAKBİM'in resmî ürünü değildir.

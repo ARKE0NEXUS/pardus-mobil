@@ -1,0 +1,52 @@
+name: Hata Bildirimi
+description: Pardus Mobil imajı, kabuğu, paketleri veya cihaz desteğinde bir hata bildirin
+title: "[Hata] "
+labels: ["hata"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hata bildirdiğiniz için teşekkürler. Lütfen güvenlik açıklarını buradan değil **Security → Report a vulnerability** üzerinden bildirin (`SECURITY.md`).
+  - type: dropdown
+    id: bilesen
+    attributes:
+      label: Etkilenen Bileşen
+      options:
+        - pardusm-kabuk (C++ / Qt 6)
+        - pardusm-merkez / pardusm-hosgeldin (Rust / GTK4)
+        - Sistem paketleri / güvenlik / LUKS2
+        - Derleme / CI / build.sh
+        - Çekirdek / donanım sürücüsü
+        - Belgeler
+    validations:
+      required: true
+  - type: dropdown
+    id: hedef
+    attributes:
+      label: Hedef Cihaz / Ortam
+      options:
+        - QEMU arm64 (qemu)
+        - QEMU x86_64 KVM (qemu-amd64)
+        - x86_64 UEFI Tablet / Tahta (amd64-uefi)
+        - OnePlus 6 / 6T / Poco F1 (sdm845)
+        - Diğer ana hat cihaz
+    validations:
+      required: true
+  - type: textarea
+    id: ozet
+    attributes:
+      label: Sorunun Özeti ve Tekrarlama Adımları
+      description: Hatanın ne olduğunu ve adım adım nasıl tekrarlanabileceğini yazın.
+      placeholder: |
+        1. ...
+        2. ...
+        Beklenen davranış: ...
+        Gözlenen davranış: ...
+    validations:
+      required: true
+  - type: textarea
+    id: kanit
+    attributes:
+      label: Günlükler / `pardusm-tani` Çıktısı / Ekran Görüntüsü
+      description: Kişisel verileri (IMEI, MAC, telefon numarası, e-posta) temizleyerek ekleyin.
+      render: shell

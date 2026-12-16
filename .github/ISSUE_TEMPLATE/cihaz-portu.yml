@@ -1,0 +1,39 @@
+name: Yeni Ana Hat (Mainline) Cihaz Portu
+description: Ana hat Linux destekli yeni bir telefon, tablet veya dokunmatik cihaz önerin
+title: "[Cihaz] "
+labels: ["cihaz-portu"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pardus Mobil **yalnızca ana hat (mainline) Linux çekirdeği ve özgür sürücüleri** destekler (karar `H1.04`). Halium/`libhybris` tabanlı veya önyükleyici kilidi açılamayan cihazlar kapsam dışıdır.
+  - type: input
+    id: model
+    attributes:
+      label: Cihaz Adı ve Kod Adı
+      placeholder: "Örn. Fairphone 5 (fairphone-fp5) / Xiaomi Pad 5 (xiaomi-nabu)"
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: SoC Ailesi ve Mimari
+      placeholder: "Örn. Qualcomm qcm6490 (arm64) / sm8250 (arm64) / x86_64 UEFI"
+    validations:
+      required: true
+  - type: textarea
+    id: mainline
+    attributes:
+      label: Yukarı Akış Ana Hat Linux / postmarketOS / Mobian Durumu
+      description: Aygıt ağacı (`.dts`), ekran, dokunmatik, Wi-Fi, ses (UCM2), modem ve kamera durumuna dair bağlantıları paylaşın.
+    validations:
+      required: true
+  - type: checkboxes
+    id: hazirlik
+    attributes:
+      label: Ön Gereksinimler
+      options:
+        - label: Cihazın önyükleyici kilidi resmî veya açık yöntemle açılabiliyor
+          required: true
+        - label: Gerçek cihaz elimde mevcut ve seri/USB ağı ile test yapabilirim
+        - label: "`docs/sema/cihaz.schema.json` şemasına uygun `cihaz.yaml` hazırlamaya hazırım"

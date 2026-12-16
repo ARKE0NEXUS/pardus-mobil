@@ -1,8 +1,9 @@
 # Pardus Mobil - Yol Haritası
 
-Her kademe bir öncekinin üstüne kurulur. Bu belge kısa durum özetidir; bütün iş
-kollarının madde kimlikli ayrıntılı planı, kilometre taşları, riskler ve bekleyen
-kararlar: [`docs/ANA-PLAN.md`](docs/ANA-PLAN.md).
+Her kademe bir öncekinin üstüne kurulur. Bu belge kısa durum özetidir; yöneticiler ve karar
+vericiler için kapsamlı proje teklifi [`docs/PROJE-TASLAGI.md`](docs/PROJE-TASLAGI.md), bütün iş
+kollarının madde kimlikli ayrıntılı planı (619 etkin ana madde + 57 arşiv), kilometre taşları,
+riskler ve bekleyen kararlar [`docs/ANA-PLAN.md`](docs/ANA-PLAN.md) belgesindedir.
 İşaretler: `[x]` yapıldı ve doğrulandı (kanıtı yanında), `[~]` yazıldı / doğrulama sürüyor, `[ ]` yapılmadı.
 
 ## Kademe 1 - Derleme altyapısı
@@ -36,14 +37,14 @@ Kendi paketlerimiz için ayrı bir apt deposu; Pardus deposunun ÜSTÜNE eklenir
 Pardus Mobil yalnızca **ana hat (mainline) Linux çekirdeği ve özgür sürücüler** yolundan
 ilerler (karar `H1.04`, 2026-12-15). Tek bir SoC çekirdeği + aygıt ağacı (`.dtb`) bütün bir
 cihaz ailesini çalıştırır; kapalı Android sürücü köprüleri (Halium) kapsam dışı bırakılmıştır.
-- [ ] `cihaz.yaml` şeması ve üretici (`CK1.03`–`CK1.04`), `dtbs_check` doğrulaması (`CK1.18`)
-- [ ] Çoklu SoC ana hat çekirdek matrisi (`A3.02`), `U-Boot`/`lk2nd` açık önyükleyici (`A3.03`)
+- [~] `cihaz.yaml` şeması ve üretici (`CK1.03`–`CK1.04`, `cc4ff84`, CI `49772287874` yeşil: JSON Schema v1, `cihaz-uret.py`, altın dosya testleri `CK1.13` `[x]`); kalan: `udev`/`hwdb`/UCM2 üretimi ve `dtbs_check` doğrulaması (`CK1.18`)
+- [~] Çoklu SoC ana hat çekirdek matrisi (`A3.02`, `faef732`: aile parametreli derleyici + seçilebilir `PARDUSM_CEKIRDEK`), `U-Boot`/`lk2nd` açık önyükleyici (`A3.03`)
 - [ ] Ana hat kamera (`libcamera` SoftISP + GPU debayering: `A3.04`) ve `qcom-venus`/`iris` video
 - [ ] Yeni ana hat aileleri: Fairphone 4/5 (`sm7225`/`qcm6490`), `sm8250` (Poco F3, Xiaomi Pad 5),
       `sm7125` (`miatoll` ana hat portu), `msm8953`, PinePhone Pro / Librem 5
-- [~] `x86_64` (`amd64`) desteği: hızlı KVM öykünücüsü (`qemu-amd64`) ve tablet/dizüstü/akıllı tahta
-      için önyüklenebilir GPT + `systemd-boot` UEFI disk imajı (`amd64-uefi`, `growpart`, `qemu-uefi-test.sh`; CI doğrulaması sürüyor)
-- [ ] Arşivlenen Halium iskeletinin depodan temizlenmesi (`A3.10`; ön çalışma arşivi: `docs/KADEME4-HALIUM.md`)
+- [~] `x86_64` (`amd64`) desteği: hızlı KVM öykünücüsü (`qemu-amd64`, CI `49773691546` yeşil; `qemu-gelistir.sh` + `docs/X86-GELISTIRME.md`) ve tablet/dizüstü/akıllı tahta
+      için önyüklenebilir GPT + `systemd-boot` UEFI disk imajı (`amd64-uefi`, `growpart`, `qemu-uefi-test.sh`; `5fbacb5` `PARTN` düzeltmesi doğrulamada)
+- [x] Arşivlenen Halium iskeletinin depodan temizlenmesi (`A3.10`, `8ed9e28`, CI `49772287874` yeşil; `pardusm-temel` 0.1.3 saf PipeWire; ön çalışma arşivi: `docs/KADEME4-HALIUM.md`)
 - [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
 
 ## Uygulamalar ve geliştirici araçları
@@ -65,22 +66,18 @@ Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit 
       + layer-shell-qt 6.3; compositor C++ + wlroots 0.18 (hepsi Pardus'ta). İlk deneme Rust +
       GTK4 idi (0.1.0, d3d1f1e); 2026-12-15'te C++/Qt Widgets'a geçildi
 - [x] Tasarım belgesi: süreçler, protokoller, `pardusm-hareket-v1` özel protokolü, geçiş planı
-- [x] `uygulamalar/pardusm-kabuk` 0.5.0 (CI'da Debian 13'te -Werror + clang-tidy temiz, Pardus 25
-      arm64 paketi internetsiz): ana ekran (Türkçe arama, kinetik ızgara, yaylı giriş ve açılış
+- [~] `uygulamalar/pardusm-kabuk` 0.6.0 (CI'da Debian 13'te -Werror + clang-tidy + ASan/UBSan + 4 libFuzzer hedefi + offscreen arayüz testleri, Pardus 25
+      arm64/amd64 paketi internetsiz): ana ekran (Türkçe arama, kinetik ızgara, yaylı giriş ve açılış
       geçişi, Pardus Mobil vektör simgeleri, süperelips kutular, kendi `.desktop` okuyucumuz);
-      gezinme çubuğu (alt kenardan fırlatma = ana ekran, yana = uygulama değiştir; açık
-      uygulamayı öne getirme); kilit ekranı (PIN/PAM, logind Lock, katlanan bekleme); durum
-      çubuğu (saat, ağ, pil); güç düğmesi (kısa = kilit, uzun = kapat); telefon / tablet /
-      akıllı tahta için uyarlanır düzen; Qt'siz çekirdek 35 birim testi
+      gezinme çubuğu (alt kenardan fırlatma = ana ekran, sürükle = son uygulamalar, yana = uygulama değiştir);
+      kilit ekranı (PIN/PAM, kalıcı bekleme `kilit_durumu.cpp`, kilitliyken gizlilik/hızlı ayar sınırı `d839c1b`);
+      durum çubuğu (saat, ağ, pil, çekmece tetikleme); bildirim sunucusu ve hızlı ayar çekmecesi (`--bildirim`, `0dc33b6`);
+      son uygulamalar ekranı (`--son`, `d1f3642`); telefon / tablet / akıllı tahta uyarlanır düzeni
 - [x] Telefonda: Phosh ızgarasında "Pardus Mobil kabuğu" ↔ kabukta "Phosh'a dön" (polkit:
       yalnızca iki servis); İmaj iş akışında `kabuk` seçeneği (açılışta kabuk, Phosh yedekte)
-- [~] QEMU'da tam sınama (CI 49605173048: kilit, ana ekran, dokunarak uygulama açma GEÇTİ; hareketle
-      ana ekrana dönüş kaldı, tanı eklendi): kilit (yanlış PIN açmaz, doğru açar), ana ekran, dokunarak uygulama
-      açma, hareketle ana ekrana dönüş, loginctl ile yeniden kilit; 1920x1080 akıllı tahta
-      düzeni (`qemu-ekran.sh`, `qemu-tahta.sh`). CI 49598137151'de oturum açıldı ama günlük
-      okunamadı (stderr session scope'ta kayboluyordu); syslog'a yazacak biçimde düzeltildi
-- [ ] G1 kalan: bildirim sunucusu, hızlı ayarlar, boşta karartma, kilitliyken acil arama
-- [ ] G2 kalan: son uygulamalar ekranı (foreign-toplevel + screencopy kartları)
+- [~] QEMU'da tam sınama (`qemu-amd64` CI `49773691546` yeşil; `arm64` CI `49630606052` kilit, ana ekran, uygulama açma ve tahta geçti; yeni 0.6.0 `--son`, kalıcı PIN ve fuzzing CI doğrulaması sürüyor)
+- [~] G1 kalan: bildirim/hızlı ayar ilk sürümü eklendi (`0dc33b6`); satır içi yanıt, canlı NM/BlueZ/PipeWire alt sayfaları, boşta karartma, gelen arama ve kilitliyken acil arama/tıbbi kart (`K2.04`–`K2.07`)
+- [~] G2 kalan: son uygulamalar ekranı (`--son`, `d1f3642`) eklendi; `screencopy` canlı kart önizlemesi ve kenar geri/PiP (`K3.07`)
 - [ ] G3: kendi compositor'ümüz (C++ + wlroots) + `pardusm-hareket-v1`; 1:1 hareketler
 - [ ] G4: OnePlus 6'da deneme; ölçütler sağlanınca varsayılan kabuk
 
@@ -92,10 +89,13 @@ Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit 
 - [ ] OnePlus 6'da deneme (proje sahibi); açılırsa imajda seçilebilir çekirdek
 
 ## Sonraki kademeler
-Kilometre taşları (M0-M8) ve bütün maddeler `docs/ANA-PLAN.md`'de: imaj tabanlı sistem ve A/B
-güncelleme (S), kabuğun G1-G4 aşamaları (K), kendi compositor'ümüz (K4), çoklu ana hat SoC
-aileleri ve bringup hattı (A), akıllı tahta ve tabletler (T), altyapı ve yayın (Ç), test
-laboratuvarı (Q), güvenlik (G).
+Kilometre taşları (M0–M8) ve bütün maddeler `docs/ANA-PLAN.md`'de: imaj tabanlı sistem ve A/B
+güncelleme (`S`), kabuğun G1–G4 aşamaları (`K`), kendi compositor'ümüz (`K4`), çoklu ana hat SoC
+aileleri ve bringup hattı (`A`), akıllı tahta ve tabletler (`T`), altyapı ve yayın (`Ç`), test
+laboratuvarı (`Q`), güvenlik (`G`), kamu/savunma yüksek güvence kipi (`E27`), uygulama ekosistemi
+(`E28`), afet/şebekesiz haberleşme (`E29`), öz-iyileştirme/denetim günlüğü (`E30`), gizlilik
+öncelikli isteğe bağlı cihaz-içi YZ (`E31`) ve stratejik yönetişim/pilot programları (`E32`).
+Yöneticiler için tam stratejik teklif: [`docs/PROJE-TASLAGI.md`](docs/PROJE-TASLAGI.md).
 Kritik yol: **M1, OnePlus 6'da ilk açılış** (gerçek cihaz, proje sahibi).
 
 ## Proje ve güvenlik temelleri

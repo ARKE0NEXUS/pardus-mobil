@@ -1,0 +1,33 @@
+name: Özellik Önerisi / Mimari RFC
+description: Yeni bir özellik, iyileştirme veya mimari değişiklik önerin
+title: "[Öneri] "
+labels: ["gelistirme"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Önerinizin [`docs/ANA-PLAN.md`](https://github.com/ARKE0NEXUS/pardus-mobil/blob/ana/docs/ANA-PLAN.md) içinde zaten yer alıp almadığını kontrol etmeyi unutmayın.
+  - type: input
+    id: madde
+    attributes:
+      label: İlgili `ANA-PLAN.md` Madde Kimliği (varsa)
+      placeholder: "Örn. K2.04, E27.01, E29.02 veya Yeni"
+  - type: textarea
+    id: problem
+    attributes:
+      label: Hangi Sorunu Çözüyor?
+      description: Bu özelliğe neden ihtiyaç var? Kullanıcı, geliştirici veya kurum açısından katkısı nedir?
+    validations:
+      required: true
+  - type: textarea
+    id: tasarim
+    attributes:
+      label: Önerilen Yaklaşım ve Mimari Uyum
+      description: Ana hat Linux, QML'siz C++/Qt6 kabuk, sıfır telemetri ve internetsiz Pardus 25 derleme ilkeleriyle nasıl uyumlu olacak?
+    validations:
+      required: true
+  - type: textarea
+    id: kabul
+    attributes:
+      label: Doğrulama ve Kabul Ölçütü
+      description: Bu özelliğin çalıştığı CI, QEMU veya gerçek cihazda nasıl kanıtlanacak?
