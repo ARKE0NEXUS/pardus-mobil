@@ -35,7 +35,12 @@ fn build_posture_group() -> adw::PreferencesGroup {
         .description(tr("Overall device protection readiness"))
         .build();
     let row = if posture.passed == posture.total {
-        badged_info_row(&score, tr("Protection"), "emblem-ok-symbolic", "badge-green")
+        badged_info_row(
+            &score,
+            tr("Protection"),
+            "emblem-ok-symbolic",
+            "badge-green",
+        )
     } else {
         badged_info_row(
             &score,

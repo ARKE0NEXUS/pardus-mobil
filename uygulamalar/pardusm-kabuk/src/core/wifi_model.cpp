@@ -407,16 +407,19 @@ QrMatrix encode_qr_code(const std::string &text)
             break;
         }
     }
-    if (!chosen)
+    if (!chosen || chosen->size < 21 || chosen->size > 177)
         return {};
 
     const int n = chosen->size;
-    std::vector<std::uint8_t> fn_mask(static_cast<std::size_t>(n * n), 0);
-    std::vector<std::uint8_t> fn_vals(static_cast<std::size_t>(n * n), 0);
+    const std::size_t un = static_cast<std::size_t>(n);
+    std::vector<std::uint8_t> fn_mask(un * un, 0);
+    std::vector<std::uint8_t> fn_vals(un * un, 0);
     const auto set_fn = [&](int x, int y, bool dark) {
         if (x < 0 || y < 0 || x >= n || y >= n)
             return;
-        const std::size_t idx = static_cast<std::size_t>(y * n + x);
+        const std::size_t idx = static_cast<std::size_t>(y) * un + static_cast<std::size_t>(x);
+        if (idx >= fn_mask.size() || idx >= fn_vals.size())
+            return;
         fn_mask[idx] = 1;
         fn_vals[idx] = dark ? 1U : 0U;
     };

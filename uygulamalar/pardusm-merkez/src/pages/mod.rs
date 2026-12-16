@@ -44,7 +44,12 @@ pub fn info_row(title: &str, value: &str) -> adw::ActionRow {
 }
 
 /// Builds a copyable property row prefixed with a colored squircle badge.
-pub fn badged_info_row(title: &str, value: &str, icon_name: &str, badge_class: &str) -> adw::ActionRow {
+pub fn badged_info_row(
+    title: &str,
+    value: &str,
+    icon_name: &str,
+    badge_class: &str,
+) -> adw::ActionRow {
     let row = info_row(title, value);
     row.add_prefix(&icon_badge(icon_name, badge_class));
     row
