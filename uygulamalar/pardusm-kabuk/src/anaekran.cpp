@@ -11,10 +11,12 @@
 #include "simge.h"
 
 #include <QAction>
+#include <QDBusConnection>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -22,6 +24,7 @@
 #include <QPainter>
 #include <QProcess>
 #include <QRadialGradient>
+#include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
@@ -164,8 +167,9 @@ AnaEkran::AnaEkran(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn),
     dikey_->addWidget(tarih_);
     dikey_->addSpacing(40);
 
-    // Arama
+    // Arama (açılışta otomatik odak alıp ekran klavyesini açmasın)
     arama_ = new QLineEdit(this);
+    arama_->setFocusPolicy(Qt::ClickFocus);
     arama_->setPlaceholderText(QStringLiteral("Uygulama ara"));
     arama_->setAccessibleName(QStringLiteral("Uygulama ara"));
     arama_->setStyleSheet(QStringLiteral(
@@ -266,8 +270,18 @@ AnaEkran::AnaEkran(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn),
     connect(&saat_zamani_, &QTimer::timeout, this, &AnaEkran::saati_yaz);
     saat_zamani_.start();
 
-    if (pencereler_)
+    if (pencereler_) {
+        for (const auto &p : pencereler_->liste().hepsi())
+            bilinen_pencereler_.push_back(p.kimlik);
         connect(pencereler_, &Pencereler::degisti, this, &AnaEkran::katmani_guncelle);
+    }
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (bus.isConnected()) {
+        bus.registerService(QStringLiteral("tr.org.pardus.mobil.Kabuk"));
+        bus.registerObject(QStringLiteral("/tr/org/pardus/mobil/Kabuk"), this,
+                           QDBusConnection::ExportScriptableSlots);
+    }
 
     yukle(false);
 }
@@ -342,6 +356,7 @@ void AnaEkran::ac(SimgeDugmesi *s)
     // Uygulama zaten açıksa (küçültülmüş olabilir) yeni kopya başlatılmaz, öne getirilir
     if (pencereler_ && pencereler_->hazir()) {
         if (const auto p = pencereler_->liste().uygulamanin(u.kimlik, u.wm_sinifi)) {
+            UygulamayaDon();
             acilis_->baslat(kaynak, s->renk(), s->yuz(devicePixelRatioF()));
             pencereler_->one_getir(*p);
             gunluk(QStringLiteral("PARDUSM-KABUK öne getiriliyor: %1").arg(QString::fromStdString(u.kimlik)));
@@ -367,6 +382,7 @@ void AnaEkran::ac(SimgeDugmesi *s)
     qint64 pid = 0;
     const bool tamam = QProcess::startDetached(QString::fromStdString(komut[0]), argumanlar, dizin, &pid);
     if (tamam) {
+        UygulamayaDon();
         acilis_->baslat(kaynak, s->renk(), s->yuz(devicePixelRatioF()));
         gunluk(QStringLiteral("PARDUSM-KABUK açılıyor: %1 (pid %2)").arg(QString::fromStdString(u.kimlik)).arg(pid));
     } else {
@@ -531,7 +547,10 @@ void AnaEkran::uyarla()
 {
     // Aynı kabuk telefonda, tablette ve akıllı tahtada: ölçek ekranın kısa kenarına göre,
     // sütun sayısı sığdığı kadar (4–10); geniş ekranda içerik ortada kalır.
-    const int kisa = std::min(width(), height());
+    // Layer-shell'de çubuklar/ekran klavyesi pencereyi daraltabileceğinden ekran boyutu esas alınır.
+    const QScreen *ek = katmanli_ ? (screen() ? screen() : QGuiApplication::primaryScreen()) : nullptr;
+    const QSize boy = ek ? ek->size() : size();
+    const int kisa = std::min(boy.width(), boy.height());
     const double o = kisa >= 900 ? 1.5 : (kisa >= 600 ? 1.25 : 1.0);
     const int icerik = std::min(width() - 28, static_cast<int>(1100 * o));
     const int sutun = std::clamp(static_cast<int>(icerik / (96 * o)), 4, 10);
@@ -555,18 +574,47 @@ void AnaEkran::uyarla()
     yerlestir();
 }
 
+void AnaEkran::AnaEkranaDon()
+{
+    arama_->clear();
+    arama_->clearFocus();
+    if (!katmanli_ || ustte_)
+        return;
+    ustte_ = true;
+    katman::one_al(this, true);
+    gunluk(QStringLiteral("PARDUSM-KABUK katman: üst"));
+}
+
+void AnaEkran::UygulamayaDon()
+{
+    if (!katmanli_ || !ustte_)
+        return;
+    ustte_ = false;
+    katman::one_al(this, false);
+    gunluk(QStringLiteral("PARDUSM-KABUK katman: alt"));
+}
+
 void AnaEkran::katmani_guncelle()
 {
     if (!katmanli_ || !pencereler_)
         return;
-    // phoc gibi küçültülen pencereleri gizlemeyen compositor'lerde bütün pencereler
-    // küçültülünce ana ekran üst katmana (LayerTop, exclusiveZone=0) çıkar; yeni bir
-    // pencere açılınca ya da öne getirilince yeniden LayerBottom'a iner.
     const auto &liste = pencereler_->liste();
-    const bool ustte = !liste.hepsi().empty() && liste.gorunenler().empty();
-    if (ustte == ustte_)
-        return;
-    ustte_ = ustte;
-    katman::one_al(this, ustte_);
-    gunluk(QStringLiteral("PARDUSM-KABUK katman: %1").arg(ustte_ ? QStringLiteral("üst") : QStringLiteral("alt")));
+    std::vector<std::uint32_t> simdiki;
+    simdiki.reserve(liste.hepsi().size());
+    bool yeni_gorunen = false;
+    for (const auto &p : liste.hepsi()) {
+        simdiki.push_back(p.kimlik);
+        if (!p.kucuk
+            && std::find(bilinen_pencereler_.begin(), bilinen_pencereler_.end(), p.kimlik)
+                   == bilinen_pencereler_.end()) {
+            yeni_gorunen = true;
+        }
+    }
+    bilinen_pencereler_ = std::move(simdiki);
+
+    if (liste.hepsi().empty() || yeni_gorunen) {
+        UygulamayaDon();
+    } else if (liste.gorunenler().empty()) {
+        AnaEkranaDon();
+    }
 }

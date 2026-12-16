@@ -621,7 +621,7 @@ try:
                         if im_don is None:
                             r = qga.calistir(
                                 f"journalctl -b --since @{bas} -o cat -t pardusm-kabuk "
-                                "| grep -a 'PARDUSM-GEZINME' | tail -n 8"
+                                "| grep -a -E 'PARDUSM-GEZINME|PARDUSM-KABUK katman' | tail -n 12"
                             )
                             if r and r[1].strip():
                                 print("  (tanı) gezinme günlükleri:\n    "

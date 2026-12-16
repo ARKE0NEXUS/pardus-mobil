@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <cstdint>
 #include <vector>
 
 class QAction;
@@ -49,11 +50,18 @@ private:
 class AnaEkran : public QWidget
 {
     Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "tr.org.pardus.mobil.Kabuk")
 
 public:
     explicit AnaEkran(Pencereler *pencereler, QWidget *ebeveyn = nullptr);
-    // Layer-shell kullanılıyor mu (yalnızca durum satırı için)
+    // Layer-shell kullanılıyor mu (yalnızca durum satırı ve ekran uyarlaması için)
     void katmanli(bool k) { katmanli_ = k; }
+
+public Q_SLOTS:
+    // Gezinme çubuğu (ayrı süreç) phoc gibi set_minimized'ı yok sayan compositor'lerde
+    // ana ekranı üst katmana çıkarıp uygulama açılınca geri indirir
+    Q_SCRIPTABLE void AnaEkranaDon();
+    Q_SCRIPTABLE void UygulamayaDon();
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -86,6 +94,7 @@ private:
     QLabel *bildirim_ = nullptr;
     AcilisKatmani *acilis_ = nullptr;
     std::vector<SimgeDugmesi *> simgeler_;
+    std::vector<std::uint32_t> bilinen_pencereler_;
     QPixmap zemin_;
     QFileSystemWatcher izleyici_;
     QTimer yenile_, saat_zamani_, bildirim_zamani_;

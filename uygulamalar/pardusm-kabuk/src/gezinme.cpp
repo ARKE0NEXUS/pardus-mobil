@@ -4,6 +4,9 @@
 #include "gunluk.h"
 #include "pencereler.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
 #include <QEventPoint>
 #include <QMouseEvent>
 #include <QPainter>
@@ -13,6 +16,23 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+
+namespace {
+
+void kabuga_bildir(const QString &yontem)
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("tr.org.pardus.mobil.Kabuk"),
+        QStringLiteral("/tr/org/pardus/mobil/Kabuk"),
+        QStringLiteral("tr.org.pardus.mobil.Kabuk"),
+        yontem);
+    bus.asyncCall(msg);
+}
+
+}  // namespace
 
 GezinmeCubugu::GezinmeCubugu(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn), pencereler_(pencereler)
 {
@@ -92,6 +112,7 @@ void GezinmeCubugu::sifirla_tutamac()
 void GezinmeCubugu::ana_ekrana_don()
 {
     const int kucultulen = pencereler_->kucult_hepsi();
+    kabuga_bildir(QStringLiteral("AnaEkranaDon"));
     gunluk(QStringLiteral("PARDUSM-GEZINME ana ekran: %1 pencere küçültüldü").arg(kucultulen));
 }
 
@@ -221,6 +242,7 @@ void GezinmeCubugu::birak()
         break;
     case Niyet::Degistir:
         if (const auto k = liste.komsu(istenen)) {
+            kabuga_bildir(QStringLiteral("UygulamayaDon"));
             pencereler_->one_getir(*k);
             gunluk(QStringLiteral("PARDUSM-GEZINME uygulama değişti (yön %1)").arg(istenen));
         }
