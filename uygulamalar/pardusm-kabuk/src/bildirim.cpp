@@ -213,35 +213,38 @@ BildirimBalonu::BildirimBalonu(QWidget *ebeveyn) : QWidget(ebeveyn)
     });
 }
 
-void BildirimBalonu::goster(const kabuk::bildirim::Bildirim &b, int sure_ms)
+void BildirimBalonu::goster(const kabuk::bildirim::Bildirim &b, int sure_ms, bool gizli)
 {
     kimlik_ = b.kimlik;
     kritik_ = b.aciliyet == kabuk::bildirim::Aciliyet::Kritik;
+    const bool maskele = gizli && !kritik_;
     uygulama_->setText(QString::fromStdString(b.uygulama));
-    baslik_->setText(QString::fromStdString(b.baslik));
-    const QString metin = QString::fromStdString(b.govde);
+    baslik_->setText(maskele ? QStringLiteral("Yeni bildirim") : QString::fromStdString(b.baslik));
+    const QString metin = maskele ? QString() : QString::fromStdString(b.govde);
     govde_->setText(metin);
     govde_->setVisible(!metin.isEmpty());
 
     duzen_temizle(eylem_satiri_);
-    for (const auto &e : b.eylemler) {
-        const QString etiket = QString::fromStdString(e.etiket);
-        auto *dugme = new QPushButton(etiket, this);
-        dugme->setAccessibleName(etiket);
-        dugme->setMinimumHeight(34);
-        dugme->setStyleSheet(QStringLiteral(
-            "QPushButton { color: #EDF5F7; background: rgba(77,166,178,70); border: 1px solid rgba(77,166,178,150);"
-            " border-radius: 10px; padding: 4px 12px; font-size: 13px; }"));
-        const QString anahtar = QString::fromStdString(e.anahtar);
-        const std::uint32_t id = b.kimlik;
-        connect(dugme, &QPushButton::clicked, this, [this, id, anahtar] {
-            gizle_kart();
-            Q_EMIT eylem_tiklandi(id, anahtar);
-        });
-        eylem_satiri_->addWidget(dugme);
+    if (!maskele) {
+        for (const auto &e : b.eylemler) {
+            const QString etiket = QString::fromStdString(e.etiket);
+            auto *dugme = new QPushButton(etiket, this);
+            dugme->setAccessibleName(etiket);
+            dugme->setMinimumHeight(34);
+            dugme->setStyleSheet(QStringLiteral(
+                "QPushButton { color: #EDF5F7; background: rgba(77,166,178,70); border: 1px solid rgba(77,166,178,150);"
+                " border-radius: 10px; padding: 4px 12px; font-size: 13px; }"));
+            const QString anahtar = QString::fromStdString(e.anahtar);
+            const std::uint32_t id = b.kimlik;
+            connect(dugme, &QPushButton::clicked, this, [this, id, anahtar] {
+                gizle_kart();
+                Q_EMIT eylem_tiklandi(id, anahtar);
+            });
+            eylem_satiri_->addWidget(dugme);
+        }
+        if (!b.eylemler.empty())
+            eylem_satiri_->addStretch(1);
     }
-    if (!b.eylemler.empty())
-        eylem_satiri_->addStretch(1);
 
     adjustSize();
     show();
@@ -250,6 +253,11 @@ void BildirimBalonu::goster(const kabuk::bildirim::Bildirim &b, int sure_ms)
     zaman_.stop();
     if (sure_ms > 0)
         zaman_.start(sure_ms);
+}
+
+QString BildirimBalonu::gorunen_baslik() const
+{
+    return baslik_ ? baslik_->text() : QString();
 }
 
 void BildirimBalonu::gizle_kart()
@@ -452,6 +460,27 @@ void BildirimCekmecesi::kutu_stili(QPushButton *dugme, bool etkin)
     }
 }
 
+void BildirimCekmecesi::kilitli_ayarla(bool durum)
+{
+    kilitli_ = durum;
+    // K2.15 / G1.05: kilitliyken uçak kipi ve ağ anahtarları PIN'siz değiştirilemez
+    const bool izin = !kilitli_;
+    wifi_->setEnabled(izin);
+    bt_->setEnabled(izin);
+    ucak_->setEnabled(izin);
+    wifi_->setAccessibleName(izin ? QStringLiteral("Wi-Fi aç veya kapat")
+                                  : QStringLiteral("Wi-Fi (önce kilidi açın)"));
+    bt_->setAccessibleName(izin ? QStringLiteral("Bluetooth aç veya kapat")
+                                : QStringLiteral("Bluetooth (önce kilidi açın)"));
+    ucak_->setAccessibleName(izin ? QStringLiteral("Uçak kipi aç veya kapat")
+                                  : QStringLiteral("Uçak kipi (önce kilidi açın)"));
+}
+
+bool BildirimCekmecesi::hassas_ayarlar_etkin() const
+{
+    return wifi_->isEnabled() && bt_->isEnabled() && ucak_->isEnabled();
+}
+
 void BildirimCekmecesi::durumlari_tazele()
 {
     QDBusConnection bus = QDBusConnection::systemBus();
@@ -461,7 +490,9 @@ void BildirimCekmecesi::durumlari_tazele()
                                                     QStringLiteral("Get"));
     m << NM << QStringLiteral("WirelessEnabled");
     auto *izle = new QDBusPendingCallWatcher(bus.asyncCall(m, 2000), this);
+    bekleyenler_.push_back(izle);
     connect(izle, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        bekleyenler_.erase(std::remove(bekleyenler_.begin(), bekleyenler_.end(), w), bekleyenler_.end());
         const QDBusPendingReply<QDBusVariant> y = *w;
         if (!y.isError()) {
             wifi_acik_ = y.value().variant().toBool();
@@ -473,6 +504,8 @@ void BildirimCekmecesi::durumlari_tazele()
 
 void BildirimCekmecesi::wifi_degistir()
 {
+    if (kilitli_)
+        return;
     wifi_acik_ = !wifi_acik_;
     kutu_stili(wifi_, wifi_acik_);
     QDBusConnection bus = QDBusConnection::systemBus();
@@ -486,6 +519,8 @@ void BildirimCekmecesi::wifi_degistir()
 
 void BildirimCekmecesi::bluetooth_degistir()
 {
+    if (kilitli_)
+        return;
     bt_acik_ = !bt_acik_;
     kutu_stili(bt_, bt_acik_);
     QProcess::startDetached(QStringLiteral("bluetoothctl"),
@@ -494,6 +529,8 @@ void BildirimCekmecesi::bluetooth_degistir()
 
 void BildirimCekmecesi::ucak_degistir()
 {
+    if (kilitli_)
+        return;
     ucak_acik_ = !ucak_acik_;
     kutu_stili(ucak_, ucak_acik_);
     QProcess::startDetached(QStringLiteral("nmcli"),
@@ -583,19 +620,22 @@ void BildirimCekmecesi::listeyi_yenile(const std::vector<kabuk::bildirim::Bildir
         kust->addWidget(sil);
         kd->addLayout(kust);
 
-        auto *bas = new QLabel(QString::fromStdString(b.baslik), kart);
+        const bool maskele = kilitli_ && !kritik;
+        auto *bas = new QLabel(maskele ? QStringLiteral("Kilit ekranında içerik gizli")
+                                       : QString::fromStdString(b.baslik),
+                               kart);
         bas->setWordWrap(true);
         bas->setStyleSheet(QStringLiteral("color: #EDF5F7; font-size: 14px; font-weight: 600; border: none;"));
         kd->addWidget(bas);
 
-        if (!b.govde.empty()) {
+        if (!maskele && !b.govde.empty()) {
             auto *gov = new QLabel(QString::fromStdString(b.govde), kart);
             gov->setWordWrap(true);
             gov->setStyleSheet(QStringLiteral("color: #C3EAF1; font-size: 13px; border: none;"));
             kd->addWidget(gov);
         }
 
-        if (!b.eylemler.empty()) {
+        if (!maskele && !b.eylemler.empty()) {
             auto *es = new QHBoxLayout;
             es->setSpacing(8);
             for (const auto &e : b.eylemler) {
@@ -677,8 +717,33 @@ BildirimYoneticisi::BildirimYoneticisi(bool dbus_bagla, QObject *ebeveyn)
                                                   QDBusConnection::ExportScriptableSlots
                                                       | QDBusConnection::ExportScriptableSignals);
             dbus_hazir_ = fdo && ic;
+
+            const QString kilit_ad = QStringLiteral("tr.org.pardus.mobil.Kilit");
+            const QString kilit_yol = QStringLiteral("/tr/org/pardus/mobil/Kilit");
+            bus.connect(kilit_ad, kilit_yol, kilit_ad, QStringLiteral("KilitDegisti"), this,
+                        SLOT(kilit_durumu(bool)));
+            QDBusMessage km = QDBusMessage::createMethodCall(kilit_ad, kilit_yol, kilit_ad,
+                                                             QStringLiteral("KilitliMi"));
+            auto *kw = new QDBusPendingCallWatcher(bus.asyncCall(km, 2000), this);
+            bekleyenler_.push_back(kw);
+            connect(kw, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+                bekleyenler_.erase(std::remove(bekleyenler_.begin(), bekleyenler_.end(), w), bekleyenler_.end());
+                const QDBusPendingReply<bool> r = *w;
+                if (r.isValid())
+                    kilit_durumu(r.value());
+                w->deleteLater();
+            });
         }
     }
+}
+
+void BildirimYoneticisi::kilit_durumu(bool durum)
+{
+    kilitli_ = durum;
+    cekmece_->kilitli_ayarla(kilitli_);
+    if (kilitli_)
+        balon_->gizle_kart();
+    cekmece_->listeyi_yenile(kutu_.hepsi(), kutu_.rahatsiz_etme());
 }
 
 BildirimYoneticisi::~BildirimYoneticisi() = default;
@@ -703,7 +768,7 @@ std::uint32_t BildirimYoneticisi::bildirim_al(kabuk::bildirim::Bildirim b, std::
                    .arg(QString::fromStdString(kayit->uygulama))
                    .arg(static_cast<int>(kayit->aciliyet)));
         if (kutu_.balon_goster(*kayit) && !cekmece_->isVisible())
-            balon_->goster(*kayit, kutu_.zaman_asimi_ms(*kayit));
+            balon_->goster(*kayit, kutu_.zaman_asimi_ms(*kayit), kilitli_);
     }
     cekmece_->listeyi_yenile(kutu_.hepsi(), kutu_.rahatsiz_etme());
     durum_yayinla();

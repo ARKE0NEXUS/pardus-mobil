@@ -3,6 +3,7 @@
 #pragma once
 
 #include "bildirim.h"
+#include "kilit_durumu.h"
 #include "masaustu.h"
 #include "metin.h"
 #include "yol.h"
@@ -85,6 +86,14 @@ inline void bildirim_veri(const std::uint8_t *veri, std::size_t boy)
             (void)kutu.uygulamalar();
         }
     }
+}
+
+inline void kilit_durumu_veri(const std::uint8_t *veri, std::size_t boy)
+{
+    const std::string icerik(reinterpret_cast<const char *>(veri), boy);
+    const auto d = kilit::coz(icerik);
+    (void)kilit::kodla(d);
+    (void)kilit::kalan_ceza_sn(d, 1000000);
 }
 
 }  // namespace kabuk::fuzz

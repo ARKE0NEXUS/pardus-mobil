@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 
+class QDBusPendingCallWatcher;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
@@ -76,9 +77,10 @@ class BildirimBalonu : public QWidget
 
 public:
     explicit BildirimBalonu(QWidget *ebeveyn = nullptr);
-    void goster(const kabuk::bildirim::Bildirim &b, int sure_ms);
+    void goster(const kabuk::bildirim::Bildirim &b, int sure_ms, bool gizli = false);
     void gizle_kart();
     std::uint32_t etkin_kimlik() const { return kimlik_; }
+    QString gorunen_baslik() const;
 
 Q_SIGNALS:
     void kapatildi(std::uint32_t kimlik, std::uint32_t neden);
@@ -107,6 +109,9 @@ class BildirimCekmecesi : public QWidget
 public:
     explicit BildirimCekmecesi(QWidget *ebeveyn = nullptr);
     void listeyi_yenile(const std::vector<kabuk::bildirim::Bildirim> &liste, bool rahatsiz_etme);
+    void kilitli_ayarla(bool durum);
+    bool kilitli() const { return kilitli_; }
+    bool hassas_ayarlar_etkin() const;
     void durumlari_tazele();
 
 Q_SIGNALS:
@@ -153,6 +158,8 @@ private:
     bool rahatsiz_acik_ = false;
     bool karanlik_ = true;
     bool fener_acik_ = false;
+    bool kilitli_ = false;
+    std::vector<QDBusPendingCallWatcher *> bekleyenler_;
 };
 
 // Süreci koordine eden ana yönetici
@@ -178,6 +185,10 @@ public:
     BildirimCekmecesi *cekmece() const { return cekmece_.get(); }
     bool katmanli() const { return katmanli_; }
     bool dbus_hazir() const { return dbus_hazir_; }
+    bool kilitli() const { return kilitli_; }
+
+public Q_SLOTS:
+    void kilit_durumu(bool durum);
 
 private:
     void durum_yayinla();
@@ -187,6 +198,8 @@ private:
     CekmeceDenetleyici *denetleyici_ = nullptr;
     std::unique_ptr<BildirimBalonu> balon_;
     std::unique_ptr<BildirimCekmecesi> cekmece_;
+    std::vector<QDBusPendingCallWatcher *> bekleyenler_;
     bool katmanli_ = false;
     bool dbus_hazir_ = false;
+    bool kilitli_ = false;
 };

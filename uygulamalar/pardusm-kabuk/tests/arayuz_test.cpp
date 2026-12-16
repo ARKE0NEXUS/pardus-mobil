@@ -83,6 +83,20 @@ void test_bildirim_ve_cekmece()
 
     yonetici.cekmece_kapat();
     DENETLE(!yonetici.cekmece()->isVisible());
+
+    // Kilit ekranı güvenlik sınırları (K2.15 / G1.05): hassas hızlı ayarlar kapalı, içerik maskeli, AFAD açık
+    yonetici.rahatsiz_etme(false);
+    yonetici.kilit_durumu(true);
+    DENETLE(yonetici.kilitli());
+    DENETLE(!yonetici.cekmece()->hassas_ayarlar_etkin());
+    yonetici.bildirim_al({0, "Mesajlar", "", "Gizli Kod 1234", "Özel mesaj", {}, kabuk::bildirim::Aciliyet::Normal,
+                          5000, 400, false});
+    DENETLE(yonetici.balon()->gorunen_baslik() == QStringLiteral("Yeni bildirim"));
+    yonetici.bildirim_al({0, "AFAD", "", "Deprem Uyarısı", "Çök-kapan-tutun", {}, kabuk::bildirim::Aciliyet::Kritik,
+                          0, 500, true});
+    DENETLE(yonetici.balon()->gorunen_baslik() == QStringLiteral("Deprem Uyarısı"));
+    yonetici.kilit_durumu(false);
+    DENETLE(yonetici.cekmece()->hassas_ayarlar_etkin());
 }
 
 void test_panel_ve_gezinme()

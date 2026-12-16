@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 class GucDugmesi;
@@ -53,6 +54,7 @@ private:
 class KilitEkrani : public QWidget
 {
     Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "tr.org.pardus.mobil.Kilit")
 
 public:
     explicit KilitEkrani(QWidget *ebeveyn = nullptr);
@@ -64,6 +66,10 @@ public Q_SLOTS:
     void kilitle();
     // logind "Unlock" (loginctl unlock-session): yönetici kilidi açtı
     void disaridan_ac();
+    Q_SCRIPTABLE bool KilitliMi() const { return kilitli_; }
+
+Q_SIGNALS:
+    Q_SCRIPTABLE void KilitDegisti(bool durum);
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -104,6 +110,7 @@ private:
     bool harf_ = false;
     int hata_ = 0;
     int ceza_sn_ = 0;
+    std::string durum_yolu_;
     QString oturum_;  // logind oturum nesnesinin yolu
     QDBusUnixFileDescriptor guc_engeli_;
 

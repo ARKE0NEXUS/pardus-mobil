@@ -33,7 +33,8 @@ add_library(kabuk_cekirdek STATIC
     src/cekirdek/yol.cpp
     src/cekirdek/pencere_listesi.cpp
     src/cekirdek/bildirim.cpp
-    src/cekirdek/son_uygulamalar.cpp)
+    src/cekirdek/son_uygulamalar.cpp
+    src/cekirdek/kilit_durumu.cpp)
 target_include_directories(kabuk_cekirdek PUBLIC src/cekirdek)
 
 enable_testing()

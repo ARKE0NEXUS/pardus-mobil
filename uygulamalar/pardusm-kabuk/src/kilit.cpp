@@ -5,6 +5,7 @@
 #include "duzen.h"
 #include "guc.h"
 #include "gunluk.h"
+#include "kilit_durumu.h"
 #include "metin.h"
 
 #include <QCloseEvent>
@@ -265,7 +266,25 @@ KilitEkrani::KilitEkrani(QWidget *ebeveyn) : QWidget(ebeveyn), paylasilan_(std::
         }
     });
 
-    mesaj(QStringLiteral("PIN'inizi girin"));
+    durum_yolu_ = kabuk::kilit::varsayilan_durum_yolu();
+    const kabuk::kilit::CezaDurumu kayitli = kabuk::kilit::dosyadan_oku(durum_yolu_);
+    hata_ = kayitli.hata_sayisi;
+    ceza_sn_ = kabuk::kilit::kalan_ceza_sn(kayitli, QDateTime::currentSecsSinceEpoch());
+    if (ceza_sn_ > 0) {
+        girdi_etkin(false);
+        mesaj(QStringLiteral("Çok fazla yanlış deneme: %1 sn bekleyin").arg(ceza_sn_), true);
+        ceza_zamani_.start();
+    } else {
+        mesaj(QStringLiteral("PIN'inizi girin"));
+    }
+
+    QDBusConnection oturum_bus = QDBusConnection::sessionBus();
+    if (oturum_bus.isConnected()) {
+        oturum_bus.registerService(QStringLiteral("tr.org.pardus.mobil.Kilit"));
+        oturum_bus.registerObject(QStringLiteral("/tr/org/pardus/mobil/Kilit"), this,
+                                  QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableSignals);
+    }
+
     // Oturuma D-Bus bağlantısı asenkron ve kilit yüzeyi gösterildikten sonra yapılır
     QTimer::singleShot(0, this, &KilitEkrani::oturuma_baglan);
     QTimer::singleShot(1500, this, &KilitEkrani::durum_satiri);
@@ -363,6 +382,7 @@ void KilitEkrani::kilitle()
     activateWindow();
     setFocus();
     kilit_ipucu(true);
+    Q_EMIT KilitDegisti(true);
     gunluk(QStringLiteral("PARDUSM-KILIT kilitlendi"));
 }
 
@@ -382,11 +402,13 @@ void KilitEkrani::ac()
     hata_ = 0;
     ceza_sn_ = 0;
     ceza_zamani_.stop();
+    kabuk::kilit::dosyayi_temizle(durum_yolu_);
     girdi_etkin(true);
     pin_temizle();
     static_cast<Noktalar *>(noktalar_)->ayarla(0, 0);
     hide();
     kilit_ipucu(false);
+    Q_EMIT KilitDegisti(false);
 }
 
 void KilitEkrani::tus(QChar c)
@@ -441,13 +463,16 @@ void KilitEkrani::dogrulandi(quint64 deneme_id, bool dogru)
         ac();
         return;
     }
-    ++hata_;
+    const std::int64_t simdi = QDateTime::currentSecsSinceEpoch();
+    const kabuk::kilit::CezaDurumu yeni = kabuk::kilit::yanlis_deneme_ekle({hata_, 0}, simdi);
+    hata_ = yeni.hata_sayisi;
+    kabuk::kilit::dosyaya_yaz(durum_yolu_, yeni);
     pin_temizle();
     salla();
     gunluk(QStringLiteral("PARDUSM-KILIT yanlış parola (%1. deneme)").arg(hata_));
-    if (hata_ >= 3) {
-        // 5, 10, 20 … sn; en çok 5 dk
-        ceza_sn_ = std::min(300, 5 << std::min(hata_ - 3, 6));
+    const int sure = kabuk::kilit::kalan_ceza_sn(yeni, simdi);
+    if (sure > 0) {
+        ceza_sn_ = sure;
         girdi_etkin(false);
         mesaj(QStringLiteral("Çok fazla yanlış deneme: %1 sn bekleyin").arg(ceza_sn_), true);
         ceza_zamani_.start();

@@ -3,6 +3,7 @@
 #include "bildirim.h"
 #include "duzen.h"
 #include "hareket.h"
+#include "kilit_durumu.h"
 #include "masaustu.h"
 #include "metin.h"
 #include "pencere_listesi.h"
@@ -668,6 +669,46 @@ TEST(son_uygulamalar_yukari_kapatma_esigi)
     DENETLE(!son::yukari_kapatma_mi(-30.0, -0.9));   // çok kısa
     DENETLE(!son::yukari_kapatma_mi(-60.0, -0.2));   // yavaş ve eşik altı
     DENETLE(!son::yukari_kapatma_mi(40.0, 0.5));     // aşağı
+}
+
+TEST(kilit_durumu_ceza_ve_kalicilik)
+{
+    ESIT(kilit::ceza_suresi_sn(0), 0);
+    ESIT(kilit::ceza_suresi_sn(2), 0);
+    ESIT(kilit::ceza_suresi_sn(3), 5);
+    ESIT(kilit::ceza_suresi_sn(4), 10);
+    ESIT(kilit::ceza_suresi_sn(5), 20);
+    ESIT(kilit::ceza_suresi_sn(20), kilit::EN_COK_CEZA_SN);
+
+    kilit::CezaDurumu d;
+    d = kilit::yanlis_deneme_ekle(d, 1000);
+    d = kilit::yanlis_deneme_ekle(d, 1001);
+    ESIT(kilit::kalan_ceza_sn(d, 1001), 0);
+    d = kilit::yanlis_deneme_ekle(d, 1002);
+    ESIT(d.hata_sayisi, 3);
+    ESIT(kilit::kalan_ceza_sn(d, 1002), 5);
+    ESIT(kilit::kalan_ceza_sn(d, 1005), 2);
+    ESIT(kilit::kalan_ceza_sn(d, 1010), 0);
+    // Saat geriye sıçrasa bile 5 dk üst sınırı aşılmaz
+    ESIT(kilit::kalan_ceza_sn(d, 100), kilit::EN_COK_CEZA_SN);
+
+    const std::string yol = (std::filesystem::temp_directory_path() / "pardusm-kilit-test" / "ceza.txt").string();
+    DENETLE(kilit::dosyaya_yaz(yol, d));
+    const auto okunan = kilit::dosyadan_oku(yol);
+    ESIT(okunan.hata_sayisi, 3);
+    ESIT(okunan.bitis_sn, std::int64_t{1007});
+    kilit::dosyayi_temizle(yol);
+    ESIT(kilit::dosyadan_oku(yol).hata_sayisi, 0);
+}
+
+TEST(kilit_durumu_bozuk_metin_guvenli)
+{
+    const auto a = kilit::coz("hata=-5\nbitis=9999999999999999999999999\n");
+    ESIT(a.hata_sayisi, 0);
+    ESIT(a.bitis_sn, std::int64_t{0});
+    const auto b = kilit::coz("cop=evet\nhata=7\r\nbitis=5000\r\n");
+    ESIT(b.hata_sayisi, 7);
+    ESIT(b.bitis_sn, std::int64_t{5000});
 }
 
 }  // namespace

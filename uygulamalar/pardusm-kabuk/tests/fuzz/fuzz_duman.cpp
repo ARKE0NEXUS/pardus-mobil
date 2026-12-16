@@ -115,6 +115,13 @@ int main()
                   std::string(300, '\xFF')},
                  rng);
 
-    std::printf("FUZZ DUMAN SONUÇ: 4 hedef geçti\n");
+    mutasyon_kos("kilit_durumu", kabuk::fuzz::kilit_durumu_veri,
+                 {"",
+                  "hata=5\nbitis=1700000000\n",
+                  "hata=-999\nbitis=9999999999999999999999\n",
+                  std::string("hata=1\0bitis=2", 14)},
+                 rng);
+
+    std::printf("FUZZ DUMAN SONUÇ: 5 hedef geçti\n");
     return 0;
 }
