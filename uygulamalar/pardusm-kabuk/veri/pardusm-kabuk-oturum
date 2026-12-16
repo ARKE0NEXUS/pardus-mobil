@@ -23,8 +23,12 @@ if [ "${1:-}" = "--inside" ] || [ "${1:-}" = "--icinde" ]; then
         log_msg "warning: squeekboard not found; on-screen keyboard disabled"
     fi
 
-    if [ -e /run/pardusm/varsayilan-parola ] && command -v pardusm-hosgeldin >/dev/null 2>&1; then
-        pardusm-hosgeldin --first-boot >/dev/null 2>&1 &
+    # Absolute path, like GLib's autostart under Phosh: status probes match
+    # `pgrep -f /usr/bin/pardusm-hosgeldin` against the full command line.
+    welcome_bin=$(command -v pardusm-hosgeldin 2>/dev/null || :)
+    if [ -e /run/pardusm/varsayilan-parola ] && [ -n "$welcome_bin" ]; then
+        log_msg "first boot: starting welcome app ($welcome_bin)"
+        "$welcome_bin" --first-boot >/dev/null 2>&1 &
     fi
 
     supervise() {

@@ -124,8 +124,11 @@ try:
     )
     print(f"  phoc board config: output={out_name or '?'} mode={width}x{height} scale=1 (rc={out_rc})", flush=True)
     since_ts = guest_sh("date +%s")[1] or "0"
-    guest_sh("systemctl start pardusm-kabuk.service", 120)
-    print("  started pardusm-kabuk.service (Phosh stopped)", flush=True)
+    # restart, not start: on shell-default images (PARDUSM_SHELL=1) the shell is already
+    # running; restarting makes phoc re-read phoc.ini and logs fresh ready lines after since_ts.
+    _, was_active = guest_sh("systemctl is-active pardusm-kabuk.service")
+    guest_sh("systemctl restart pardusm-kabuk.service", 120)
+    print(f"  (re)started pardusm-kabuk.service (was {was_active or '?'}; Phosh stopped)", flush=True)
 
     lock_line = wait_log("PARDUSM-LOCK ready:", since_ts, 300)
     print("  " + (lock_line or "ERROR: lock screen ready line not seen"), flush=True)

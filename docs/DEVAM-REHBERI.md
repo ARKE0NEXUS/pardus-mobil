@@ -63,6 +63,11 @@ gh api repos/ARKE0NEXUS/pardus-mobil/actions/jobs/<iş>/logs --allow-escape-sequ
 gh run download <çalışma> -R ARKE0NEXUS/pardus-mobil -n pardusm-qemu-sonuc -D sonuc
 ```
 
+`kabuk=false` (Phosh açılışı) tam akışı sınar: Phosh kilidi, hoş geldin/merkez pencereleri, parola akışı,
+ardından kabuk elle başlatılır. `kabuk=true` (kabukla açılış) Phosh adımlarını atlar, yalnızca parola
+yardımcısını ve kabuğu (yeniden başlatarak) sınar; bu kipte 01–04 Phosh ekranları ve tanıtım videosu
+girdileri üretilmez.
+
 QEMU sonucu (`pardusm-qemu-sonuc`) içindeki ekranlar **açılıp gözle bakılmalı**:
 `01_Kilit ekranı` … `04_Pardus Mobil Merkezi` (Phosh), `05_Kabuk kilit ekranı`,
 `06_Kabuk ana ekranı`, `07_Kabuktan açılan uygulama`, `08_Hareketle ana ekrana dönüş`,
