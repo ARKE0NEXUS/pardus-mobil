@@ -142,8 +142,7 @@ std::string default_config_path()
 
 EmergencyInfo read_from_file(const std::string &path)
 {
-    std::string target = path;
-    std::ifstream stream(target);
+    std::ifstream stream(path);
     if (!stream && path == default_config_path()) {
         const std::string legacy = legacy_config_path();
         if (!legacy.empty()) {
