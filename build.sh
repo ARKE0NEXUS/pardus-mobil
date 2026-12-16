@@ -116,6 +116,13 @@ SIFRELI="${PARDUSM_SIFRELI:-0}"
 # Deneysel Pardus Mobil kabuğu açılışta varsayılan oturum olsun mu (Phosh yedekte kalır):
 # PARDUSM_KABUK=1 sudo -E ./build.sh <cihaz>
 KABUK="${PARDUSM_KABUK:-0}"
+# Çekirdek seçimi (GL5.01): varsayilan (cihazın varsayılan/Mobian çekirdeği) veya pardusm
+# (scripts/cekirdek-derle.sh ile üretilip yerel depoya eklenen linux-image-*-pardusm-<cihaz>)
+CEKIRDEK_SECIMI="${PARDUSM_CEKIRDEK:-varsayilan}"
+case "$CEKIRDEK_SECIMI" in
+    varsayilan|mobian|pardusm) ;;
+    *) echo "HATA: geçersiz PARDUSM_CEKIRDEK='$CEKIRDEK_SECIMI' (beklenen: varsayilan, mobian, pardusm)" >&2; exit 1 ;;
+esac
 ARACLAR=(mmdebstrap mkfs.ext4 curl dpkg-deb)
 if [ "$SIFRELI" = 1 ]; then ARACLAR+=(cryptsetup); fi
 if [ "$CIKTI_TURU" = uefi ]; then ARACLAR+=(mkfs.vfat mmd mcopy sfdisk); fi
@@ -175,12 +182,25 @@ PARDUS_ANAHTAR=$(PARDUSM_MIMARI="$MIMARI" bash "$KOK/scripts/pardus-anahtar.sh")
 cat "$PARDUS_ANAHTAR" "$PM_ANAHTAR" > "$IS/anahtarlar.gpg"
 
 liste_oku() { grep -hvE '^\s*(#|$)' "$@" | awk '{print $1}'; }
+PARDUSM_CEKIRDEK_PAKET=""
+if [ "$CEKIRDEK_SECIMI" = pardusm ]; then
+    PARDUSM_CEKIRDEK_PAKET=$(grep -E "^linux-image-[0-9].*-pardusm-${CIHAZ}$" "$TUM_PAKETLER" | sort -V | tail -n1 || true)
+    if [ -z "$PARDUSM_CEKIRDEK_PAKET" ]; then
+        echo "HATA: PARDUSM_CEKIRDEK=pardusm istendi ama depoda linux-image-*-pardusm-${CIHAZ} yok." >&2
+        echo "      Önce: sudo ./scripts/cekirdek-derle.sh --aile $CIHAZ cikti && reprepro ile depoya ekleyin." >&2
+        exit 1
+    fi
+    echo "Seçilen Pardus Mobil çekirdeği: $PARDUSM_CEKIRDEK_PAKET"
+fi
 mapfile -t PAKETLER < <(
     {
         liste_oku "$KOK"/config/paketler/*.list
         if [ -n "${CIHAZ_PAKETLERI// /}" ]; then
             # shellcheck disable=SC2086
             printf '%s\n' $CIHAZ_PAKETLERI
+        fi
+        if [ -n "$PARDUSM_CEKIRDEK_PAKET" ]; then
+            printf '%s\n' "$PARDUSM_CEKIRDEK_PAKET"
         fi
     } | grep -v '^$' | sort -u
 )
@@ -289,11 +309,18 @@ fi
 
 # ---------------------------------------------------------------------------
 adim "4/6 Çekirdek, initrd ve önyükleme dosyaları"
-VMLINUZ=$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sort -V | tail -n1)
-INITRD=$(ls -1 "$ROOTFS"/boot/initrd.img-* | sort -V | tail -n1)
-[ -f "$VMLINUZ" ] && [ -f "$INITRD" ] || { echo "HATA: çekirdek/initrd bulunamadı"; exit 1; }
+if [ "$CEKIRDEK_SECIMI" = pardusm ]; then
+    VMLINUZ=$(find "$ROOTFS/boot" -maxdepth 1 -name "vmlinuz-*-pardusm-${CIHAZ}" | sort -V | tail -n1)
+else
+    VMLINUZ=$(find "$ROOTFS/boot" -maxdepth 1 -name 'vmlinuz-*' ! -name '*-pardusm-*' | sort -V | tail -n1)
+    [ -n "$VMLINUZ" ] || VMLINUZ=$(find "$ROOTFS/boot" -maxdepth 1 -name 'vmlinuz-*' | sort -V | tail -n1)
+fi
+[ -f "${VMLINUZ:-}" ] || { echo "HATA: çekirdek bulunamadı (PARDUSM_CEKIRDEK=$CEKIRDEK_SECIMI)"; exit 1; }
 KVER=${VMLINUZ##*/vmlinuz-}
-echo "Çekirdek: $KVER"
+INITRD="$ROOTFS/boot/initrd.img-$KVER"
+[ -f "$INITRD" ] || INITRD=$(find "$ROOTFS/boot" -maxdepth 1 -name 'initrd.img-*' | sort -V | tail -n1)
+[ -f "${INITRD:-}" ] || { echo "HATA: initrd bulunamadı (çekirdek: $KVER)"; exit 1; }
+echo "Çekirdek: $KVER (seçim: $CEKIRDEK_SECIMI)"
 # Önceki derlemenin çıktılarını sil. DİKKAT: $KOK_IMAJ de $CIKTI içinde ve şu an
 # bağlı; "*.img" gibi geniş bir desen onu da silerdi (tests/build-test.sh denetler).
 rm -f "$CIKTI"/pardusm-"$CIHAZ"-boot-*.img "$CIKTI"/pardusm-"$CIHAZ"-{boot,dtbo,vbmeta,disk}.img "$CIKTI"/*.simg "$CIKTI"/*.luks "$CIKTI"/vmlinuz "$CIKTI"/initrd.img \

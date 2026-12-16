@@ -1,32 +1,55 @@
 #!/bin/bash
-# Pardus Mobil sdm845 çekirdeğini KAYNAĞINDAN derler (deneysel).
+# Pardus Mobil çekirdeğini KAYNAĞINDAN derler (deneysel; çoklu SoC ailesi destekli, A3.02).
 #
-# Kaynak: Mobian'ın linux-6.12-sdm845 kaynak paketi (sdm845-mainline yamaları dahil);
+# Kaynak: Mobian'ın linux-*-<aile> kaynak paketi (mainline yamaları dahil);
 #   dis-paket-al.sh imzalı Release -> Sources -> SHA256 zinciriyle doğrulayıp depoya alır.
 # Yapılandırma: aynı sürümün Mobian ikili paketindeki /boot/config-* (telefonda çalıştığı
-#   bilinen) + config/cekirdek/sdm845.ek (donanımdan bağımsız Pardus Mobil eki).
+#   bilinen) + config/cekirdek/<aile>.ek (donanımdan bağımsız Pardus Mobil eki).
 # Derleme: Pardus 25 arm64 chroot'unda, Pardus'un gcc'siyle, `make bindeb-pkg`.
-# Çıktı: linux-image-<sürüm>-pardusm-sdm845_*.deb (+ headers), yapılandırma ve rapor.
-# Telefona YAZILMAZ ve imaja varsayılan olarak girmez: gerçek cihazda denenene dek Mobian
-# çekirdeği varsayılandır.
+# Çıktı: linux-image-<sürüm>-pardusm-<aile>_*.deb (+ headers), yapılandırma ve rapor.
+# Telefona YAZILMAZ ve imaja varsayılan olarak girmez (seçim için: PARDUSM_CEKIRDEK=pardusm).
 #
-# Kullanım: sudo ./scripts/cekirdek-derle.sh <çıktı-dizini>
-#   (önce: ./scripts/depo-hazirla.sh && ./scripts/dis-paket-al.sh)
+# Kullanım: sudo ./scripts/cekirdek-derle.sh [--aile <aile>] <çıktı-dizini>
+#   (varsayılan aile: sdm845; önce: ./scripts/depo-hazirla.sh && ./scripts/dis-paket-al.sh)
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
 source "$KOK/config/pardusm.conf"
-CIKTI="${1:?çıktı dizini}"
-[ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo $0 $CIKTI"; exit 1; }
+
+AILE="${PARDUSM_CEKIRDEK_AILE:-sdm845}"
+CIKTI=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --aile)
+            [ $# -ge 2 ] || { echo "HATA: --aile değer ister" >&2; exit 2; }
+            AILE="$2"; shift 2 ;;
+        -h|--yardim|--help)
+            echo "Kullanım: sudo $0 [--aile <aile>] <çıktı-dizini>"
+            echo "Mevcut çekirdek ekleri: $(find "$KOK/config/cekirdek" -maxdepth 1 -name '*.ek' -printf '%f\n' | sed 's/\.ek$//' | sort | tr '\n' ' ')"
+            exit 0 ;;
+        -*)
+            echo "HATA: bilinmeyen seçenek: $1" >&2; exit 2 ;;
+        *)
+            [ -z "$CIKTI" ] || { echo "HATA: fazla argüman: $1" >&2; exit 2; }
+            CIKTI="$1"; shift ;;
+    esac
+done
+[ -n "$CIKTI" ] || { echo "Kullanım: sudo $0 [--aile <aile>] <çıktı-dizini>" >&2; exit 2; }
+[[ "$AILE" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "HATA: geçersiz SoC ailesi adı: $AILE" >&2; exit 2; }
+EK_DOSYA="$KOK/config/cekirdek/$AILE.ek"
+[ -f "$EK_DOSYA" ] || { echo "HATA: çekirdek eki bulunamadı: $EK_DOSYA" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo $0 --aile $AILE $CIKTI"; exit 1; }
 command -v mmdebstrap >/dev/null || { echo "HATA: mmdebstrap yok"; exit 1; }
 mkdir -p "$CIKTI"
 CIKTI="$(cd "$CIKTI" && pwd)"
 HAVUZ="$PARDUSM_VERI/depo/www/pool"
 
-DSC=$(find "$HAVUZ" -name 'linux-6.12-sdm845_*.dsc' | sort -V | tail -n1)
-IKILI=$(find "$HAVUZ" -name 'linux-image-6.12-sdm845_*_arm64.deb' | sort -V | tail -n1)
-[ -n "$DSC" ] || { echo "HATA: Mobian çekirdek kaynak paketi depoda yok (önce dis-paket-al.sh)"; exit 1; }
-[ -n "$IKILI" ] || { echo "HATA: Mobian çekirdek ikili paketi depoda yok"; exit 1; }
+DSC=$(find "$HAVUZ" -name "linux-*-${AILE}_*.dsc" | sort -V | tail -n1)
+IKILI=$(find "$HAVUZ" -name "linux-image-*-${AILE}_*_${MIMARI}.deb" ! -name '*-pardusm-*' | sort -V | tail -n1)
+[ -n "$DSC" ] || { echo "HATA: $AILE çekirdek kaynak paketi depoda yok (önce dis-paket-al.sh)"; exit 1; }
+[ -n "$IKILI" ] || { echo "HATA: $AILE çekirdek ikili paketi depoda yok"; exit 1; }
+echo ">> SoC ailesi: $AILE ($MIMARI)"
 echo ">> Kaynak: ${DSC##*/}"
 echo ">> Yapılandırma kaynağı: ${IKILI##*/}"
 
@@ -37,7 +60,7 @@ awk '/^Files:/{f=1;next} /^$/||/^[^ ]/{f=0} f&&NF>=3{print $3}' "$DSC" | while r
     cp "$(dirname "$DSC")/$d" "$IS/derleme/"
 done
 cp "$DSC" "$IKILI" "$IS/derleme/"
-grep -vE '^\s*(#|$)' "$KOK/config/cekirdek/sdm845.ek" > "$IS/derleme/ek.txt"
+grep -vE '^\s*(#|$)' "$EK_DOSYA" > "$IS/derleme/ek.txt"
 
 cat > "$IS/derle.sh" <<'SH'
 #!/bin/sh
@@ -92,10 +115,10 @@ mmdebstrap \
 cp "$IS/cikan/"* "$CIKTI/"
 ls "$CIKTI"/linux-image-*pardusm*.deb >/dev/null 2>&1 || { echo "HATA: çekirdek paketi çıkmadı"; exit 1; }
 {
-    echo "Pardus Mobil sdm845 çekirdeği (deneysel; telefonda denenmedi)"
-    echo "Kaynak paketi: ${DSC##*/} (Mobian, imza + SHA256 doğrulamalı)"
+    echo "Pardus Mobil $AILE çekirdeği (deneysel; telefonda denenmedi)"
+    echo "Kaynak paketi: ${DSC##*/} (imza + SHA256 doğrulamalı)"
     echo "Temel yapılandırma: ${IKILI##*/}"
-    echo "Ek: config/cekirdek/sdm845.ek"
+    echo "Ek: config/cekirdek/$AILE.ek"
     for d in "$CIKTI"/*.deb; do echo "$(basename "$d")  $(sha256sum "$d" | cut -d' ' -f1)"; done
 } > "$CIKTI/RAPOR.txt"
 cat "$CIKTI/RAPOR.txt"

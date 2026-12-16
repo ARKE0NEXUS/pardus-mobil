@@ -8,10 +8,16 @@ name: Çekirdek
 
 on:
   workflow_dispatch:
+    inputs:
+      aile:
+        description: "SoC çekirdek ailesi (config/cekirdek/<aile>.ek)"
+        default: sdm845
+        type: choice
+        options: [sdm845]
 
 jobs:
-  sdm845:
-    name: sdm845 çekirdeği (kaynaktan, Pardus 25 araç zinciri)
+  cekirdek:
+    name: ${{ inputs.aile }} çekirdeği (kaynaktan, Pardus 25 araç zinciri)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     steps:
@@ -21,23 +27,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mmdebstrap reprepro gnupg curl ca-certificates dpkg-dev
           nproc; free -h; df -h /
-      - name: Mobian kaynak ve ikili paketleri (doğrulamalı)
+      - name: Kaynak ve ikili paketler (doğrulamalı)
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
           bash scripts/depo-hazirla.sh
           bash scripts/dis-paket-al.sh
       - name: Kaynaktan derle (bindeb-pkg)
-        run: sudo -E bash scripts/cekirdek-derle.sh cekirdek
+        run: sudo -E bash scripts/cekirdek-derle.sh --aile "${{ inputs.aile }}" cekirdek
       - name: Paket denetimi
         run: |
           sudo chown -R "$(id -un):" cekirdek
           for d in cekirdek/linux-image-*.deb; do
             dpkg-deb -I "$d" | sed -n '/Package:/,/Description:/p'
-            dpkg-deb -c "$d" | grep -E 'boot/(vmlinuz|config)|dtbs?/qcom/sdm845-(oneplus|xiaomi)' | head -20
-            dpkg-deb -c "$d" | grep -q 'sdm845-oneplus-enchilada.dtb' && echo "OnePlus 6 aygıt ağacı: var"
+            dpkg-deb -c "$d" | grep -E 'boot/(vmlinuz|config)|dtbs?/' | head -20
+            if [ "${{ inputs.aile }}" = sdm845 ]; then
+              dpkg-deb -c "$d" | grep -q 'sdm845-oneplus-enchilada.dtb' && echo "OnePlus 6 aygıt ağacı: var"
+            fi
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: pardusm-cekirdek-sdm845
+          name: pardusm-cekirdek-${{ inputs.aile }}
           path: cekirdek/
           retention-days: 14

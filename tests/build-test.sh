@@ -25,6 +25,10 @@ dogrula "küçültmeden sonra e2fsck -fn doğrulaması" \
     bash -c 'grep -A2 "resize2fs -M" "$1" | grep -q "e2fsck -fn"' _ "$B"
 dogrula "GPL kaynak paket listesi üretiliyor" grep -q 'kaynak-paketler.txt' "$B"
 dogrula "SHA256SUMS üretiliyor" grep -q 'sha256sum -- > SHA256SUMS' "$B"
+dogrula "PARDUSM_CEKIRDEK seçimi doğrulamalı" grep -q 'PARDUSM_CEKIRDEK:-varsayilan' "$B"
+dogrula "Pardus Mobil çekirdeği eşleşen initrd ile seçiliyor" grep -q 'INITRD="\$ROOTFS/boot/initrd.img-\$KVER"' "$B"
+dogrula "cekirdek-derle.sh bash söz dizimi" bash -n "$KOK/scripts/cekirdek-derle.sh"
+dogrula "cekirdek-derle.sh --yardim ve --aile desteği" bash -c 'bash "$1" --yardim | grep -q -- "--aile"' _ "$KOK/scripts/cekirdek-derle.sh"
 
 echo "SONUÇ: $GECTI geçti, $KALDI kaldı"
 [ "$KALDI" -eq 0 ]
