@@ -29,6 +29,9 @@ dogrula "PARDUSM_CEKIRDEK seçimi doğrulamalı" grep -q 'PARDUSM_CEKIRDEK:-vars
 dogrula "Pardus Mobil çekirdeği eşleşen initrd ile seçiliyor" grep -q 'INITRD="\$ROOTFS/boot/initrd.img-\$KVER"' "$B"
 dogrula "cekirdek-derle.sh bash söz dizimi" bash -n "$KOK/scripts/cekirdek-derle.sh"
 dogrula "cekirdek-derle.sh --yardim ve --aile desteği" bash -c 'bash "$1" --yardim | grep -q -- "--aile"' _ "$KOK/scripts/cekirdek-derle.sh"
+dogrula "qemu-gelistir.sh bash söz dizimi" bash -n "$KOK/scripts/qemu-gelistir.sh"
+dogrula "qemu-gelistir.sh --deneme (qemu-amd64 telefon)" bash -c 'bash "$1" --deneme --cihaz qemu-amd64 --ekran telefon | grep -q "xres=720,yres=1440"' _ "$KOK/scripts/qemu-gelistir.sh"
+dogrula "qemu-gelistir.sh --deneme (amd64-uefi tahta + 9p)" bash -c 'bash "$1" --deneme --cihaz amd64-uefi --ekran tahta --paylas /tmp | grep -q "OVMF_CODE"' _ "$KOK/scripts/qemu-gelistir.sh"
 
 echo "SONUÇ: $GECTI geçti, $KALDI kaldı"
 [ "$KALDI" -eq 0 ]
