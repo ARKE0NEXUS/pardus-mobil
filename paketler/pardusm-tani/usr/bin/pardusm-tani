@@ -5,6 +5,7 @@
 #   pardusm-tani            denetle, sonucu ekrana yaz
 #   pardusm-tani --rapor    ayrıca ~/pardusm-tani-<tarih>.txt dosyasına yaz
 #   pardusm-tani --tara     Wi-Fi ağlarını da tara (birkaç saniye sürer)
+#   pardusm-tani --saglik   OTA / açılış sağlık kapısı (S2.03; 0=geçti, 1=kaldı)
 #
 # Çıkış kodu: 0 = hata yok (uyarı olabilir), 1 = en az bir HATA.
 set -u
@@ -12,14 +13,40 @@ export LC_ALL=C
 
 RAPOR=""
 TARA=0
+SAGLIK=0
 for a in "$@"; do
     case "$a" in
         --rapor) RAPOR="${HOME:-/tmp}/pardusm-tani-$(date +%Y%m%d-%H%M%S).txt" ;;
         --tara) TARA=1 ;;
-        -h|--yardim|--help) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        --saglik) SAGLIK=1 ;;
+        -h|--yardim|--help) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 0 ;;
         *) echo "Bilinmeyen seçenek: $a (yardım: pardusm-tani --yardim)" >&2; exit 2 ;;
     esac
 done
+
+if [ "$SAGLIK" -eq 1 ]; then
+    # S2.03 hızlı açılış sağlık kapısı (A/B OTA ve CI doğrulaması için)
+    SORUNLAR=""
+    ekle() { SORUNLAR="${SORUNLAR:+$SORUNLAR,}$1"; }
+    basarisiz=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd'+' -)
+    [ -z "$basarisiz" ] || ekle "basarisiz_servis($basarisiz)"
+    if [ "$(systemctl is-active pardusm-kabuk.service 2>/dev/null)" != "active" ] &&
+       [ "$(systemctl is-active phosh.service 2>/dev/null)" != "active" ]; then
+        ekle "kabuk_kapali"
+    fi
+    [ "$(systemctl is-active nftables.service 2>/dev/null)" = "active" ] || ekle "nftables_kapali"
+    [ "$(systemctl is-active NetworkManager.service 2>/dev/null)" = "active" ] || ekle "ag_yoneticisi_kapali"
+    bos_kb=$(df -Pk / 2>/dev/null | awk 'NR==2 {print $4}')
+    if [ -z "${bos_kb:-}" ] || [ "$bos_kb" -lt 102400 ] 2>/dev/null; then
+        ekle "disk_dolu"
+    fi
+    if [ -z "$SORUNLAR" ]; then
+        echo "PARDUSM-SAGLIK GEÇTİ"
+        exit 0
+    fi
+    echo "PARDUSM-SAGLIK KALDI: $SORUNLAR"
+    exit 1
+fi
 
 if [ -n "$RAPOR" ] && [ -z "${PARDUSM_TANI_IC:-}" ]; then
     # Kendini --rapor olmadan yeniden çalıştır, çıktıyı hem ekrana hem dosyaya yaz
@@ -130,11 +157,12 @@ if ! var mmcli; then
 else
     yol=$(mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -n1)
     if [ -z "$yol" ]; then
-        if grep -qi qemu /proc/device-tree/model 2>/dev/null || [ "$model" = "bilinmiyor" ]; then
-            bilgi "Modem yok (sanal makine)"
-        else
-            hata "Modem bulunamadı (systemctl status ModemManager rmtfs qrtr-ns; journalctl -b -u ModemManager)"
-        fi
+        case "$model" in
+            *QEMU*|*qemu*|*"Standard PC"*|bilinmiyor)
+                bilgi "Modem yok (sanal makine)" ;;
+            *)
+                hata "Modem bulunamadı (systemctl status ModemManager rmtfs qrtr-ns; journalctl -b -u ModemManager)" ;;
+        esac
     else
         no=${yol##*/}
         K=$(mmcli -m "$no" -K 2>/dev/null)
@@ -205,6 +233,41 @@ if var bluetoothctl && [ "$(systemctl is-active bluetooth.service 2>/dev/null)" 
 else
     uyari "Bluetooth servisi çalışmıyor"
 fi
+
+# ------------------------------------------------------------------ güvenlik ve başarım (DR2)
+bolum "Güvenlik ve başarım (DR2)"
+if [ "$(systemctl is-active nftables.service 2>/dev/null)" = "active" ]; then
+    tamam "Güvenlik duvarı (nftables) etkin"
+else
+    hata "Güvenlik duvarı (nftables) etkin değil"
+fi
+if [ -e /run/pardusm/varsayilan-parola ]; then
+    uyari "Varsayılan parola hâlâ değiştirilmedi"
+else
+    tamam "Varsayılan parola değiştirildi"
+fi
+if var systemd-analyze; then
+    sure=$(systemd-analyze time 2>/dev/null | head -n1)
+    [ -n "$sure" ] && bilgi "Açılış süresi (S1.11): $sure"
+    puan=$(systemd-analyze security --no-pager 'pardusm-*.service' 2>/dev/null \
+        | awk '/pardusm-.*\.service/ { s += $2; n++ } END { if (n > 0) printf "%.1f %d", s / n, n }')
+    if [ -n "$puan" ]; then
+        ort=$(printf '%s' "$puan" | awk '{print $1}')
+        adet=$(printf '%s' "$puan" | awk '{print $2}')
+        iyi=$(awk -v a="$ort" 'BEGIN { print (a < 3.0) ? 1 : 0 }')
+        if [ "$iyi" = 1 ]; then
+            tamam "Servis yalıtımı (S1.09, $adet birim): ortalama $ort / 10 (hedef < 3.0)"
+        else
+            uyari "Servis yalıtımı (S1.09, $adet birim): ortalama $ort / 10 (hedef < 3.0)"
+        fi
+    fi
+fi
+if [ -r /proc/meminfo ]; then
+    ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%d MB boş / %d MB toplam", a/1024, t/1024}' /proc/meminfo)
+    [ -n "$ram" ] && bilgi "Bellek: $ram"
+fi
+kabuk_mb=$(ps -eo comm,rss 2>/dev/null | awk '$1 ~ /^(pardusm-|phoc|phosh|squeekboard)/ { s += $2 } END { printf "%d", s / 1024 }')
+[ -n "$kabuk_mb" ] && bilgi "Kabuk bellek kullanımı (RSS): ${kabuk_mb} MB"
 
 # ------------------------------------------------------------------ özet
 printf '\n== Özet: %s tamam, %s uyarı, %s hata\n' "$TAMAM" "$UYARI" "$HATA"
