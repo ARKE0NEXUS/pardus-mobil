@@ -32,7 +32,7 @@ GECICI=$(mktemp -d); trap 'rm -rf "$GECICI"' EXIT
 ORNEK_YEREL="$GECICI/yerel.txt"
 { find "$KOK/paketler" -mindepth 2 -maxdepth 3 -path '*/DEBIAN/control' -exec sed -n 's/^Package: //p' {} +
   # Dış depolardan alınan paketler (dis-paket-al.sh ile depoya girer)
-  cat "$KOK"/config/dis-paketler*.conf "$KOK"/config/halium/*.conf 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{print $6}'
+  cat "$KOK"/config/dis-paketler*.conf 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{print $6}'
   # Uygulamalar (uygulamalar/<ad>/, Rust ya da C++): paket adı klasör adıdır
   find "$KOK/uygulamalar" -mindepth 2 -maxdepth 2 \( -name Cargo.toml -o -name CMakeLists.txt \) -printf '%h\n' 2>/dev/null | xargs -r -n1 basename
 } | sort -u > "$ORNEK_YEREL"

@@ -2,7 +2,7 @@
 # Bir cihazın paket kümesinin Pardus + Pardus Mobil depolarıyla kurulabilir olup
 # olmadığını, imaj derlemeden (mmdebstrap'siz, root'suz) apt benzetimiyle denetler;
 # kurulamıyorsa çözücünün ayrıntılı gerekçesini yazar.
-# Kullanım: ./scripts/apt-benzet.sh <cihaz>      (ör. halium-miatoll)
+# Kullanım: ./scripts/apt-benzet.sh <cihaz>      (ör. sdm845)
 # Not: arm64 makinede çalışır (GitHub ubuntu-24.04-arm); dpkg durumu boştur.
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"

@@ -12,10 +12,10 @@ on:
   workflow_dispatch:
     inputs:
       cihaz:
-        description: "Cihaz: qemu, qemu-amd64, amd64-uefi, sdm845 ya da halium-miatoll (arşiv)"
+        description: "Cihaz: qemu, qemu-amd64, amd64-uefi ya da sdm845"
         default: qemu
         type: choice
-        options: [qemu, qemu-amd64, amd64-uefi, sdm845, halium-miatoll]
+        options: [qemu, qemu-amd64, amd64-uefi, sdm845]
       sifreli:
         description: "LUKS disk şifrelemesi (deneysel; PARDUSM_SIFRELI=1)"
         type: boolean
@@ -91,15 +91,9 @@ jobs:
           CIHAZ="${{ inputs.cihaz }}"
           case "$CIHAZ" in
             sdm845) bash scripts/dis-paket-al.sh ;;
-            # Deneysel: Droidian bazı kaynakları bozuk yayımlıyor; eksikler listelenir (dağıtılmaz)
-            halium-*) PARDUSM_KAYNAK_ESNEK=1 bash scripts/dis-paket-al.sh "config/halium/${CIHAZ#halium-}.conf"
-                      cat /srv/pardusm/depo/eksik-kaynaklar.txt 2>/dev/null || true ;;
           esac
           bash scripts/paket-derle.sh
           bash scripts/uygulama-depoya-ekle.sh uygulama/*.deb
-      - name: Paket kümesi benzetimi (Halium; kurulamazsa çözücü gerekçesi)
-        if: startsWith(inputs.cihaz, 'halium-')
-        run: bash scripts/apt-benzet.sh "${{ inputs.cihaz }}"
       - name: İmajı derle
         run: sudo -E env PARDUSM_GEREKEN_GB=6 PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} PARDUSM_KABUK=${{ inputs.kabuk && 1 || 0 }} bash build.sh "${{ inputs.cihaz }}"
       - name: QEMU testi, ekran görüntüleri, Türkçe denetimi

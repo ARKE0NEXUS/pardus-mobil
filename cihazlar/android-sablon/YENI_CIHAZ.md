@@ -7,8 +7,8 @@ ailenin tüm telefonlarında çalışır; her telefon için sadece ayrı bir `bo
 ## Önkoşullar
 
 1. **Ana hat (mainline) çekirdek desteği.** Telefonun SoC'si için ana hat
-   çekirdek ve telefonun DTB dosyası olmalı. Android'in kendi çekirdeği Phosh'u
-   çalıştıramaz (o yol Halium; yol haritasında 4. kademe).
+   çekirdek ve telefonun DTB dosyası olmalı. Kapalı Android çekirdekleri ve
+   Halium kapsam dışıdır (karar `H1.04`).
 2. **Önyükleyici kilidi açılabilmeli.**
 3. Çekirdek bir `.deb` paketi olarak bulunmalı: Pardus deposunda, ya da
    `config/dis-paketler.conf` ile imzası doğrulanarak başka bir Debian tabanlı

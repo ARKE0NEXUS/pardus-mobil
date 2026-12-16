@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: denetim-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   denetim:
     runs-on: ubuntu-24.04
@@ -53,7 +57,17 @@ jobs:
       - uses: actions/checkout@v5
       - name: GTK4 ve libadwaita geliştirme paketleri
         working-directory: .
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev desktop-file-utils libxml2-utils
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev desktop-file-utils libxml2-utils
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            uygulamalar/${{ matrix.uygulama }}/target/
+          key: cargo-${{ matrix.uygulama }}-${{ hashFiles(format('uygulamalar/{0}/Cargo.lock', matrix.uygulama)) }}
+          restore-keys: cargo-${{ matrix.uygulama }}-
       - name: Biçim
         run: cargo fmt --check
       - name: Derle

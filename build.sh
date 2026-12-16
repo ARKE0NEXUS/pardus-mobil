@@ -116,9 +116,6 @@ SIFRELI="${PARDUSM_SIFRELI:-0}"
 # Deneysel Pardus Mobil kabuğu açılışta varsayılan oturum olsun mu (Phosh yedekte kalır):
 # PARDUSM_KABUK=1 sudo -E ./build.sh <cihaz>
 KABUK="${PARDUSM_KABUK:-0}"
-if [ "$SIFRELI" = 1 ] && [ "$CIKTI_TURU" = halium ]; then
-    echo "HATA: Halium cihazlarında LUKS desteklenmiyor (rootfs.img userdata içinde; Droidian'ın şifrelemesi ayrı)"; exit 1
-fi
 ARACLAR=(mmdebstrap mkfs.ext4 curl dpkg-deb)
 if [ "$SIFRELI" = 1 ]; then ARACLAR+=(cryptsetup); fi
 if [ "$CIKTI_TURU" = uefi ]; then ARACLAR+=(mkfs.vfat mmd mcopy sfdisk); fi
@@ -219,9 +216,9 @@ if [ -f "$CIHAZ_DIZINI/ozellestir.sh" ]; then
         --customize-hook="chroot \"\$1\" /bin/bash /tmp/cihaz-ozellestir.sh"
     )
 fi
-# APT_SABIT (cihaz.conf, ör. Halium: "ofono=<Droidian sürümü>"): Pardus'ta daha
-# yüksek sürümü olan paketin belirli sürümü kurulsun diye derleme boyunca apt pin
-# 1001. Kurulu sistemde aynı pin'i cihaz paketi /etc/apt/preferences.d ile taşır.
+# APT_SABIT (cihaz.conf, ör. "paket=<sürüm>"): Pardus'ta daha yüksek sürümü olan
+# bir paketin belirli sürümü kurulsun diye derleme boyunca apt pin 1001. Kurulu
+# sistemde aynı pin'i cihaz paketi /etc/apt/preferences.d ile taşır.
 TERCIH_KANCASI=()
 if [ -n "${APT_SABIT:-}" ]; then
     for s in $APT_SABIT; do
@@ -292,17 +289,10 @@ fi
 
 # ---------------------------------------------------------------------------
 adim "4/6 Çekirdek, initrd ve önyükleme dosyaları"
-if [ "$CIKTI_TURU" = halium ]; then
-    # Halium: initramfs gömülü hazır boot.img Droidian'ın linux-bootimage paketinden
-    BOOTIMG=$(ls -1 "$ROOTFS"/boot/boot.img-* 2>/dev/null | sort -V | tail -n1)
-    [ -f "$BOOTIMG" ] || { echo "HATA: /boot/boot.img-* yok (linux-bootimage paketi kurulmadı mı?)"; exit 1; }
-    KVER=${BOOTIMG##*/boot.img-}
-else
-    VMLINUZ=$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sort -V | tail -n1)
-    INITRD=$(ls -1 "$ROOTFS"/boot/initrd.img-* | sort -V | tail -n1)
-    [ -f "$VMLINUZ" ] && [ -f "$INITRD" ] || { echo "HATA: çekirdek/initrd bulunamadı"; exit 1; }
-    KVER=${VMLINUZ##*/vmlinuz-}
-fi
+VMLINUZ=$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sort -V | tail -n1)
+INITRD=$(ls -1 "$ROOTFS"/boot/initrd.img-* | sort -V | tail -n1)
+[ -f "$VMLINUZ" ] && [ -f "$INITRD" ] || { echo "HATA: çekirdek/initrd bulunamadı"; exit 1; }
+KVER=${VMLINUZ##*/vmlinuz-}
 echo "Çekirdek: $KVER"
 # Önceki derlemenin çıktılarını sil. DİKKAT: $KOK_IMAJ de $CIKTI içinde ve şu an
 # bağlı; "*.img" gibi geniş bir desen onu da silerdi (tests/build-test.sh denetler).
@@ -361,18 +351,6 @@ case "$CIKTI_TURU" in
             "$KVER" "$CEKIRDEK_KOMUT" > "$IS/pardusm.conf"
         mcopy -i "$ESP_IMAJ" "$IS/loader.conf" ::/loader/loader.conf
         mcopy -i "$ESP_IMAJ" "$IS/pardusm.conf" ::/loader/entries/pardusm.conf
-        ;;
-    halium)
-        # Değiştirilmeden: imzalı/doğrulanmış Droidian paketinin imajları
-        for tur in boot dtbo vbmeta; do
-            kaynak="$ROOTFS/boot/$tur.img-$KVER"
-            if [ -f "$kaynak" ]; then
-                cp "$kaynak" "$CIKTI/pardusm-$CIHAZ-$tur.img"
-                echo "  $tur.img: $(( $(stat -c %s "$kaynak") / 1024 / 1024 )) MB"
-            elif [ "$tur" = boot ]; then
-                echo "HATA: $kaynak yok"; exit 1
-            fi
-        done
         ;;
     *) echo "HATA: bilinmeyen CIKTI_TURU: $CIKTI_TURU"; exit 1 ;;
 esac

@@ -3,8 +3,7 @@
 # doğrulayarak indirir ve Pardus Mobil deposuna ekler.
 # Kullanım: ./scripts/dis-paket-al.sh [liste.conf ...]
 #   Liste verilmezse config/dis-paketler*.conf (bütün imajlar için ortak).
-#   Cihaza özel listeler (ör. config/halium/miatoll.conf) yalnızca açıkça verilince
-#   okunur; böylece qemu/sdm845 derlemeleri Halium yığınını indirmez.
+#   Ek bir liste dosyası açıkça argüman olarak verilebilir.
 set -euo pipefail
 KOK="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
@@ -121,10 +120,9 @@ cat "${LISTELER[@]}" | grep -vE '^\s*(#|$)' | while read -r KAYNAK URL DAL BILES
     # GPL: dağıttığımız her ikilinin kaynağı da depomuzda olmalı
     if [ "${PARDUSM_KAYNAK_AL:-1}" = 1 ]; then
         if ! kaynak_al "$D" "$URL" "$DAL" "$BILESEN" "$KAYNAK_AD" "$KAYNAK_SURUM"; then
-            # PARDUSM_KAYNAK_ESNEK=1 (yalnızca deneysel Halium derlemeleri): kaynak
-            # yayımlayan tarafta bozuksa (ör. Droidian aynı adlı farklı orig tarball'ı
-            # yeniden yayımlamış) ikili yine katı doğrulanır, kaynak depoya ALINMAZ ve
-            # eksik-kaynaklar.txt'ye yazılır. Böyle bir depo/imaj dağıtılmamalıdır.
+            # PARDUSM_KAYNAK_ESNEK=1 (yalnızca yerel deneyler): kaynak paketi dış depoda
+            # bozuksa ikili yine katı doğrulanır, kaynak alınmaz ve eksik-kaynaklar.txt'ye
+            # yazılır. Böyle bir depo/imaj dağıtılmamalıdır.
             [ "${PARDUSM_KAYNAK_ESNEK:-0}" = 1 ] || exit 1
             echo "$KAYNAK_AD $KAYNAK_SURUM ($KAYNAK)" >> "$PARDUSM_VERI/depo/eksik-kaynaklar.txt"
             echo "   UYARI: kaynak $KAYNAK_AD $KAYNAK_SURUM alınamadı; eksik-kaynaklar.txt'ye yazıldı (DAĞITILAMAZ)"
