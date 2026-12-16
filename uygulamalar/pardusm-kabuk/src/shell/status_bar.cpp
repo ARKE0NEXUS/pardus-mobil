@@ -6,6 +6,7 @@
 #include "common/theme.h"
 #include "core/layout_catalog.h"
 #include "core/text_util.h"
+#include "platform/bluetooth_manager.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -29,6 +30,9 @@ StatusBar::StatusBar(QWidget *parent) : QWidget(parent)
     connect(&poll_timer_, &QTimer::timeout, this, &StatusBar::refresh_all);
     poll_timer_.start();
     bind_notifications();
+    bt_ = new BluetoothManager(this);
+    connect(bt_, &BluetoothManager::adapter_changed, this, QOverload<>::of(&StatusBar::update));
+    connect(bt_, &BluetoothManager::devices_changed, this, QOverload<>::of(&StatusBar::update));
     refresh_all();
 }
 
@@ -259,6 +263,23 @@ void StatusBar::paintEvent(QPaintEvent *)
                 1, 1);
         }
     }
+    if (net_glyph || network_ == NetworkKind::Cellular)
+        right_x -= icon_sz + 6.0;
+
+    const int bt_level = bluetooth_level();
+    if (bt_level > 0) {
+        const double bt_sz = 16.0;
+        const QColor bt_col = bt_level == 2 ? shell::theme::TEXT_PRIMARY : QColor(237, 245, 247, 140);
+        shell::gfx::draw_glyph(painter, shell::layout::BLUETOOTH_GLYPH,
+                               QRectF(right_x - bt_sz, (h - bt_sz) / 2.0, bt_sz, bt_sz), bt_col, 2.0);
+    }
+}
+
+int StatusBar::bluetooth_level() const
+{
+    if (!bt_ || !bt_->has_adapter() || !bt_->powered())
+        return 0;
+    return bt_->devices().any_connected() ? 2 : 1;
 }
 
 bool StatusBar::event(QEvent *ev)

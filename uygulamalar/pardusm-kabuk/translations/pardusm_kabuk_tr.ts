@@ -307,6 +307,24 @@ Kilidi açtıktan sonra ~/.config/pardusm/emergency-info.conf dosyasına kan gru
         <source>Content hidden on lock screen</source>
         <translation>Kilit ekranında içerik gizli</translation>
     </message>
+    <message>
+        <source>Bluetooth devices ›</source>
+        <translation>Bluetooth cihazları ›</translation>
+    </message>
+    <message>
+        <source>Open Bluetooth devices</source>
+        <translation>Bluetooth cihazlarını aç</translation>
+    </message>
+    <message>
+        <source>Bluetooth devices (unlock first)</source>
+        <translation>Bluetooth cihazları (önce kilidi açın)</translation>
+    </message>
+    <message>
+        <source>Bluetooth
+unavailable</source>
+        <translation>Bluetooth
+kullanılamıyor</translation>
+    </message>
 </context>
 <context>
     <name>RecentCard</name>
@@ -384,6 +402,224 @@ Kilidi açtıktan sonra ~/.config/pardusm/emergency-info.conf dosyasına kan gru
     <message>
         <source>Go to home screen</source>
         <translation>Ana ekrana dön</translation>
+    </message>
+</context>
+<context>
+    <name>BluetoothPanel</name>
+    <message>
+        <source>Bluetooth settings</source>
+        <translation>Bluetooth ayarları</translation>
+    </message>
+    <message>
+        <source>‹ Back</source>
+        <translation>‹ Geri</translation>
+    </message>
+    <message>
+        <source>Back to quick settings</source>
+        <translation>Hızlı ayarlara dön</translation>
+    </message>
+    <message>
+        <source>Bluetooth</source>
+        <translation>Bluetooth</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <source>Turn Bluetooth on</source>
+        <translation>Bluetooth’u aç</translation>
+    </message>
+    <message>
+        <source>Turn Bluetooth off</source>
+        <translation>Bluetooth’u kapat</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Vazgeç</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Pair</source>
+        <translation>Eşleştir</translation>
+    </message>
+    <message>
+        <source>Accept pairing</source>
+        <translation>Eşleştirmeyi kabul et</translation>
+    </message>
+    <message>
+        <source>Reject pairing</source>
+        <translation>Eşleştirmeyi reddet</translation>
+    </message>
+    <message>
+        <source>Search for devices</source>
+        <translation>Cihaz ara</translation>
+    </message>
+    <message>
+        <source>Stop searching</source>
+        <translation>Aramayı durdur</translation>
+    </message>
+    <message>
+        <source>No Bluetooth adapter found. The service may be stopped or the firmware missing.</source>
+        <translation>Bluetooth donanımı bulunamadı. Hizmet durmuş ya da donanım yazılımı eksik olabilir.</translation>
+    </message>
+    <message>
+        <source>Bluetooth is off.</source>
+        <translation>Bluetooth kapalı.</translation>
+    </message>
+    <message>
+        <source>Searching for nearby devices…</source>
+        <translation>Yakındaki cihazlar aranıyor…</translation>
+    </message>
+    <message>
+        <source>Visible devices appear below. Tap Search to find new ones.</source>
+        <translation>Görünen cihazlar aşağıda. Yenilerini bulmak için Cihaz ara’ya dokunun.</translation>
+    </message>
+    <message>
+        <source>Bluetooth could not complete the request (%1)</source>
+        <translation>Bluetooth isteği tamamlayamadı (%1)</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Pair with %1? Check that the same code is shown on both devices.</source>
+        <translation>%1 ile eşleştirilsin mi? İki cihazda da aynı kodun göründüğünü denetleyin.</translation>
+    </message>
+    <message>
+        <source>%1 wants to pair with this phone.</source>
+        <translation>%1 bu telefonla eşleşmek istiyor.</translation>
+    </message>
+    <message>
+        <source>Type this code on %1, then press Enter.</source>
+        <translation>Bu kodu %1 üzerinde yazıp Enter’a basın.</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation>Ses</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Computer</source>
+        <translation>Bilgisayar</translation>
+    </message>
+    <message>
+        <source>Input device</source>
+        <translation>Giriş aygıtı</translation>
+    </message>
+    <message>
+        <source>Wearable</source>
+        <translation>Giyilebilir</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Cihaz</translation>
+    </message>
+    <message>
+        <source>Pairing was rejected</source>
+        <translation>Eşleştirme reddedildi</translation>
+    </message>
+    <message>
+        <source>Pairing was cancelled</source>
+        <translation>Eşleştirme iptal edildi</translation>
+    </message>
+    <message>
+        <source>Bluetooth is blocked (airplane mode)</source>
+        <translation>Bluetooth engelli (uçak kipi)</translation>
+    </message>
+    <message>
+        <source>The device did not respond</source>
+        <translation>Cihaz yanıt vermedi</translation>
+    </message>
+    <message>
+        <source>Another operation is in progress</source>
+        <translation>Başka bir işlem sürüyor</translation>
+    </message>
+    <message>
+        <source>Bluetooth is not ready yet</source>
+        <translation>Bluetooth henüz hazır değil</translation>
+    </message>
+    <message>
+        <source>Could not reach the device</source>
+        <translation>Cihaza ulaşılamadı</translation>
+    </message>
+    <message>
+        <source>Working…</source>
+        <translation>İşleniyor…</translation>
+    </message>
+    <message>
+        <source>Pairing…</source>
+        <translation>Eşleştiriliyor…</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Bağlı</translation>
+    </message>
+    <message>
+        <source>Paired</source>
+        <translation>Eşleştirildi</translation>
+    </message>
+    <message>
+        <source>Battery %1%</source>
+        <translation>Pil %%1</translation>
+    </message>
+    <message>
+        <source>Pair with %1</source>
+        <translation>%1 ile eşleştir</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Bağlantıyı kes</translation>
+    </message>
+    <message>
+        <source>Disconnect %1</source>
+        <translation>%1 bağlantısını kes</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Bağlan</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>%1 cihazına bağlan</translation>
+    </message>
+    <message>
+        <source>Forget %1</source>
+        <translation>%1 cihazını unut</translation>
+    </message>
+    <message>
+        <source>Paired devices</source>
+        <translation>Eşleştirilmiş cihazlar</translation>
+    </message>
+    <message>
+        <source>Available devices</source>
+        <translation>Kullanılabilir cihazlar</translation>
+    </message>
+    <message>
+        <source>Looking…</source>
+        <translation>Aranıyor…</translation>
+    </message>
+    <message>
+        <source>No new devices found</source>
+        <translation>Yeni cihaz bulunamadı</translation>
+    </message>
+</context>
+<context>
+    <name>BluetoothManager</name>
+    <message>
+        <source>Unknown device</source>
+        <translation>Bilinmeyen cihaz</translation>
     </message>
 </context>
 </TS>

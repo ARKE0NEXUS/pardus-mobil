@@ -1,5 +1,5 @@
-// Top status bar: clock, notification badge, DND indicator, network status, battery.
-// Queries NetworkManager, UPower, and notification state asynchronously over D-Bus.
+// Top status bar: clock, notification badge, DND indicator, Bluetooth, network status, battery.
+// Queries NetworkManager, UPower, BlueZ, and notification state asynchronously over D-Bus.
 #pragma once
 
 #include <QTimer>
@@ -7,6 +7,7 @@
 
 #include <vector>
 
+class BluetoothManager;
 class QDBusPendingCallWatcher;
 class QMouseEvent;
 
@@ -21,6 +22,8 @@ public:
     void set_layer_shell(bool enabled) { layer_shell_ = enabled; }
     int notification_count() const { return notification_count_; }
     bool do_not_disturb() const { return dnd_; }
+    // 0 = off or no adapter, 1 = on, 2 = a device is connected
+    int bluetooth_level() const;
 
 public Q_SLOTS:
     // Slot connected to D-Bus signal tr.org.pardus.mobil.Bildirim::DurumDegisti
@@ -48,6 +51,7 @@ private:
     void handle_battery_state(const QVariant &v);
     void log_ready_status();
 
+    BluetoothManager *bt_ = nullptr;
     QTimer poll_timer_;
     QString clock_text_;
     std::vector<QDBusPendingCallWatcher *> pending_calls_;

@@ -1,5 +1,6 @@
 // Zero-dependency unit tests for the Pardus Mobile shell core (standard C++17).
 // Runs both natively and inside minimal Debian chroot builds without Qt.
+#include "core/bluetooth_model.h"
 #include "core/brightness.h"
 #include "core/desktop_entry.h"
 #include "core/emergency_info.h"
@@ -783,6 +784,77 @@ SHELL_TEST(idle_manager_transitions_and_inhibitors)
     const auto locked = mgr.tick(55000);
     CHECK(locked.lock_screen && locked.blank_screen);
     CHECK(mgr.state() == IdleState::Locked);
+}
+
+SHELL_TEST(bluetooth_kind_address_and_names)
+{
+    using namespace shell::bt;
+    CHECK(kind_from_icon("audio-headset") == DeviceKind::Audio);
+    CHECK(kind_from_icon("audio-card") == DeviceKind::Audio);
+    CHECK(kind_from_icon("phone") == DeviceKind::Phone);
+    CHECK(kind_from_icon("input-keyboard") == DeviceKind::Input);
+    CHECK(kind_from_icon("computer") == DeviceKind::Computer);
+    CHECK(kind_from_icon("") == DeviceKind::Other);
+
+    CHECK(is_valid_address("AA:BB:cc:00:11:9F"));
+    CHECK(!is_valid_address("AA:BB:CC:00:11"));
+    CHECK(!is_valid_address("AA-BB-CC-00-11-22"));
+    CHECK(!is_valid_address("GG:BB:CC:00:11:22"));
+
+    Device d;
+    d.address = "AA:BB:CC:00:11:22";
+    d.name = "  Kulaklık  ";
+    CHECK_EQ(display_name(d), std::string("Kulaklık"));
+    d.name = "AA-BB-CC-00-11-22";
+    CHECK_EQ(display_name(d), d.address);
+    CHECK(!should_list(d));
+    d.paired = true;
+    CHECK(should_list(d));
+    d.paired = false;
+    d.name = "";
+    CHECK_EQ(display_name(d), d.address);
+    CHECK(!should_list(d));
+}
+
+SHELL_TEST(bluetooth_device_list_ordering)
+{
+    using namespace shell::bt;
+    DeviceList list;
+    const Device beacon{"/org/bluez/hci0/dev_01", "00:00:00:00:00:01", "", "", false, false, false, -40, -1};
+    const Device far{"/org/bluez/hci0/dev_02", "00:00:00:00:00:02", "Hoparlör", "audio-card", false, false, false, -90, -1};
+    const Device near{"/org/bluez/hci0/dev_03", "00:00:00:00:00:03", "Zil", "audio-card", false, false, false, -50, -1};
+    const Device car{"/org/bluez/hci0/dev_04", "00:00:00:00:00:04", "Araba", "", true, false, true, 0, -1};
+    Device live{"/org/bluez/hci0/dev_05", "00:00:00:00:00:05", "Kulaklık", "audio-headset", true, true, true, 0, 80};
+    CHECK(list.upsert(beacon));
+    CHECK(list.upsert(far));
+    CHECK(list.upsert(near));
+    CHECK(list.upsert(car));
+    CHECK(list.upsert(live));
+    CHECK_EQ(list.size(), std::size_t(5));
+
+    const auto avail = list.available();
+    CHECK_EQ(avail.size(), std::size_t(2));
+    if (avail.size() == 2) {
+        CHECK_EQ(avail[0].name, std::string("Zil"));
+        CHECK_EQ(avail[1].name, std::string("Hoparlör"));
+    }
+
+    const auto known = list.paired();
+    CHECK_EQ(known.size(), std::size_t(2));
+    if (!known.empty())
+        CHECK_EQ(known[0].name, std::string("Kulaklık"));
+    CHECK(list.any_connected());
+
+    live.connected = false;
+    CHECK(!list.upsert(live));
+    CHECK(!list.any_connected());
+    const auto after = list.paired();
+    CHECK_EQ(after.front().name, std::string("Araba"));
+
+    CHECK(list.remove(live.path));
+    CHECK(!list.remove(live.path));
+    CHECK(list.find(live.path) == nullptr);
+    CHECK(list.find(far.path) != nullptr);
 }
 
 }  // namespace

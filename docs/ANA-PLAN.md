@@ -1,6 +1,6 @@
 # Pardus Mobil ana planı
 
-**Madde sayısı (2026-12-16): 619 etkin ana madde (36 yapıldı, 42 doğrulanıyor, 541 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.20` tasarımlarıyla toplam ≈ 1.050 etkin iş kalemi.
+**Madde sayısı (2026-12-16): 619 etkin ana madde (36 yapıldı, 43 doğrulanıyor, 540 yapılacak) · 57 kapsam dışı/arşiv (Halium, karar `H1.04`).** Ana hat SoC aileleri alt madde şablonları, ekran envanteri `SY` ve `DR5.1`–`DR5.20` tasarımlarıyla toplam ≈ 1.050 etkin iş kalemi.
 
 Sürüm: 2026-12-16. Bu belge projenin bütün iş kollarını tek yerde toplar: neyi, hangi
 sırayla, hangi ölçütle yapacağımızı. Yöneticiler ve karar vericiler için stratejik özet ve
@@ -187,7 +187,7 @@ doğrulanır. Madde başına ölçüt: sürücü yükleniyor · `dtbs_check` tem
 - [ ] MS1.03 Mobil veri: doğrulanmış Türk operatör APN/MMS veritabanı (Turkcell, Vodafone, Türk Telekom; `E9.03`), dolaşım uyarısı, ölçülü bağlantı işaretlemesi, veri sayacı ve otomatik sınır.
 - [ ] MS1.04 VoLTE/IMS: ana hat Qualcomm/ModemManager VoLTE/IMS desteği takibi, cihaz ve Türk operatörlerine göre doğrulama; 2G/3G kapatılırken sesli arama için kritik (`A3.05`, `DR5.13`).
 - [ ] MS1.05 Wi-Fi: bağlanma, gizli ağ, kurumsal (`eduroam` / EAP-TLS / PEAP; MEB/üniversiteler), WPA3-SAE, sıcak nokta (paylaşım, QR katılma).
-- [ ] MS1.06 Bluetooth: eşleştirme, kulaklık/hoparlör (PipeWire, pil düzeyi bildirimi), dosya gönderme (OBEX), araç kiti (HFP/PBAP/MAP), BLE cihazlar.
+- [~] MS1.06 (kabuk `0.8.0`: BlueZ D-Bus istemcisi, `DisplayYesNo` eşleştirme ajanı (kilitliyken ret), eşleştir/bağlan/kes/unut, pil düzeyi; sahte BlueZ (`dbusmock`) ile uçtan uca sınandı; kalan: PIN/parola girişi, OBEX, HFP/PBAP/MAP, gerçek cihazda ses) Bluetooth: eşleştirme, kulaklık/hoparlör (PipeWire, pil düzeyi bildirimi), dosya gönderme (OBEX), araç kiti (HFP/PBAP/MAP), BLE cihazlar.
 - [ ] MS1.07 Kamera servisi: fotoğraf/video boru hattı (`libcamera` + `SoftISP` → PipeWire), QR/barkod okuma (Wi-Fi, e-Devlet, TOTP, bağlantılar), kilit ekranından hızlı açılış (`GL1.03`, `E21`).
 - [ ] MS1.08 Konum servisi: `geoclue` + Flatpak/portal izinleri (kesin/yaklaşık konum seçeneği, tek seferlik izin `G1.09`); konum kullanımında durum çubuğu göstergesi (`E5.01`).
 - [ ] MS1.09 Bildirim servisi (`K2.01`, `DR5.4`): kanallar, gruplama, rahatsız etme çizelgesi, odaklanma kipleri (`K2.17`), uygulama başına izin ve 24 saatlik bildirim geçmişi (`K2.16`).
@@ -444,7 +444,7 @@ Ayrıntı: `docs/KABUK-TASARIM.md`. Kabuk süreçlerinin hiçbiri `libQt6Qml`/`l
 - [~] K2.01 (`0dc33b6`, CI `49772287874` ve `49773691546` yeşil: kabuk 0.6.0 `--bildirim` sunucusu ve çekirdek testleri; kalan: satır içi yanıt, kanallar, kalıcı 24 saat geçmiş) Bildirim sunucusu (`org.freedesktop.Notifications` 1.2, ayrı `--bildirim` süreci; `DR5.4`): bildirim kartları, gruplama,
   eylemler, satır içi yanıt, kilit ekranında gizlilik seçeneği, rahatsız etme kipi.
 - [~] K2.02 (`0dc33b6`, CI `49772287874` ve `49773691546` yeşil: panel tetiklemeli çekmece ilk sürüm; kalan: yaylı kaydırma ve yana atma fiziği) Bildirim çekmecesi yüzeyi ve fiziği: üst kenardan yaylı aşağı açılma, hızlı ayarlar ızgarası, yana kaydırarak kapatma, uzun basınca bildirim ayarı (`GL2.04` panel tetiklemesiyle).
-- [~] K2.03 (`0dc33b6`, CI `49772287874` ve `49773691546` yeşil: temel hızlı ayar ızgarası; kalan: canlı NM/BlueZ/PipeWire/VPN alt sayfaları ve ses çıkışı seçici) Hızlı ayarlar (`DR5.5`): Wi-Fi, mobil veri, Bluetooth, uçak kipi, el feneri, döndürme kilidi,
+- [~] K2.03 (`0dc33b6`, CI `49772287874` ve `49773691546` yeşil: temel hızlı ayar ızgarası; `0.8.0`: Bluetooth döşemesi BlueZ'den gerçek durumu okuyor + Bluetooth cihazları alt sayfası; kalan: canlı NM/PipeWire/VPN alt sayfaları ve ses çıkışı seçici) Hızlı ayarlar (`DR5.5`): Wi-Fi, mobil veri, Bluetooth, uçak kipi, el feneri, döndürme kilidi,
   karanlık tema, gece ışığı, rahatsız etme/odaklanma, konum, sıcak nokta, VPN, parlaklık sürgüsü, ses sürgüsü ve ses çıkışı seçici (`SY4.19`).
 - [ ] K2.04 Gelen arama ekranı (kilitliyken de, ayrı yüksek öncelikli yüzey): `gnome-calls` / ModemManager ile; yanıtlama/reddetme/mesajla reddetme, yakınlık sensörü ekran kapatma (`SY3.06`).
 - [~] K2.05 (`0.7.0`: `emergency_info` veri modeli + `emergency_panel` acil arama/tıbbi kart arayüzü eklendi; CI/QEMU doğrulaması bekleniyor) Kilitliyken acil arama (112) tuş takımı ve tıbbi bilgi kartı (kan grubu, alerji, acil kişiler; `SY3.05`).
@@ -985,7 +985,7 @@ her biri `DR1` tamamlanma tanımına göre (QEMU ekran görüntüsü + Türkçe/
 - [~] SY4.04 Durum çubuğu (saat, ağ, pil; CI 49605173048 "hazır"; `GL2`).
 - [~] SY4.05 Gezinme çubuğu (hareket kararı QEMU'da henüz doğrulanamadı: `GL3.04`).
 - [~] SY4.06 Bildirim çekmecesi ve bildirim kartları (`K2.01`–`K2.02`; 0.6.0'da eklendi, tam QEMU ekran doğrulaması sürüyor).
-- [~] SY4.07 Hızlı ayarlar ızgarası ve ayrıntı açılır sayfaları (Wi-Fi listesi, Bluetooth aygıtları, VPN, odaklanma) (`K2.03`; ilk sürüm 0.6.0'da eklendi).
+- [~] SY4.07 Hızlı ayarlar ızgarası ve ayrıntı açılır sayfaları (Wi-Fi listesi, Bluetooth aygıtları, VPN, odaklanma) (`K2.03`; ilk sürüm 0.6.0'da eklendi; Bluetooth aygıtları sayfası 0.8.0'da).
 - [~] SY4.08 Son uygulamalar (`K3.01`; `--son` eklendi, `screencopy` ve QEMU doğrulaması sürüyor).
 - [ ] SY4.09 Güç menüsü (uzun basma: kapat, yeniden başlat, kilitle, kurtarma, acil SOS; `E18.01`–`E18.02`).
 - [ ] SY4.10 Ses (akış başına) ve parlaklık göstergesi (`K2.12`).

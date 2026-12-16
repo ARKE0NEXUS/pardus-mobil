@@ -3,7 +3,7 @@
 #   cmake g++ qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev libpam0g-dev
 # Qt-free core library + unit tests only: cmake -DSHELL_CORE_ONLY=ON
 cmake_minimum_required(VERSION 3.25)
-project(pardusm-kabuk VERSION 0.7.0 LANGUAGES C CXX)
+project(pardusm-kabuk VERSION 0.8.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,7 +40,8 @@ add_library(shell_core STATIC
     src/core/lock_state.cpp
     src/core/emergency_info.cpp
     src/core/brightness.cpp
-    src/core/idle_manager.cpp)
+    src/core/idle_manager.cpp
+    src/core/bluetooth_model.cpp)
 target_include_directories(shell_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 enable_testing()
@@ -96,6 +97,7 @@ if(NOT SHELL_CORE_ONLY)
         src/platform/pam_auth.cpp
         src/platform/power_key.cpp
         src/platform/system_controls.cpp
+        src/platform/bluetooth_manager.cpp
         src/shell/app_icon_button.cpp
         src/shell/home_screen.cpp
         src/shell/status_bar.cpp
@@ -104,6 +106,7 @@ if(NOT SHELL_CORE_ONLY)
         src/shell/lock_screen.cpp
         src/shell/notification_popup.cpp
         src/shell/quick_settings_drawer.cpp
+        src/shell/bluetooth_panel.cpp
         src/shell/notification_manager.cpp
         src/shell/recent_apps_view.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-client-protocol.h

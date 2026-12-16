@@ -1,8 +1,10 @@
 // Headless (QT_QPA_PLATFORM=offscreen) unit tests for Qt 6 Widgets shell surfaces (GL6.02).
 // Exercises NotificationManager, QuickSettingsDrawer, StatusBar, NavBar, HomeScreen,
-// RecentAppsView, LockScreen, EmergencyPanel, and TsTranslator XML i18n catalog.
+// RecentAppsView, LockScreen, EmergencyPanel, BluetoothPanel, and TsTranslator XML i18n catalog.
 #include "common/translator.h"
 #include "platform/toplevel_tracker.h"
+#include "platform/bluetooth_manager.h"
+#include "shell/bluetooth_panel.h"
 #include "shell/home_screen.h"
 #include "shell/lock_screen.h"
 #include "shell/nav_bar.h"
@@ -13,6 +15,7 @@
 #include "shell/status_bar.h"
 
 #include <QApplication>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QPixmap>
 #include <QPushButton>
@@ -185,6 +188,42 @@ void test_lock_screen_emergency_panel()
     CHECK(!lock.is_emergency_active());
 }
 
+void test_bluetooth_page()
+{
+    // No BlueZ on the test bus: the page must explain why and keep every control labelled.
+    QuickSettingsDrawer drawer;
+    drawer.resize(390, 720);
+    drawer.show();
+    CHECK(drawer.bluetooth() != nullptr);
+    CHECK(!drawer.bluetooth_page_visible());
+    drawer.show_bluetooth_page();
+    CHECK(drawer.bluetooth_page_visible());
+    auto *panel = drawer.findChild<BluetoothPanel *>();
+    CHECK(panel != nullptr);
+    if (panel) {
+        CHECK(!panel->status_text().isEmpty());
+        CHECK(!panel->prompt_visible());
+        for (const QPushButton *btn : panel->findChildren<QPushButton *>())
+            CHECK(!btn->accessibleName().isEmpty());
+    }
+    CHECK(!drawer.grab().isNull());
+
+    QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(&drawer, &esc);
+    CHECK(!drawer.bluetooth_page_visible());
+
+    drawer.show_bluetooth_page();
+    drawer.set_locked(true);
+    CHECK(!drawer.bluetooth_page_visible());
+    CHECK(drawer.bluetooth()->locked());
+    drawer.show_bluetooth_page();
+    CHECK(!drawer.bluetooth_page_visible());
+    drawer.set_locked(false);
+    drawer.show_bluetooth_page();
+    drawer.hide();
+    CHECK(!drawer.bluetooth_page_visible());
+}
+
 void test_turkish_ts_translator()
 {
     shell::i18n::TsTranslator translator;
@@ -193,6 +232,7 @@ void test_turkish_ts_translator()
     CHECK(translator.translate("HomeScreen", "Search applications") == QStringLiteral("Uygulama ara"));
     CHECK(translator.translate("LockScreen", "Incorrect PIN") == QStringLiteral("Yanlış PIN"));
     CHECK(translator.translate("EmergencyPanel", "Call 112 Emergency") == QStringLiteral("112 Acil Arama"));
+    CHECK(translator.translate("BluetoothPanel", "Search for devices") == QStringLiteral("Cihaz ara"));
 }
 
 }  // namespace
@@ -210,6 +250,7 @@ int main(int argc, char **argv)
     };
     const Scenario scenarios[] = {
         {"notifications_and_drawer", test_notifications_and_drawer},
+        {"bluetooth_page", test_bluetooth_page},
         {"status_panel_and_nav_bar", test_status_panel_and_nav_bar},
         {"home_screen_adaptive_layout", test_home_screen_adaptive_layout},
         {"recent_apps_view", test_recent_apps_view},

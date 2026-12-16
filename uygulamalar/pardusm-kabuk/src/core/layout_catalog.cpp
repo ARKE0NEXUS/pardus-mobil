@@ -83,7 +83,8 @@ std::vector<std::string> all_glyphs()
         out.emplace_back(app.svg_path);
     out.emplace_back(SEARCH_GLYPH);
     out.emplace_back(CLEAR_GLYPH);
-    for (const char *g : {WIFI_GLYPH, WIRED_GLYPH, NO_NET_GLYPH, CHARGING_GLYPH, LOCK_GLYPH, BACKSPACE_GLYPH, CONFIRM_GLYPH})
+    for (const char *g : {WIFI_GLYPH, WIRED_GLYPH, NO_NET_GLYPH, CHARGING_GLYPH, LOCK_GLYPH, BACKSPACE_GLYPH, CONFIRM_GLYPH,
+                          BLUETOOTH_GLYPH})
         out.emplace_back(g);
     return out;
 }

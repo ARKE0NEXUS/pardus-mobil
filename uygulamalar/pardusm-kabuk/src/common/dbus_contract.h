@@ -11,11 +11,12 @@
 //   --notifications| org.freedesktop.Notifications    | Notify(), CloseNotification()
 //                  | tr.org.pardus.mobil.Bildirim     | CekmeceAc/Kapat/Degistir(), DurumDegisti
 //   --recents      | tr.org.pardus.mobil.Son          | Ac(), Kapat(), Degistir(), AcikSayisi()
-//   --panel        | (client)                         | Bildirim + NetworkManager + UPower
+//   --panel        | (client)                         | Bildirim + NetworkManager + UPower + BlueZ
 //   --nav          | (client)                         | Kabuk + Son + wlr-foreign-toplevel
 //
 // System D-Bus services: org.freedesktop.login1, org.freedesktop.NetworkManager,
-// org.freedesktop.UPower.
+// org.freedesktop.UPower, org.bluez (Adapter1/Device1/Battery1 + Agent1 exported by
+// --notifications at /tr/org/pardus/mobil/BluetoothAgent).
 #pragma once
 
 #include <QDBusConnection>

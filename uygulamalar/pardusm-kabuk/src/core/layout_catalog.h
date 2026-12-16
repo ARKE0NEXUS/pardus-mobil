@@ -35,6 +35,7 @@ constexpr const char *CHARGING_GLYPH = "M13 3L6 13h5l-1 8 7-10h-5z";
 constexpr const char *LOCK_GLYPH = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3";
 constexpr const char *BACKSPACE_GLYPH = "M9 6h11v12H9l-6-6zM12 9.5l5 5M17 9.5l-5 5";
 constexpr const char *CONFIRM_GLYPH = "M5 12.5l4.5 4.5L19 7.5";
+constexpr const char *BLUETOOTH_GLYPH = "M7 7l10 10-5 5V2l5 5L7 17";
 
 // Returns every built-in glyph path (used by validation unit tests).
 std::vector<std::string> all_glyphs();

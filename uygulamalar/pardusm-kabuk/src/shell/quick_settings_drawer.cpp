@@ -1,7 +1,9 @@
 #include "shell/quick_settings_drawer.h"
 
 #include "common/theme.h"
+#include "platform/bluetooth_manager.h"
 #include "platform/system_controls.h"
+#include "shell/bluetooth_panel.h"
 
 #include <QFrame>
 #include <QGridLayout>
@@ -13,10 +15,11 @@
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 
 QuickSettingsDrawer::QuickSettingsDrawer(QWidget *parent)
-    : QWidget(parent), controls_(new SystemControls(this))
+    : QWidget(parent), controls_(new SystemControls(this)), bt_(new BluetoothManager(this))
 {
     setWindowTitle(tr("Pardus Mobile quick settings and notifications"));
     setAccessibleName(tr("Quick settings and notification drawer"));
@@ -27,13 +30,19 @@ QuickSettingsDrawer::QuickSettingsDrawer(QWidget *parent)
     outer->setContentsMargins(16, 40, 16, 28);
     outer->addStretch(1);
 
-    auto *column = new QWidget(this);
-    column->setMaximumWidth(560);
-    column->setMinimumWidth(320);
+    stack_ = new QStackedWidget(this);
+    stack_->setMaximumWidth(560);
+    stack_->setMinimumWidth(320);
+    auto *column = new QWidget(stack_);
+    main_page_ = column;
     auto *root = new QVBoxLayout(column);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(14);
-    outer->addWidget(column, 10);
+    stack_->addWidget(column);
+    bt_panel_ = new BluetoothPanel(bt_, stack_);
+    stack_->addWidget(bt_panel_);
+    stack_->setCurrentWidget(main_page_);
+    outer->addWidget(stack_, 10);
     outer->addStretch(1);
 
     auto *top_row = new QHBoxLayout;
@@ -64,6 +73,22 @@ QuickSettingsDrawer::QuickSettingsDrawer(QWidget *parent)
     tile_grid->addWidget(theme_btn_, 1, 1);
     tile_grid->addWidget(torch_btn_, 1, 2);
     root->addLayout(tile_grid);
+
+    bt_more_btn_ = new QPushButton(tr("Bluetooth devices ›"), column);
+    bt_more_btn_->setAccessibleName(tr("Open Bluetooth devices"));
+    bt_more_btn_->setMinimumHeight(40);
+    bt_more_btn_->setStyleSheet(shell::theme::secondary_button_style(14));
+    connect(bt_more_btn_, &QPushButton::clicked, this, &QuickSettingsDrawer::show_bluetooth_page);
+    root->addWidget(bt_more_btn_);
+
+    connect(bt_panel_, &BluetoothPanel::back_requested, this, &QuickSettingsDrawer::show_main_page);
+    connect(bt_panel_, &BluetoothPanel::attention_requested, this, [this] {
+        show_bluetooth_page();
+        Q_EMIT attention_requested();
+    });
+    connect(bt_, &BluetoothManager::adapter_changed, this, &QuickSettingsDrawer::update_bluetooth_tile);
+    connect(bt_, &BluetoothManager::devices_changed, this, &QuickSettingsDrawer::update_bluetooth_tile);
+    bt_->enable_agent();
 
     connect(wifi_btn_, &QPushButton::clicked, this, &QuickSettingsDrawer::toggle_wifi);
     connect(bt_btn_, &QPushButton::clicked, this, &QuickSettingsDrawer::toggle_bluetooth);
@@ -140,6 +165,7 @@ QuickSettingsDrawer::QuickSettingsDrawer(QWidget *parent)
     scroll_area_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll_area_->setAutoFillBackground(false);
     scroll_area_->viewport()->setAutoFillBackground(false);
+    scroll_area_->setStyleSheet(QStringLiteral("QScrollArea { background: transparent; } QScrollArea > QWidget > QWidget { background: transparent; }"));
 
     list_container_ = new QWidget(scroll_area_);
     list_container_->setAutoFillBackground(false);
@@ -150,7 +176,7 @@ QuickSettingsDrawer::QuickSettingsDrawer(QWidget *parent)
     root->addWidget(scroll_area_, 1);
 
     style_tile(wifi_btn_, wifi_on_);
-    style_tile(bt_btn_, bt_on_);
+    update_bluetooth_tile();
     style_tile(airplane_btn_, airplane_on_);
     style_tile(dnd_btn_, dnd_on_);
     style_tile(theme_btn_, dark_theme_);
@@ -175,8 +201,13 @@ void QuickSettingsDrawer::set_locked(bool locked)
 {
     locked_ = locked;
     const bool unlocked = !locked_;
+    bt_->set_locked(locked_);
+    if (locked_)
+        show_main_page();
     wifi_btn_->setEnabled(unlocked);
     bt_btn_->setEnabled(unlocked);
+    bt_more_btn_->setEnabled(unlocked);
+    bt_more_btn_->setAccessibleName(unlocked ? tr("Open Bluetooth devices") : tr("Bluetooth devices (unlock first)"));
     airplane_btn_->setEnabled(unlocked);
     wifi_btn_->setAccessibleName(unlocked ? tr("Toggle Wi-Fi") : tr("Wi-Fi (unlock first)"));
     bt_btn_->setAccessibleName(unlocked ? tr("Toggle Bluetooth") : tr("Bluetooth (unlock first)"));
@@ -185,7 +216,46 @@ void QuickSettingsDrawer::set_locked(bool locked)
 
 bool QuickSettingsDrawer::sensitive_controls_enabled() const
 {
-    return wifi_btn_->isEnabled() && bt_btn_->isEnabled() && airplane_btn_->isEnabled();
+    return wifi_btn_->isEnabled() && bt_btn_->isEnabled() && bt_more_btn_->isEnabled()
+           && airplane_btn_->isEnabled();
+}
+
+void QuickSettingsDrawer::show_bluetooth_page()
+{
+    if (locked_)
+        return;
+    stack_->setCurrentWidget(bt_panel_);
+}
+
+void QuickSettingsDrawer::show_main_page()
+{
+    stack_->setCurrentWidget(main_page_);
+}
+
+bool QuickSettingsDrawer::bluetooth_page_visible() const
+{
+    return stack_->currentWidget() == bt_panel_;
+}
+
+void QuickSettingsDrawer::update_bluetooth_tile()
+{
+    const bool on = bt_->powered();
+    QString label = tr("Bluetooth");
+    if (!bt_->has_adapter()) {
+        label = tr("Bluetooth\nunavailable");
+    } else if (on) {
+        for (const auto &d : bt_->devices().paired()) {
+            if (d.connected) {
+                QString name = QString::fromStdString(shell::bt::display_name(d));
+                if (name.size() > 12)
+                    name = name.left(11) + QStringLiteral("…");
+                label += QStringLiteral("\n") + name;
+                break;
+            }
+        }
+    }
+    bt_btn_->setText(label);
+    style_tile(bt_btn_, on);
 }
 
 void QuickSettingsDrawer::refresh_system_states()
@@ -210,9 +280,11 @@ void QuickSettingsDrawer::toggle_bluetooth()
 {
     if (locked_)
         return;
-    bt_on_ = !bt_on_;
-    style_tile(bt_btn_, bt_on_);
-    controls_->set_bluetooth(bt_on_);
+    if (!bt_->has_adapter()) {
+        show_bluetooth_page();  // explains why there is nothing to switch on
+        return;
+    }
+    bt_->set_powered(!bt_->powered());  // tile follows the adapter's real state
 }
 
 void QuickSettingsDrawer::toggle_airplane()
@@ -222,6 +294,8 @@ void QuickSettingsDrawer::toggle_airplane()
     airplane_on_ = !airplane_on_;
     style_tile(airplane_btn_, airplane_on_);
     controls_->set_airplane_mode(airplane_on_);
+    if (airplane_on_)
+        bt_->set_powered(false);  // nmcli radio covers Wi-Fi/WWAN only
 }
 
 void QuickSettingsDrawer::toggle_theme()
@@ -323,8 +397,19 @@ void QuickSettingsDrawer::paintEvent(QPaintEvent *)
 void QuickSettingsDrawer::keyPressEvent(QKeyEvent *ev)
 {
     if (ev->key() == Qt::Key_Escape) {
-        Q_EMIT close_requested();
+        if (bluetooth_page_visible())
+            show_main_page();
+        else
+            Q_EMIT close_requested();
         return;
     }
     QWidget::keyPressEvent(ev);
+}
+
+void QuickSettingsDrawer::hideEvent(QHideEvent *ev)
+{
+    // A pending pairing prompt keeps the Bluetooth page; otherwise reopen on the grid.
+    if (!bt_panel_->prompt_visible())
+        show_main_page();
+    QWidget::hideEvent(ev);
 }

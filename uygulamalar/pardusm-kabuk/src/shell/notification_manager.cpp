@@ -135,6 +135,10 @@ NotificationManager::NotificationManager(bool register_dbus, QObject *parent)
         close_drawer();
     });
     connect(drawer_.get(), &QuickSettingsDrawer::dnd_toggled, this, &NotificationManager::set_do_not_disturb);
+    connect(drawer_.get(), &QuickSettingsDrawer::attention_requested, this, [this] {
+        if (!drawer_->isVisible() && !locked_)
+            open_drawer();
+    });
 
     drawer_->update_notifications(box_.all(), box_.do_not_disturb());
 

@@ -9,11 +9,14 @@
 #include <cstdint>
 #include <vector>
 
+class BluetoothManager;
+class BluetoothPanel;
 class QKeyEvent;
 class QLabel;
 class QPushButton;
 class QScrollArea;
 class QSlider;
+class QStackedWidget;
 class QVBoxLayout;
 class SystemControls;
 
@@ -29,6 +32,10 @@ public:
     bool is_locked() const { return locked_; }
     bool sensitive_controls_enabled() const;
     void refresh_system_states();
+    void show_bluetooth_page();
+    void show_main_page();
+    bool bluetooth_page_visible() const;
+    BluetoothManager *bluetooth() const { return bt_; }
 
 Q_SIGNALS:
     void close_requested();
@@ -36,10 +43,13 @@ Q_SIGNALS:
     void clear_all_requested();
     void action_invoked(std::uint32_t id, const QString &action_key);
     void dnd_toggled(bool enabled);
+    // A Bluetooth pairing request needs an answer: the manager should open the drawer.
+    void attention_requested();
 
 protected:
     void paintEvent(QPaintEvent *) override;
     void keyPressEvent(QKeyEvent *ev) override;
+    void hideEvent(QHideEvent *ev) override;
 
 private:
     QPushButton *create_tile(const QString &label, const QString &accessible_name, QWidget *parent);
@@ -49,8 +59,14 @@ private:
     void toggle_airplane();
     void toggle_theme();
     void toggle_flashlight();
+    void update_bluetooth_tile();
 
     SystemControls *controls_ = nullptr;
+    BluetoothManager *bt_ = nullptr;
+    QStackedWidget *stack_ = nullptr;
+    QWidget *main_page_ = nullptr;
+    BluetoothPanel *bt_panel_ = nullptr;
+    QPushButton *bt_more_btn_ = nullptr;
     QPushButton *wifi_btn_ = nullptr;
     QPushButton *bt_btn_ = nullptr;
     QPushButton *airplane_btn_ = nullptr;
@@ -66,7 +82,6 @@ private:
     QScrollArea *scroll_area_ = nullptr;
 
     bool wifi_on_ = true;
-    bool bt_on_ = false;
     bool airplane_on_ = false;
     bool dnd_on_ = false;
     bool dark_theme_ = true;

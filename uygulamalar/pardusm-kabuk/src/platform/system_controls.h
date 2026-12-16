@@ -1,5 +1,5 @@
 // Asynchronous bridge to NetworkManager, systemd-logind, PipeWire (wpctl),
-// Bluetooth, gsettings, and sysfs backlight/torch hardware controls (K2.03, K2.08, K2.12).
+// gsettings, and sysfs backlight/torch hardware controls (K2.03, K2.08, K2.12).
 #pragma once
 
 #include <QObject>
@@ -24,7 +24,6 @@ public:
     void refresh_states();
 
     void set_wifi(bool enabled);
-    void set_bluetooth(bool enabled);
     void set_airplane_mode(bool enabled);
     void set_dark_theme(bool enabled);
     void set_flashlight(bool enabled);

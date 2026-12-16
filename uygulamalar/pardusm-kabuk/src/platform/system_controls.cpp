@@ -142,12 +142,6 @@ void SystemControls::set_wifi(bool enabled)
     sys_bus.asyncCall(msg);
 }
 
-void SystemControls::set_bluetooth(bool enabled)
-{
-    QProcess::startDetached(QStringLiteral("bluetoothctl"),
-                            {QStringLiteral("power"), enabled ? QStringLiteral("on") : QStringLiteral("off")});
-}
-
 void SystemControls::set_airplane_mode(bool enabled)
 {
     QProcess::startDetached(QStringLiteral("nmcli"),
