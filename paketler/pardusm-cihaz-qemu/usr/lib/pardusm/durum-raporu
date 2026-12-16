@@ -1,51 +1,59 @@
 #!/bin/sh
-# Açılış durumunu tek satır olarak konsola ve /run/pardusm/durum'a yazar.
-# scripts/qemu-test.sh okur. Biçim: PARDUSM-DURUM anahtar=değer ... PARDUSM-DURUM-SON
+# Prints single-line QEMU boot telemetry to serial console and /run/pardusm/durum.
+# Format consumed by scripts/qemu-test.sh: PARDUSM-STATUS key=value ... PARDUSM-STATUS-END
 export LC_ALL=C
 
-OTURUM_SERVIS=phosh.service
+SESSION_UNIT=phosh.service
 if systemctl is-enabled -q pardusm-kabuk.service 2>/dev/null; then
-    OTURUM_SERVIS=pardusm-kabuk.service
+    SESSION_UNIT=pardusm-kabuk.service
 fi
 
-i=0
-while [ $i -lt 180 ]; do
-    [ "$(systemctl is-active "$OTURUM_SERVIS")" = "active" ] && break
-    sleep 1; i=$((i + 1))
+elapsed=0
+while [ $elapsed -lt 180 ]; do
+    [ "$(systemctl is-active "$SESSION_UNIT")" = "active" ] && break
+    sleep 1
+    elapsed=$((elapsed + 1))
 done
 
-phosh=$(systemctl is-active "$OTURUM_SERVIS")
+shell_state=$(systemctl is-active "$SESSION_UNIT")
 
-hosgeldin=yok
+welcome_state=none
 if [ -x /usr/bin/pardusm-hosgeldin ]; then
-    j=0
-    while [ $j -lt 240 ]; do
-        if pgrep -f /usr/bin/pardusm-hosgeldin >/dev/null; then hosgeldin=calisiyor; break; fi
-        sleep 1; j=$((j + 1))
+    wait_sec=0
+    while [ $wait_sec -lt 240 ]; do
+        if pgrep -f /usr/bin/pardusm-hosgeldin >/dev/null; then
+            welcome_state=running
+            break
+        fi
+        sleep 1
+        wait_sec=$((wait_sec + 1))
     done
-    [ "$hosgeldin" = "yok" ] && hosgeldin=acilmadi
+    [ "$welcome_state" = "none" ] && welcome_state=not-started
     if journalctl -b --no-pager 2>/dev/null | grep -A3 'pardusm-hosgeldin' | grep -qE 'panicked at|core-dump|SIGSEGV|SIGABRT'; then
-        hosgeldin=hata
+        welcome_state=error
     fi
 fi
-kullanici=$(systemctl show -p User --value "$OTURUM_SERVIS")
-dil=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"'\''' | tail -n1)
-phosh_dil=$(tr '\0' '\n' < /proc/"$(systemctl show -p MainPID --value "$OTURUM_SERVIS")"/environ 2>/dev/null | sed -n 's/^LANG=//p' | head -n1)
-genislet=$( [ -f /var/lib/pardusm/genisletildi ] && echo evet || echo hayir )
-basarisiz=$(systemctl list-units --state=failed --no-legend --plain | awk '{print $1}' | paste -sd, -)
-ag=$(nmcli -t -f STATE general 2>/dev/null || echo yok)
-duvar=yok
+
+session_user=$(systemctl show -p User --value "$SESSION_UNIT")
+locale_lang=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"'\''' | tail -n1)
+shell_lang=$(tr '\0' '\n' < /proc/"$(systemctl show -p MainPID --value "$SESSION_UNIT")"/environ 2>/dev/null | sed -n 's/^LANG=//p' | head -n1)
+expanded=$([ -f /var/lib/pardusm/genisletildi ] && echo yes || echo no)
+failed_units=$(systemctl list-units --state=failed --no-legend --plain | awk '{print $1}' | paste -sd, -)
+network_state=$(nmcli -t -f STATE general 2>/dev/null || echo none)
+
+firewall_state=none
 if dpkg-query -W -f='${Status}' pardusm-guvenlik 2>/dev/null | grep -q "ok installed"; then
-    duvar=$(systemctl is-active pardusm-guvenlik-duvari.service 2>/dev/null)
+    firewall_state=$(systemctl is-active pardusm-guvenlik-duvari.service 2>/dev/null)
 fi
-nft list table inet pardusm >/dev/null 2>&1 && duvar_tablo=var || duvar_tablo=yok
-parola=$( [ -e /run/pardusm/varsayilan-parola ] && echo varsayilan || echo degisti )
-surum=$(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo yok)
+nft list table inet pardusm >/dev/null 2>&1 && firewall_table=present || firewall_table=missing
+password_state=$([ -e /run/pardusm/varsayilan-parola ] && echo default || echo changed)
+base_version=$(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo missing)
 
-SATIR="PARDUSM-DURUM kabuk=$OTURUM_SERVIS phosh=$phosh kullanici=$kullanici dil=${dil:-yok} phosh_dil=${phosh_dil:-yok} genislet=$genislet hosgeldin=$hosgeldin ag=$ag pardusm_temel=$surum duvar=${duvar:-yok} duvar_tablo=$duvar_tablo parola=$parola basarisiz=${basarisiz:-yok} sure=${i}sn PARDUSM-DURUM-SON"
+LINE="PARDUSM-STATUS session=$SESSION_UNIT shell=$shell_state user=$session_user locale=${locale_lang:-none} shell_locale=${shell_lang:-none} expanded=$expanded welcome=$welcome_state network=$network_state pardusm_base=$base_version firewall=${firewall_state:-none} firewall_table=$firewall_table password=$password_state failed=${failed_units:-none} boot_sec=${elapsed}s PARDUSM-STATUS-END"
+
 mkdir -p /run/pardusm 2>/dev/null || true
-printf '%s\n' "$SATIR" > /run/pardusm/durum 2>/dev/null || true
+printf '%s\n' "$LINE" > /run/pardusm/durum 2>/dev/null || true
 
-# agetty başlangıç kaçış dizileriyle seri konsolda çakışmaması için kısa bekle + yeni satır
+# Brief pause avoids colliding with agetty escape sequences on serial TTY
 sleep 2
-printf '\n%s\n' "$SATIR"
+printf '\n%s\n' "$LINE"

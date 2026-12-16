@@ -44,12 +44,13 @@ jobs:
       - uses: actions/checkout@v5
       - name: Araçlar
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mmdebstrap gpgv curl ca-certificates dpkg-dev file
       - name: Pardus 25 chroot'unda derle ve paketle (uygulamalar/*)
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
-          sudo -E bash scripts/uygulama-chroot-derle.sh uygulama
+          sudo -E bash scripts/build-apps-chroot.sh uygulama
           sudo chown -R "$(id -un):" uygulama
           for d in uygulama/*.deb; do dpkg-deb -I "$d" | sed -n '/Package:/,/Depends:/p'; dpkg-deb -c "$d" | awk '{print "   "$6}'; done
       - uses: actions/upload-artifact@v7
@@ -77,6 +78,7 @@ jobs:
           path: uygulama
       - name: Araçlar
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           if [ "$PARDUSM_MIMARI" = amd64 ]; then
             QEMU_PKT="qemu-system-x86 ovmf mtools fdisk"
@@ -92,21 +94,21 @@ jobs:
       - name: Geçici depo ve paketler
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
-          bash scripts/depo-hazirla.sh
+          bash scripts/init-repo.sh
           CIHAZ="${{ inputs.cihaz }}"
           case "$CIHAZ" in
-            sdm845) bash scripts/dis-paket-al.sh ;;
+            sdm845) bash scripts/fetch-external-pkgs.sh ;;
           esac
-          bash scripts/paket-derle.sh
-          bash scripts/uygulama-depoya-ekle.sh uygulama/*.deb
+          bash scripts/build-packages.sh
+          bash scripts/add-apps-to-repo.sh uygulama/*.deb
       - name: İmajı derle
-        run: sudo -E env PARDUSM_GEREKEN_GB=6 PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} PARDUSM_KABUK=${{ inputs.kabuk && 1 || 0 }} PARDUSM_CEKIRDEK="${{ inputs.cekirdek }}" bash build.sh "${{ inputs.cihaz }}"
+        run: sudo -E env PARDUSM_REQUIRED_GB=6 PARDUSM_ENCRYPTED=${{ inputs.sifreli && 1 || 0 }} PARDUSM_SHELL=${{ inputs.kabuk && 1 || 0 }} PARDUSM_KERNEL="${{ inputs.cekirdek }}" bash build.sh "${{ inputs.cihaz }}"
       - name: QEMU testi, ekran görüntüleri, Türkçe denetimi
         if: inputs.cihaz == 'qemu' || inputs.cihaz == 'qemu-amd64'
-        run: sudo -E env PARDUSM_CIHAZ="${{ inputs.cihaz }}" bash scripts/derleme-sonrasi.sh
+        run: sudo -E env PARDUSM_DEVICE="${{ inputs.cihaz }}" bash scripts/post-build.sh
       - name: UEFI (OVMF + systemd-boot + GPT) testi ve Türkçe denetimi
         if: inputs.cihaz == 'amd64-uefi'
-        run: sudo -E env PARDUSM_SIFRELI=${{ inputs.sifreli && 1 || 0 }} bash scripts/qemu-uefi-test.sh
+        run: sudo -E env PARDUSM_ENCRYPTED=${{ inputs.sifreli && 1 || 0 }} bash scripts/qemu-uefi-test.sh
       - name: Tanıtım videosu
         if: always() && (inputs.cihaz == 'qemu' || inputs.cihaz == 'qemu-amd64') && inputs.video
         run: |
@@ -120,7 +122,7 @@ jobs:
           mkdir -p video
           ffmpeg -y -loglevel error -i tanitim/cikti/pardusm-tanitim-4k.mp4 -vf scale=1920:-2 \
             -c:v libx264 -preset slow -crf 20 -c:a copy -movflags +faststart video/pardusm-tanitim-1080p.mp4
-          python3 tanitim/video.py --dikey --muzik tanitim/cikti/pardusm-tanitim-4k.wav --cikti tanitim/cikti/pardusm-tanitim-dikey-ham.mp4
+          python3 tanitim/video.py --vertical --music tanitim/cikti/pardusm-tanitim-4k.wav --output tanitim/cikti/pardusm-tanitim-dikey-ham.mp4
           ffmpeg -y -loglevel error -i tanitim/cikti/pardusm-tanitim-dikey-ham.mp4 \
             -c:v libx264 -preset slow -crf 20 -c:a copy -movflags +faststart video/pardusm-tanitim-dikey.mp4
           ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of compact video/pardusm-tanitim-dikey.mp4
@@ -140,7 +142,7 @@ jobs:
         run: |
           mkdir -p sonuc
           C=/srv/pardusm/cikti/${{ inputs.cihaz }}
-          sudo cp "$C"/SHA256SUMS "$C"/kaynak-paketler.txt "$C"/*.log sonuc/ 2>/dev/null || true
+          sudo cp "$C"/SHA256SUMS "$C"/source-packages.txt "$C"/kaynak-paketler.txt "$C"/*.log sonuc/ 2>/dev/null || true
           cp tanitim/ekranlar/*.png sonuc/ 2>/dev/null || true
           sudo cp "$C"/ekran-ara/*.png sonuc/ 2>/dev/null || true
           mkdir -p video4k && cp tanitim/cikti/pardusm-tanitim-4k.mp4 video4k/ 2>/dev/null || true

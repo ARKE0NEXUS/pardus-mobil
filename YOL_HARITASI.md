@@ -18,8 +18,8 @@ Kendi paketlerimiz için ayrı bir apt deposu; Pardus deposunun ÜSTÜNE eklenir
 - [x] `depo/` : reprepro ile imzalı apt deposu (`yirmibes-mobil` dalı), yerel
 - [x] `pardusm-ayarlar`: dil, Pardus teması, ilk açılışta disk genişletme
 - [x] `pardusm-temel` / `pardusm-uygulamalar` üst paketleri
-- [x] Bağımlılık denetimi (`paket-derle.sh --kontrol`)
-- [x] Dış paket alma: imza + parmak izi + SHA256 doğrulamalı (`dis-paket-al.sh`)
+- [x] Bağımlılık denetimi (`scripts/build-packages.sh --check`)
+- [x] Dış paket alma: imza + parmak izi + SHA256 doğrulamalı (`scripts/fetch-external-pkgs.sh`)
 - [x] `build.sh` imajı Pardus Mobil deposuyla birlikte derler
 - [ ] Depoyu yayınlama (GitHub Pages / kendi sunucu - karar verilecek)
 
@@ -37,13 +37,13 @@ Kendi paketlerimiz için ayrı bir apt deposu; Pardus deposunun ÜSTÜNE eklenir
 Pardus Mobil yalnızca **ana hat (mainline) Linux çekirdeği ve özgür sürücüler** yolundan
 ilerler (karar `H1.04`, 2026-12-15). Tek bir SoC çekirdeği + aygıt ağacı (`.dtb`) bütün bir
 cihaz ailesini çalıştırır; kapalı Android sürücü köprüleri (Halium) kapsam dışı bırakılmıştır.
-- [~] `cihaz.yaml` şeması ve üretici (`CK1.03`–`CK1.04`, `cc4ff84`, CI `49772287874` yeşil: JSON Schema v1, `cihaz-uret.py`, altın dosya testleri `CK1.13` `[x]`); kalan: `udev`/`hwdb`/UCM2 üretimi ve `dtbs_check` doğrulaması (`CK1.18`)
-- [~] Çoklu SoC ana hat çekirdek matrisi (`A3.02`, `faef732`: aile parametreli derleyici + seçilebilir `PARDUSM_CEKIRDEK`), `U-Boot`/`lk2nd` açık önyükleyici (`A3.03`)
+- [~] `cihaz.yaml` şeması ve üretici (`CK1.03`–`CK1.04`, `cc4ff84`, CI `49772287874` yeşil: JSON Schema v1, `scripts/device_gen.py`, altın dosya testleri `CK1.13` `[x]`); kalan: `udev`/`hwdb`/UCM2 üretimi ve `dtbs_check` doğrulaması (`CK1.18`)
+- [~] Çoklu SoC ana hat çekirdek matrisi (`A3.02`, `faef732`: aile parametreli derleyici + seçilebilir `PARDUSM_KERNEL`), `U-Boot`/`lk2nd` açık önyükleyici (`A3.03`)
 - [ ] Ana hat kamera (`libcamera` SoftISP + GPU debayering: `A3.04`) ve `qcom-venus`/`iris` video
 - [ ] Yeni ana hat aileleri: Fairphone 4/5 (`sm7225`/`qcm6490`), `sm8250` (Poco F3, Xiaomi Pad 5),
       `sm7125` (`miatoll` ana hat portu), `msm8953`, PinePhone Pro / Librem 5
-- [~] `x86_64` (`amd64`) desteği: hızlı KVM öykünücüsü (`qemu-amd64`, CI `49773691546` yeşil; `qemu-gelistir.sh` + `docs/X86-GELISTIRME.md`) ve tablet/dizüstü/akıllı tahta
-      için önyüklenebilir GPT + `systemd-boot` UEFI disk imajı (`amd64-uefi`, `growpart`, `qemu-uefi-test.sh`; `5fbacb5` `PARTN` düzeltmesi doğrulamada)
+- [~] `x86_64` (`amd64`) desteği: hızlı KVM öykünücüsü (`qemu-amd64`, CI `49773691546` yeşil; `scripts/qemu-dev.sh` + `docs/X86-GELISTIRME.md`) ve tablet/dizüstü/akıllı tahta
+      için önyüklenebilir GPT + `systemd-boot` UEFI disk imajı (`amd64-uefi`, `growpart`, `scripts/qemu-uefi-test.sh`; `5fbacb5` `PARTN` düzeltmesi doğrulamada)
 - [x] Arşivlenen Halium iskeletinin depodan temizlenmesi (`A3.10`, `8ed9e28`, CI `49772287874` yeşil; `pardusm-temel` 0.1.3 saf PipeWire; ön çalışma arşivi: `docs/KADEME4-HALIUM.md`)
 - [x] Desteklenen cihaz listesi ve test süreci (`docs/CIHAZLAR.md`)
 
@@ -51,13 +51,12 @@ cihaz ailesini çalıştırır; kapalı Android sürücü köprüleri (Halium) k
 - [x] `pardusm-hosgeldin`: ilk giriş tanıtım/ilk ayarlar (GTK4 + libadwaita)
 - [x] GNOME Yazılım + PackageKit (güncellemeler arayüzden)
 - [x] `pardusm-usb-ag`: USB üzerinden ağ (ekransız hata ayıklama)
-- [x] Testler: `tests/hepsi.sh` (bootimg, paketler, shellcheck, python söz dizimi)
+- [x] Testler: `tests/run-all.sh` (bootimg, cihaz, paketler, Flatpak, A/B sağlık kapısı, i18n `.ts`/`.po`, shellcheck, python söz dizimi)
 - [x] Tanıtım videosu üretici: `tanitim/video.py` (4K, gerçek QEMU ekranlarıyla)
-- [x] İlk Rust uygulaması: `uygulamalar/pardusm-merkez` (Pardus Mobil Merkezi; Rust + GTK4 +
-      libadwaita). CI yerel arm64 sunucuda derleyip .deb üretir; pardusm-uygulamalar 0.2.1 çeker
+- [x] İlk Rust uygulaması: `uygulamalar/pardusm-merkez` (`0.5.0`, modüler `src/{i18n,system,pages/*}` + `po/tr.po`, `SY5.18` güvenlik durumu kartı; Rust + GTK4 + libadwaita). CI yerel arm64 sunucuda derleyip .deb üretir; `pardusm-uygulamalar` çeker
 - [x] Pardus Mobil Merkezi QEMU'da açılıyor ve PIN/disk yardımcısı sınanıyor (CI 49587855075, 04 ekranı)
 - [x] arm64 paketi Pardus'un Rust paketleriyle chroot içinde internetsiz derleniyor
-      (`scripts/uygulama-chroot-derle.sh`: rustc 1.85.1, gtk4 0.9.6, libadwaita 0.7.2)
+      (`scripts/build-apps-chroot.sh`: rustc 1.85.1, gtk4 0.9.6, libadwaita 0.7.2)
 
 ## Özgün kabuk (C++ + Qt Widgets, QML yok; Phosh'un yerine)
 Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit ekranı, durum
@@ -66,23 +65,23 @@ Tasarım: `docs/KABUK-TASARIM.md`. Compositor ile kabuk ayrı süreçler; kilit 
       + layer-shell-qt 6.3; compositor C++ + wlroots 0.18 (hepsi Pardus'ta). İlk deneme Rust +
       GTK4 idi (0.1.0, d3d1f1e); 2026-12-15'te C++/Qt Widgets'a geçildi
 - [x] Tasarım belgesi: süreçler, protokoller, `pardusm-hareket-v1` özel protokolü, geçiş planı
-- [~] `uygulamalar/pardusm-kabuk` 0.6.0 (CI'da Debian 13'te -Werror + clang-tidy + ASan/UBSan + 4 libFuzzer hedefi + offscreen arayüz testleri, Pardus 25
+- [~] `uygulamalar/pardusm-kabuk` 0.7.0 (modüler `src/{common,core,platform,shell}`, `.ts` çeviri kataloğu + `TsTranslator`; CI'da Debian 13'te `-Werror` + `clang-tidy` + ASan/UBSan + 4 `libFuzzer` hedefi + offscreen arayüz testleri, Pardus 25
       arm64/amd64 paketi internetsiz): ana ekran (Türkçe arama, kinetik ızgara, yaylı giriş ve açılış
       geçişi, Pardus Mobil vektör simgeleri, süperelips kutular, kendi `.desktop` okuyucumuz);
       gezinme çubuğu (alt kenardan fırlatma = ana ekran, sürükle = son uygulamalar, yana = uygulama değiştir);
-      kilit ekranı (PIN/PAM, kalıcı bekleme `kilit_durumu.cpp`, kilitliyken gizlilik/hızlı ayar sınırı `d839c1b`);
-      durum çubuğu (saat, ağ, pil, çekmece tetikleme); bildirim sunucusu ve hızlı ayar çekmecesi (`--bildirim`, `0dc33b6`);
-      son uygulamalar ekranı (`--son`, `d1f3642`); telefon / tablet / akıllı tahta uyarlanır düzeni
+      kilit ekranı (PIN/PAM, kalıcı bekleme `lock_state.cpp`, acil arama/tıbbi kart `K2.05`/`SY3.05`, kilitliyken gizlilik/hızlı ayar sınırı);
+      durum çubuğu (saat, ağ, pil, çekmece tetikleme); bildirim sunucusu ve hızlı ayar çekmecesi (`--bildirim`, parlaklık eğrisi `K2.08` + PipeWire ses `K2.12`);
+      boşta karartma/kilitleme durum makinesi (`K2.07`); son uygulamalar ekranı (`--son`); telefon / tablet / akıllı tahta uyarlanır düzeni
 - [x] Telefonda: Phosh ızgarasında "Pardus Mobil kabuğu" ↔ kabukta "Phosh'a dön" (polkit:
       yalnızca iki servis); İmaj iş akışında `kabuk` seçeneği (açılışta kabuk, Phosh yedekte)
-- [~] QEMU'da tam sınama (`qemu-amd64` CI `49773691546` yeşil; `arm64` CI `49630606052` kilit, ana ekran, uygulama açma ve tahta geçti; yeni 0.6.0 `--son`, kalıcı PIN ve fuzzing CI doğrulaması sürüyor)
-- [~] G1 kalan: bildirim/hızlı ayar ilk sürümü eklendi (`0dc33b6`); satır içi yanıt, canlı NM/BlueZ/PipeWire alt sayfaları, boşta karartma, gelen arama ve kilitliyken acil arama/tıbbi kart (`K2.04`–`K2.07`)
+- [~] QEMU'da tam sınama (`qemu-amd64` CI `49773691546` yeşil; `arm64` CI `49630606052` kilit, ana ekran, uygulama açma ve tahta geçti; yeni 0.7.0 İngilizce kod tabanı, `--son`, `K2.05`/`K2.07`/`K2.08`/`K2.12` ve CI doğrulaması sürüyor)
+- [~] G1 kalan: bildirim/hızlı ayar (`0dc33b6`), acil arama + tıbbi kart (`K2.05`), boşta karartma (`K2.07`), parlaklık eğrisi (`K2.08`), ses denetimi (`K2.12`) yazıldı ve CI/QEMU doğrulamasında; kalan: satır içi yanıt, canlı NM/BlueZ/PipeWire alt sayfaları ve gelen arama (`K2.04`)
 - [~] G2 kalan: son uygulamalar ekranı (`--son`, `d1f3642`) eklendi; `screencopy` canlı kart önizlemesi ve kenar geri/PiP (`K3.07`)
 - [ ] G3: kendi compositor'ümüz (C++ + wlroots) + `pardusm-hareket-v1`; 1:1 hareketler
 - [ ] G4: OnePlus 6'da deneme; ölçütler sağlanınca varsayılan kabuk
 
 ## Kendi sdm845 çekirdeğimiz (deneysel)
-- [x] Kaynaktan derleme hattı: `scripts/cekirdek-derle.sh`, Çekirdek iş akışı. Mobian'ın
+- [x] Kaynaktan derleme hattı: `scripts/build-kernel.sh`, Çekirdek iş akışı. Mobian'ın
       sdm845-mainline yamalı kaynak paketi (imza + SHA256 doğrulamalı), telefonda çalışan
       yapılandırma + `config/cekirdek/sdm845.ek` (MGLRU, PSI, BBR), Pardus 25 araç zinciri
 - [x] İlk derleme (CI 49606637932): 6.12.117-pardusm-sdm845, 539 sn, OnePlus 6 aygıt ağacı pakette
@@ -105,7 +104,7 @@ Kritik yol: **M1, OnePlus 6'da ilk açılış** (gerçek cihaz, proje sahibi).
 - [x] Temel uygulamalar: Saat/Alarm, Takvim, Harita, Kamera, Fotoğraf, PDF, Video, Müzik,
       Ses Kaydedici, Terminal, Türkçe yazım denetimi (pardusm-uygulamalar 0.2.0)
 - [x] Kaynak kodu GitHub'da (ARKE0NEXUS/pardus-mobil); GitHub Actions denetimi
-- [x] GPL: dış paketlerin kaynak paketleri depoya alınıyor, imajlar `kaynak-paketler.txt`
+- [x] GPL: dış paketlerin kaynak paketleri depoya alınıyor, imajlar `source-packages.txt`
       taşıyor (`docs/KAYNAK-KODU.md`); paketlerde copyright ve changelog
 - [ ] apt deposunu yayımlama (yer seçilecek)
 - [x] Güvenlik duvarı (nftables) ve otomatik güvenlik güncellemeleri (`pardusm-guvenlik`)

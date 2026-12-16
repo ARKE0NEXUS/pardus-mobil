@@ -1,4 +1,4 @@
 #!/bin/sh
-# initramfs yenilenince EFI sistem bölümündeki initrd.img dosyasını yenile.
+# Refresh initrd.img on the UEFI ESP when initramfs is rebuilt.
 set -e
 PARDUSM_KVER="$1" exec /usr/sbin/pardusm-uefi-guncelle

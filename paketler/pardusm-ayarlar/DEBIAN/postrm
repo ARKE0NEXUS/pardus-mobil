@@ -5,8 +5,8 @@ if [ "$1" = "remove" ] && [ -d /run/systemd/system ]; then
     systemctl --system daemon-reload >/dev/null || true
 fi
 if [ "$1" = "purge" ] && [ -x /usr/bin/deb-systemd-helper ]; then
-    for birim in pardusm-genislet.service pardusm-parola-denetle.service pardusm-parola-denetle.path; do
-        deb-systemd-helper purge "$birim" >/dev/null || true
+    for unit in pardusm-genislet.service pardusm-parola-denetle.service pardusm-parola-denetle.path; do
+        deb-systemd-helper purge "$unit" >/dev/null || true
     done
     rm -f /run/pardusm/varsayilan-parola
 fi

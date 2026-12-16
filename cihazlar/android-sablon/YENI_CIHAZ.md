@@ -19,7 +19,7 @@ ailenin tüm telefonlarında çalışır; her telefon için sadece ayrı bir `bo
 1. **Çekirdeği depoya alın.** `config/dis-paketler.conf` dosyasına satır ekleyin,
    kaynağın genel anahtarını `depo/dis-anahtarlar/<kaynak>.gpg` olarak koyun:
    ```bash
-   ./scripts/dis-paket-al.sh
+   ./scripts/fetch-external-pkgs.sh
    ```
 2. **Cihaz paketini yazın:** `paketler/pardusm-cihaz-sdm845/` klasörünü
    `paketler/pardusm-cihaz-<soc>/` olarak kopyalayın ve değiştirin:
@@ -33,8 +33,8 @@ ailenin tüm telefonlarında çalışır; her telefon için sadece ayrı bir `bo
      değeridir; telefonda `/proc/device-tree/compatible` ile görülür.
 3. **Paketleri derleyin:**
    ```bash
-   ./scripts/paket-derle.sh --kontrol   # bağımlılıkları denetle
-   ./scripts/paket-derle.sh
+   ./scripts/build-packages.sh --check   # bağımlılıkları denetle
+   ./scripts/build-packages.sh
    ```
 4. **Cihaz tanımı:** bu klasörü `cihazlar/<soc>/` olarak kopyalayıp
    `cihaz.conf` içini doldurun, ardından:

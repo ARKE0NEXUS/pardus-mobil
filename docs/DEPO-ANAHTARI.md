@@ -7,24 +7,24 @@ saldırgan telefonlara zararlı paket gönderebilir.
 
 ## Bugünkü durum
 
-- Anahtar `./scripts/depo-hazirla.sh` ile **parolasız, süresiz ed25519**
+- Anahtar `./scripts/init-repo.sh` ile **parolasız, süresiz ed25519**
   olarak üretilir ve `/srv/pardusm/gpg` altında durur. Bu yalnızca yerel
   geliştirme için uygundur.
 - Açık anahtar telefonlara iki yolla gider: imaj derlenirken
   `/usr/share/keyrings/pardusm-depo.gpg` dosyasına yazılır ve
   `pardusm-archive-keyring` paketiyle (pardusm-temel bunu çeker).
-  Anahtar git deposunda tutulmaz. `paket-derle.sh` paketi derlerken
+  Anahtar git deposunda tutulmaz. `build-packages.sh` paketi derlerken
   yerel depodaki açık anahtarı koyar.
 
 ## Yedekleme
 
 ```sh
-./scripts/anahtar-yedekle.sh yedekle /media/usb/pardusm-depo-anahtari.gpg
+./scripts/backup-key.sh backup /media/usb/pardusm-depo-anahtari.gpg
 ```
 
 Yedek AES256 ve parolayla şifrelenir. Parmak izini ve yedeğin yerini
 ayrıca kâğıda yazın. Geri yükleme:
-`./scripts/anahtar-yedekle.sh geri-yukle <dosya>`.
+`./scripts/backup-key.sh restore <dosya>`.
 
 ## Herkese açık dağıtımdan önce yapılacaklar
 

@@ -1,10 +1,9 @@
-# Pardus Mobil kabuğu (deneysel): phoc compositor + pardusm-kabuk ana ekranı.
-# Varsayılan olarak etkin değildir; Phosh ile çakışır (aynı anda yalnızca biri).
-# Denemek için:  sudo systemctl start pardusm-kabuk.service
-# Phosh'a dönmek: sudo systemctl start phosh.service
-# Yapı phosh.service'e benzer: tty7 üzerinde, PAM ile tam kullanıcı oturumu.
+# Pardus Mobile shell session (experimental): phoc compositor + pardusm-kabuk clients.
+# Disabled by default; conflicts with phosh.service on tty7.
+# Switch to shell: sudo systemctl start pardusm-kabuk.service
+# Return to Phosh: sudo systemctl start phosh.service
 [Unit]
-Description=Pardus Mobil kabuğu (deneysel)
+Description=Pardus Mobile shell (experimental)
 Documentation=https://github.com/ARKE0NEXUS/pardus-mobil/blob/ana/docs/KABUK-TASARIM.md
 Requires=systemd-user-sessions.service
 After=systemd-user-sessions.service dbus.socket phosh.service pardusm-parola-denetle.service
@@ -12,7 +11,6 @@ Wants=dbus.socket
 Conflicts=phosh.service
 Before=graphical.target
 ConditionPathExists=/dev/tty0
-# Ana ekran çökerse yeniden başlar; sürekli çöküyorsa durur
 StartLimitIntervalSec=60
 StartLimitBurst=5
 
@@ -21,7 +19,7 @@ Type=simple
 EnvironmentFile=-/etc/default/locale
 Environment=XDG_SESSION_TYPE=wayland
 ExecStart=/usr/libexec/pardusm-kabuk-oturum
-# Kullanıcı imajda drop-in ile ayarlanır (hooks/ozellestir.sh)
+# User override drop-in is configured during image build (hooks/customize.sh)
 User=1000
 WorkingDirectory=~
 PAMName=login
@@ -33,10 +31,10 @@ StandardInput=tty-fail
 StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty7
-UtmpMode=user
+UtmpMode=use
 Restart=always
 RestartSec=2
-# Oturum güvenliği (unix_chkpwd/pkexec/sudo kırılmadan)
+# Session hardening compatible with unix_chkpwd / pkexec / sudo
 ProtectClock=yes
 ProtectHostname=yes
 ProtectKernelLogs=yes

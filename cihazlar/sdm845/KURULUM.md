@@ -22,7 +22,7 @@ Desteklenen modeller (Mobian'ın test ettiği sdm845 ailesi):
    - OnePlus: Geliştirici seçeneklerinde "OEM kilit açma"yı etkinleştirin, sonra
      fastboot kipinde `fastboot oem unlock`.
    - Xiaomi: Xiaomi'nin resmî kilit açma aracı (Mi Unlock) gerekir; bekleme süresi olabilir.
-3. Bilgisayarda `fastboot` kurulu olmalı (WSL'de `scripts/hazirla.sh` kurar;
+3. Bilgisayarda `fastboot` kurulu olmalı (WSL'de `scripts/setup-host.sh` kurar;
    Windows'ta Android SDK Platform-Tools).
 
 ## 2. Fastboot kipine girme
@@ -36,8 +36,8 @@ Desteklenen modeller (Mobian'ın test ettiği sdm845 ailesi):
 Önerilen yol: model, kilit ve SHA256 denetimleriyle
 
 ```bash
-./scripts/telefona-yaz.sh --deneme   # önce yalnızca göster
-./scripts/telefona-yaz.sh            # model adını yazarak onaylayın
+./scripts/flash-phone.sh --dry-run   # önce yalnızca göster
+./scripts/flash-phone.sh             # model adını yazarak onaylayın
 ```
 
 Elle yazmak için komutlar aşağıdadır.
@@ -65,8 +65,11 @@ fastboot reboot
 - Kullanıcı: `pardus`, PIN/parola: `147147`
 - İlk açılışta kök dosya sistemi `userdata` bölümünün tamamına genişler ve
   firmware Android bölümlerinden çıkarılır; ilk açılış uzun sürebilir.
-- Çekirdek güncellemeleri `apt upgrade` ile gelir; `pardusm-bootimg` boot
-  bölümünü kendiliğinden yeniler (eskisinin yedeği: `/var/lib/pardusm/boot-yedek.img`).
+- Çekirdek güncellemeleri `apt upgrade` ile gelir; `pardusm-bootimg` A/B cihazlarda
+  yeni `boot.img`'ı yedek (etkin olmayan) yuvaya yazar (`_a` ↔ `_b`) ve `qbootctl` ile
+  sonraki açılışa seçer, tek yuvalı cihazlarda `boot` bölümünü yeniler (eskisinin yedeği:
+  `/var/lib/pardusm/boot-yedek.img`). A/B cihazlarda sistem sağlıklı açılınca
+  `pardusm-acilis-onayla.service` yeni yuvayı kalıcı onaylar.
 
 ## Bilinen kısıtlar (Mobian'ın sdm845 notlarından)
 

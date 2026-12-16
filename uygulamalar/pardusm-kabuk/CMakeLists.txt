@@ -1,9 +1,9 @@
-# Pardus Mobil kabuğu: ana ekran (C++17 + Qt 6 Widgets + layer-shell-qt; QML YOK).
-# Pardus 25 deposundaki paketlerle internetsiz derlenir (scripts/uygulama-chroot-derle.sh):
-#   cmake g++ qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev
-# Yalnızca Qt'siz çekirdek ve testleri: cmake -DKABUK_YALNIZ_CEKIRDEK=ON
+# Pardus Mobile shell (C++17 + Qt 6 Widgets + layer-shell-qt; NO QML).
+# Builds offline inside Debian/Pardus chroot using:
+#   cmake g++ qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev libpam0g-dev
+# Qt-free core library + unit tests only: cmake -DSHELL_CORE_ONLY=ON
 cmake_minimum_required(VERSION 3.25)
-project(pardusm-kabuk VERSION 0.6.0 LANGUAGES C CXX)
+project(pardusm-kabuk VERSION 0.7.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,103 +11,118 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
+
 add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -fstack-protector-strong -fstack-clash-protection)
 add_link_options(-Wl,-z,relro,-z,now -Wl,-z,noexecstack)
 
-option(KABUK_YALNIZ_CEKIRDEK "Yalnızca Qt'siz çekirdek kütüphane ve birim testleri" OFF)
-option(KABUK_SANITIZER "AddressSanitizer + UndefinedBehaviorSanitizer ile derle (GL6.05)" OFF)
-option(KABUK_FUZZ "Clang libFuzzer hedeflerini derle (Q1.06)" OFF)
+option(SHELL_CORE_ONLY "Build Qt-free core library and unit/fuzz-smoke tests only" OFF)
+option(SHELL_SANITIZER "Enable AddressSanitizer + UndefinedBehaviorSanitizer (GL6.05)" OFF)
+option(SHELL_FUZZ "Build Clang libFuzzer fuzz targets (Q1.06)" OFF)
 
-if(KABUK_SANITIZER)
+if(SHELL_SANITIZER)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
-# Çekirdek: hareket ve yay mantığı, Türkçe metin, .desktop okuyucu, bildirim politikası. Yalnızca standart C++.
-add_library(kabuk_cekirdek STATIC
-    src/cekirdek/yay.cpp
-    src/cekirdek/hareket.cpp
-    src/cekirdek/metin.cpp
-    src/cekirdek/duzen.cpp
-    src/cekirdek/masaustu.cpp
-    src/cekirdek/yol.cpp
-    src/cekirdek/pencere_listesi.cpp
-    src/cekirdek/bildirim.cpp
-    src/cekirdek/son_uygulamalar.cpp
-    src/cekirdek/kilit_durumu.cpp)
-target_include_directories(kabuk_cekirdek PUBLIC src/cekirdek)
+# Core logic: spring physics, gestures, UTF-8/Turkish text, XDG desktop entries,
+# SVG paths, layout catalog, window list, notification box, recents, lock backoff,
+# emergency info, brightness curve, and idle state machine (pure C++17, zero Qt).
+add_library(shell_core STATIC
+    src/core/spring.cpp
+    src/core/gesture.cpp
+    src/core/text_util.cpp
+    src/core/layout_catalog.cpp
+    src/core/desktop_entry.cpp
+    src/core/svg_path.cpp
+    src/core/window_list.cpp
+    src/core/notification_store.cpp
+    src/core/recent_apps_model.cpp
+    src/core/lock_state.cpp
+    src/core/emergency_info.cpp
+    src/core/brightness.cpp
+    src/core/idle_manager.cpp)
+target_include_directories(shell_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 enable_testing()
-add_executable(cekirdek-test tests/cekirdek_test.cpp)
-target_link_libraries(cekirdek-test PRIVATE kabuk_cekirdek)
-add_test(NAME cekirdek COMMAND cekirdek-test)
+add_executable(core-tests tests/core_tests.cpp)
+target_link_libraries(core-tests PRIVATE shell_core)
+add_test(NAME core COMMAND core-tests)
 
-add_executable(fuzz-duman tests/fuzz/fuzz_duman.cpp)
-target_link_libraries(fuzz-duman PRIVATE kabuk_cekirdek)
-add_test(NAME fuzz-duman COMMAND fuzz-duman)
+add_executable(fuzz-smoke tests/fuzz/fuzz_smoke.cpp)
+target_link_libraries(fuzz-smoke PRIVATE shell_core)
+add_test(NAME fuzz-smoke COMMAND fuzz-smoke)
 
-if(KABUK_FUZZ)
-    foreach(hedef masaustu yol metin bildirim)
-        add_executable(fuzz-${hedef} tests/fuzz/fuzz_${hedef}.cpp)
-        target_link_libraries(fuzz-${hedef} PRIVATE kabuk_cekirdek)
-        target_compile_options(fuzz-${hedef} PRIVATE -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
-        target_link_options(fuzz-${hedef} PRIVATE -fsanitize=fuzzer,address,undefined)
+if(SHELL_FUZZ)
+    foreach(target desktop svg_path text notifications)
+        add_executable(fuzz-${target} tests/fuzz/fuzz_${target}.cpp)
+        target_link_libraries(fuzz-${target} PRIVATE shell_core)
+        target_compile_options(fuzz-${target} PRIVATE -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
+        target_link_options(fuzz-${target} PRIVATE -fsanitize=fuzzer,address,undefined)
     endforeach()
 endif()
 
-if(NOT KABUK_YALNIZ_CEKIRDEK)
+if(NOT SHELL_CORE_ONLY)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets DBus)
     find_package(Threads REQUIRED)
-    # Kilit ekranı parola doğrulaması (libpam0g-dev)
-    find_path(PAM_BASLIK security/pam_appl.h REQUIRED)
-    find_library(PAM_KUTUPHANE pam REQUIRED)
+    find_path(PAM_INCLUDE_DIR security/pam_appl.h REQUIRED)
+    find_library(PAM_LIBRARY pam REQUIRED)
     find_package(LayerShellQt 6 REQUIRED)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
     set(CMAKE_AUTOMOC ON)
+    set(CMAKE_AUTORCC ON)
 
-    # Wayland protokolleri: istemci kodu wayland-scanner ile üretilir (protokoller/)
+    # Wayland protocol stubs generated by wayland-scanner (protocols/)
     find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
-    set(PROTOKOL wlr-foreign-toplevel-management-unstable-v1)
-    set(PROTOKOL_XML ${CMAKE_CURRENT_SOURCE_DIR}/protokoller/${PROTOKOL}.xml)
+    set(TOPLEVEL_PROTO wlr-foreign-toplevel-management-unstable-v1)
+    set(TOPLEVEL_PROTO_XML ${CMAKE_CURRENT_SOURCE_DIR}/protocols/${TOPLEVEL_PROTO}.xml)
     add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c
-        COMMAND ${WAYLAND_SCANNER} client-header ${PROTOKOL_XML} ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h
-        COMMAND ${WAYLAND_SCANNER} private-code ${PROTOKOL_XML} ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c
-        DEPENDS ${PROTOKOL_XML}
-        COMMENT "wayland-scanner: ${PROTOKOL}")
-    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c PROPERTIES COMPILE_OPTIONS "-w")
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-client-protocol.h
+               ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-protocol.c
+        COMMAND ${WAYLAND_SCANNER} client-header ${TOPLEVEL_PROTO_XML}
+                ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-client-protocol.h
+        COMMAND ${WAYLAND_SCANNER} private-code ${TOPLEVEL_PROTO_XML}
+                ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-protocol.c
+        DEPENDS ${TOPLEVEL_PROTO_XML}
+        COMMENT "wayland-scanner: ${TOPLEVEL_PROTO}")
+    set_source_files_properties(
+        ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-protocol.c PROPERTIES COMPILE_OPTIONS "-w")
 
-    add_library(kabuk_arayuz STATIC
-        src/anaekran.cpp
-        src/bildirim.cpp
-        src/son_uygulamalar.cpp
-        src/simge.cpp
-        src/katman.cpp
-        src/cizim.cpp
-        src/pencereler.cpp
-        src/gezinme.cpp
-        src/panel.cpp
-        src/kilit.cpp
-        src/dogrulama.cpp
-        src/guc.cpp
-        ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h
-        ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c)
-    target_include_directories(kabuk_arayuz
+    add_library(shell_ui STATIC
+        src/common/painter_utils.cpp
+        src/common/translator.cpp
+        src/platform/layer_shell.cpp
+        src/platform/toplevel_tracker.cpp
+        src/platform/pam_auth.cpp
+        src/platform/power_key.cpp
+        src/platform/system_controls.cpp
+        src/shell/app_icon_button.cpp
+        src/shell/home_screen.cpp
+        src/shell/status_bar.cpp
+        src/shell/nav_bar.cpp
+        src/shell/emergency_panel.cpp
+        src/shell/lock_screen.cpp
+        src/shell/notification_popup.cpp
+        src/shell/quick_settings_drawer.cpp
+        src/shell/notification_manager.cpp
+        src/shell/recent_apps_view.cpp
+        ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-client-protocol.h
+        ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-protocol.c)
+    target_include_directories(shell_ui
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_BINARY_DIR}
-        PRIVATE ${PAM_BASLIK})
-    target_link_libraries(kabuk_arayuz
-        PUBLIC kabuk_cekirdek Qt6::Widgets Qt6::DBus LayerShellQt::Interface PkgConfig::WAYLAND
-        PRIVATE ${PAM_KUTUPHANE} Threads::Threads)
-    target_compile_definitions(kabuk_arayuz PUBLIC
-        KABUK_SURUM="${PROJECT_VERSION}" QT_NO_KEYWORDS)
+        PRIVATE ${PAM_INCLUDE_DIR})
+    target_link_libraries(shell_ui
+        PUBLIC shell_core Qt6::Widgets Qt6::DBus LayerShellQt::Interface PkgConfig::WAYLAND
+        PRIVATE ${PAM_LIBRARY} Threads::Threads)
+    target_compile_definitions(shell_ui PUBLIC
+        SHELL_VERSION="${PROJECT_VERSION}" QT_NO_KEYWORDS)
 
-    add_executable(pardusm-kabuk src/main.cpp)
-    target_link_libraries(pardusm-kabuk PRIVATE kabuk_arayuz)
+    add_executable(pardusm-kabuk src/main.cpp translations/translations.qrc)
+    target_link_libraries(pardusm-kabuk PRIVATE shell_ui)
     install(TARGETS pardusm-kabuk RUNTIME DESTINATION bin)
 
-    add_executable(arayuz-test tests/arayuz_test.cpp)
-    target_link_libraries(arayuz-test PRIVATE kabuk_arayuz)
-    add_test(NAME arayuz COMMAND arayuz-test)
-    set_tests_properties(arayuz PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_executable(ui-tests tests/ui_tests.cpp translations/translations.qrc)
+    target_link_libraries(ui-tests PRIVATE shell_ui)
+    add_test(NAME ui COMMAND ui-tests)
+    set_tests_properties(ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

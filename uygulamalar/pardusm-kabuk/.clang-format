@@ -1,0 +1,20 @@
+---
+# Pardus Mobil kabuğu (C++17 / Qt 6 Widgets) biçimlendirme standardı.
+# Çalıştırmak için: clang-format -i src/*.cpp src/*.h src/cekirdek/*.cpp src/cekirdek/*.h
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++17
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 110
+BreakBeforeBraces: Linux
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+PointerAlignment: Right
+NamespaceIndentation: None
+FixNamespaceComments: true
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+...

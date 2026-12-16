@@ -1,0 +1,12 @@
+[Unit]
+Description=Pardus Mobile A/B boot health gate and slot confirmation
+ConditionKernelCommandLine=androidboot.slot_suffix
+After=pardusm-guvenlik-duvari.service nftables.service NetworkManager.service phosh.service pardusm-kabuk.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/pardusm/acilis-onayla
+
+[Install]
+WantedBy=graphical.target

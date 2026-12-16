@@ -1,103 +1,133 @@
 #!/bin/sh
-# Pardus Mobil: Android boot.img üretir / telefonun boot bölümüne yazar.
+# Pardus Mobile: builds Android boot.img images or flashes the inactive A/B boot slot safely.
 #
-#   pardusm-bootimg                     Bu telefon için üret ve boot bölümüne yaz
-#   pardusm-bootimg --uret AD CIKTI     AD modeli için üret, CIKTI dosyasına yaz (derleme)
-#   pardusm-bootimg --liste             Tablodaki modelleri listele
+#   pardusm-bootimg                     Build and flash boot partition for current device
+#   pardusm-bootimg --build MODEL OUT   Build boot.img for MODEL during image assembly
+#   pardusm-bootimg --list              List supported device models
 #
-# Çekirdek sürümü: PARDUSM_KVER, yoksa kurulu en yeni çekirdek.
-# PARDUSM_KOK: dosya yollarının öneki (sadece testler için; varsayılan boş = /)
+# Legacy flags --uret / --liste remain supported for compatibility.
+# Env overrides: PARDUSM_KVER, PARDUSM_ROOT (or PARDUSM_KOK for tests).
 set -eu
 
-K_ON="${PARDUSM_KOK:-}"
-TABLO=$(ls "$K_ON"/usr/share/pardusm/cihazlar/*.conf 2>/dev/null | head -n1)
-[ -n "$TABLO" ] || { echo "pardusm-bootimg: model tablosu yok" >&2; exit 1; }
+ROOT_PREFIX="${PARDUSM_ROOT:-${PARDUSM_KOK:-}}"
+TABLE=$(ls "$ROOT_PREFIX"/usr/share/pardusm/cihazlar/*.conf 2>/dev/null | head -n1)
+[ -n "$TABLE" ] || { echo "pardusm-bootimg: device table missing" >&2; exit 1; }
 # shellcheck disable=SC1091
-[ -r "$K_ON/etc/default/pardusm-bootimg" ] && . "$K_ON/etc/default/pardusm-bootimg"
+[ -r "$ROOT_PREFIX/etc/default/pardusm-bootimg" ] && . "$ROOT_PREFIX/etc/default/pardusm-bootimg"
 CMDLINE="${CMDLINE:-root=LABEL=pardusm-root rw quiet splash}"
-MKBOOTIMG_ARG=$(sed -n 's/^#@ *//p' "$TABLO")
+MKBOOTIMG_ARGS=$(sed -n 's/^#@ *//p' "$TABLE")
 
-kver() {
+kernel_version() {
     if [ -n "${PARDUSM_KVER:-}" ]; then echo "$PARDUSM_KVER"; return; fi
     linux-version list | linux-version sort | tail -n1
 }
 
-satir_ad() { awk -v a="$1" '!/^#/ && NF>=4 && $1==a' "$TABLO"; }
-satir_uyumlu() { awk -v u="$1" '!/^#/ && NF>=4 && $2==u' "$TABLO"; }
+find_by_name() { awk -v n="$1" '!/^#/ && NF>=4 && $1==n' "$TABLE"; }
+find_by_compatible() { awk -v c="$1" '!/^#/ && NF>=4 && $2==c' "$TABLE"; }
 
-uret() { # satır çıktı
-    ad=$(echo "$1" | awk '{print $1}')
-    dtb=$(echo "$1" | awk '{print $3}')
-    ek=$(echo "$1" | awk '{$1=$2=$3=""; sub(/^ +/,""); print}'); [ "$ek" = "-" ] && ek=""
-    K=$(kver)
-    [ -f "$K_ON/boot/vmlinuz-$K" ] || { echo "pardusm-bootimg: /boot/vmlinuz-$K yok" >&2; exit 1; }
-    [ -f "$K_ON/boot/initrd.img-$K" ] || { echo "pardusm-bootimg: /boot/initrd.img-$K yok" >&2; exit 1; }
-    [ -f "$K_ON/usr/lib/linux-image-$K/$dtb" ] || { echo "pardusm-bootimg: DTB yok: $dtb" >&2; exit 1; }
-    gecici=$(mktemp)
-    trap 'rm -f "$gecici"' EXIT INT TERM HUP
-    cat "$K_ON/boot/vmlinuz-$K" "$K_ON/usr/lib/linux-image-$K/$dtb" > "$gecici"
+build_image() { # args: table_row out_path
+    model_name=$(echo "$1" | awk '{print $1}')
+    dtb_rel=$(echo "$1" | awk '{print $3}')
+    extra_args=$(echo "$1" | awk '{$1=$2=$3=""; sub(/^ +/,""); print}'); [ "$extra_args" = "-" ] && extra_args=""
+    kver=$(kernel_version)
+    [ -f "$ROOT_PREFIX/boot/vmlinuz-$kver" ] || { echo "pardusm-bootimg: missing /boot/vmlinuz-$kver" >&2; exit 1; }
+    [ -f "$ROOT_PREFIX/boot/initrd.img-$kver" ] || { echo "pardusm-bootimg: missing /boot/initrd.img-$kver" >&2; exit 1; }
+    [ -f "$ROOT_PREFIX/usr/lib/linux-image-$kver/$dtb_rel" ] || { echo "pardusm-bootimg: missing DTB: $dtb_rel" >&2; exit 1; }
+
+    tmp_kernel=$(mktemp)
+    trap 'rm -f "$tmp_kernel"' EXIT INT TERM HUP
+    cat "$ROOT_PREFIX/boot/vmlinuz-$kver" "$ROOT_PREFIX/usr/lib/linux-image-$kver/$dtb_rel" > "$tmp_kernel"
     # shellcheck disable=SC2086
-    mkbootimg --kernel "$gecici" --ramdisk "$K_ON/boot/initrd.img-$K" \
-        --cmdline "$CMDLINE${ek:+ $ek}" $MKBOOTIMG_ARG -o "$2"
-    rm -f "$gecici"
+    mkbootimg --kernel "$tmp_kernel" --ramdisk "$ROOT_PREFIX/boot/initrd.img-$kver" \
+        --cmdline "$CMDLINE${extra_args:+ $extra_args}" $MKBOOTIMG_ARGS -o "$2"
+    rm -f "$tmp_kernel"
     trap - EXIT INT TERM HUP
-    echo "pardusm-bootimg: $ad için boot.img üretildi (çekirdek $K)"
+    echo "pardusm-bootimg: generated boot.img for $model_name (kernel $kver)"
 }
 
 case "${1:-}" in
-    --liste)
-        awk '!/^#/ && NF>=4 {print $1, $2}' "$TABLO"; exit 0 ;;
-    --uret)
-        [ $# -eq 3 ] || { echo "kullanım: pardusm-bootimg --uret AD CIKTI" >&2; exit 2; }
-        s=$(satir_ad "$2"); [ -n "$s" ] || { echo "pardusm-bootimg: model yok: $2" >&2; exit 1; }
-        uret "$s" "$3"; exit 0 ;;
+    --list|--liste)
+        awk '!/^#/ && NF>=4 {print $1, $2}' "$TABLE"; exit 0 ;;
+    --build|--uret)
+        [ $# -eq 3 ] || { echo "usage: pardusm-bootimg --build MODEL OUTPUT" >&2; exit 2; }
+        row=$(find_by_name "$2"); [ -n "$row" ] || { echo "pardusm-bootimg: unknown model: $2" >&2; exit 1; }
+        build_image "$row" "$3"; exit 0 ;;
     "") ;;
-    *) echo "kullanım: pardusm-bootimg [--uret AD CIKTI | --liste]" >&2; exit 2 ;;
+    *) echo "usage: pardusm-bootimg [--build MODEL OUTPUT | --list]" >&2; exit 2 ;;
 esac
 
-# --- Telefonda: boot bölümünü güncelle ---
-if [ ! -r /proc/device-tree/compatible ]; then
-    echo "pardusm-bootimg: device-tree yok (derleme ortamı?), boot bölümü güncellenmedi."
+# --- On device: flash inactive boot partition ---
+DT_COMPAT="$ROOT_PREFIX/proc/device-tree/compatible"
+if [ ! -r "$DT_COMPAT" ]; then
+    echo "pardusm-bootimg: no device-tree (build chroot?), skipping partition write."
     exit 0
 fi
-# Birden çok çekirdek kuruluysa eski çekirdeğin kancası yenisini ezmesin
-if [ -n "${PARDUSM_KVER:-}" ] && command -v linux-version >/dev/null 2>&1; then
-    EN_YENI=$(linux-version list 2>/dev/null | linux-version sort | tail -n1 || true)
-    if [ -n "$EN_YENI" ] && [ "$PARDUSM_KVER" != "$EN_YENI" ]; then
-        echo "pardusm-bootimg: $PARDUSM_KVER en yeni çekirdek ($EN_YENI) değil, atlanıyor."
+
+if [ -z "$ROOT_PREFIX" ] && [ -n "${PARDUSM_KVER:-}" ] && command -v linux-version >/dev/null 2>&1; then
+    LATEST=$(linux-version list 2>/dev/null | linux-version sort | tail -n1 || true)
+    if [ -n "$LATEST" ] && [ "$PARDUSM_KVER" != "$LATEST" ]; then
+        echo "pardusm-bootimg: $PARDUSM_KVER is not the newest kernel ($LATEST), skipping."
         exit 0
     fi
 fi
-# Tüm compatible dizelerini sırayla dene (ör. xiaomi,beryllium-tianma -> xiaomi,beryllium)
-s=""
-UYUMLU=""
-for u in $(tr '\0' '\n' < /proc/device-tree/compatible); do
-    [ -n "$UYUMLU" ] || UYUMLU="$u"
-    s=$(satir_uyumlu "$u")
-    if [ -n "$s" ]; then UYUMLU="$u"; break; fi
+
+row=""
+COMPAT=""
+for entry in $(tr '\0' '\n' < "$DT_COMPAT"); do
+    [ -n "$COMPAT" ] || COMPAT="$entry"
+    row=$(find_by_compatible "$entry")
+    if [ -n "$row" ]; then COMPAT="$entry"; break; fi
 done
-[ -n "$s" ] || { echo "pardusm-bootimg: bu cihaz ($UYUMLU) tabloda yok, atlanıyor." >&2; exit 0; }
+[ -n "$row" ] || { echo "pardusm-bootimg: device ($COMPAT) not listed in table, skipping." >&2; exit 0; }
 
-# A/B yuvası: androidboot.slot_suffix=_a / _b; yoksa tek "boot" bölümü
-YUVA=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^androidboot.slot_suffix=//p' | tail -n1)
-case "$YUVA" in ""|_a|_b) ;; *) echo "pardusm-bootimg: geçersiz yuva: $YUVA" >&2; exit 1 ;; esac
-BOLUM="/dev/disk/by-partlabel/boot${YUVA}"
-[ -b "$BOLUM" ] || { echo "pardusm-bootimg: bölüm yok: $BOLUM" >&2; exit 1; }
+CMDLINE_FILE="${PARDUSM_CMDLINE:-/proc/cmdline}"
+DISK_DIR="${PARDUSM_DISK_DIR:-${PARDUSM_DISK_DIZIN:-/dev/disk/by-partlabel}}"
+BACKUP_DIR="${PARDUSM_BACKUP_DIR:-${PARDUSM_YEDEK_DIZIN:-/var/lib/pardusm}}"
 
-YENI=$(mktemp)
-trap 'rm -f "$YENI"' EXIT INT TERM HUP
-uret "$s" "$YENI"
-YENI_BOY=$(stat -c %s "$YENI")
-if [ "$YENI_BOY" -gt "$(blockdev --getsize64 "$BOLUM")" ]; then
-    echo "pardusm-bootimg: boot.img bölümden büyük, yazılmadı." >&2; exit 1
+ACTIVE_SUFFIX=$(tr ' ' '\n' < "$CMDLINE_FILE" | sed -n 's/^androidboot.slot_suffix=//p' | tail -n1)
+case "$ACTIVE_SUFFIX" in ""|_a|_b) ;; *) echo "pardusm-bootimg: invalid slot suffix: $ACTIVE_SUFFIX" >&2; exit 1 ;; esac
+
+TARGET_SUFFIX="$ACTIVE_SUFFIX"
+TARGET_SLOT=""
+if [ -n "$ACTIVE_SUFFIX" ] && command -v qbootctl >/dev/null 2>&1; then
+    case "$ACTIVE_SUFFIX" in
+        _a) TARGET_SUFFIX="_b"; TARGET_SLOT="b" ;;
+        _b) TARGET_SUFFIX="_a"; TARGET_SLOT="a" ;;
+    esac
 fi
-# Çift kanca (initramfs + kernel postinst) aynı imajı tekrar yazıp yedeği ezmesin
-if head -c "$YENI_BOY" "$BOLUM" | cmp -s - "$YENI"; then
-    echo "pardusm-bootimg: $BOLUM zaten güncel, yazma atlandı."
+
+PART="${DISK_DIR}/boot${TARGET_SUFFIX}"
+if [ -b "$PART" ]; then
+    PART_SIZE=$(blockdev --getsize64 "$PART")
+elif [ "${PARDUSM_TEST_FILE:-${PARDUSM_TEST_DOSYA:-0}}" = 1 ] && [ -f "$PART" ]; then
+    PART_SIZE=$(stat -c %s "$PART")
+else
+    echo "pardusm-bootimg: partition missing: $PART" >&2; exit 1
+fi
+
+NEW_IMG=$(mktemp)
+trap 'rm -f "$NEW_IMG"' EXIT INT TERM HUP
+build_image "$row" "$NEW_IMG"
+NEW_SIZE=$(stat -c %s "$NEW_IMG")
+if [ "$NEW_SIZE" -gt "$PART_SIZE" ]; then
+    echo "pardusm-bootimg: boot.img exceeds partition size; aborted." >&2; exit 1
+fi
+
+# Avoid overwriting backup when invoked consecutively by both kernel and initramfs hooks
+if head -c "$NEW_SIZE" "$PART" | cmp -s - "$NEW_IMG"; then
+    echo "pardusm-bootimg: $PART already up to date; skipped."
     exit 0
 fi
-mkdir -p /var/lib/pardusm
-dd if="$BOLUM" of=/var/lib/pardusm/boot-yedek.img.yeni bs=1M status=none \
-    && mv -f /var/lib/pardusm/boot-yedek.img.yeni /var/lib/pardusm/boot-yedek.img
-dd if="$YENI" of="$BOLUM" bs=1M conv=fsync status=none
-echo "pardusm-bootimg: $BOLUM güncellendi (yedek: /var/lib/pardusm/boot-yedek.img)"
+
+mkdir -p "$BACKUP_DIR"
+dd if="$PART" of="$BACKUP_DIR/boot-backup.img.tmp" bs=1M status=none \
+    && mv -f "$BACKUP_DIR/boot-backup.img.tmp" "$BACKUP_DIR/boot-backup.img"
+dd if="$NEW_IMG" of="$PART" bs=1M conv=notrunc,fsync status=none
+
+if [ -n "$TARGET_SLOT" ]; then
+    qbootctl -s "$TARGET_SLOT" \
+        || { echo "pardusm-bootimg: qbootctl -s $TARGET_SLOT failed ($ACTIVE_SUFFIX kept active)." >&2; exit 1; }
+    echo "pardusm-bootimg: updated $PART, next boot slot '$TARGET_SLOT' (active '$ACTIVE_SUFFIX' preserved; backup: $BACKUP_DIR/boot-backup.img)"
+else
+    echo "pardusm-bootimg: updated $PART (backup: $BACKUP_DIR/boot-backup.img)"
+fi

@@ -1,5 +1,5 @@
 Package: pardusm-uygulamalar
-Version: 0.2.4
+Version: 0.2.5
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: metapackages
@@ -13,6 +13,7 @@ Depends: pardusm-temel, pardusm-hosgeldin (>= 0.3.0),
  loupe, papers, clapper, amberol, gnome-sound-recorder,
  gnome-console, hunspell-tr,
  gnome-software, packagekit,
+ flatpak, gnome-software-plugin-flatpak,
  geary,
  pardusm-merkez,
  pardusm-kabuk

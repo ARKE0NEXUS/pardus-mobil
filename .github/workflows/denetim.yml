@@ -14,9 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Araçlar
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck mkbootimg
-      - name: build.sh durağan denetimleri
-        run: bash tests/build-test.sh && bash tests/telefona-yaz-test.sh && bash tests/yardimci-test.sh && bash tests/uefi-test.sh && bash tests/bootimg-test.sh && bash tests/cihaz-test.sh
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck mkbootimg
+      - name: Static unit and device checks
+        run: bash tests/build-test.sh && bash tests/flash-phone-test.sh && bash tests/helper-test.sh && bash tests/uefi-test.sh && bash tests/bootimg-test.sh && bash tests/device-test.sh && bash tests/i18n-test.sh
       - name: shellcheck
         run: |
           mapfile -t EK_BETIK < <(grep -rlE '^#!/bin/(ba)?sh' paketler uygulamalar/*/veri 2>/dev/null || true)
@@ -57,7 +59,9 @@ jobs:
       - uses: actions/checkout@v5
       - name: GTK4 ve libadwaita geliştirme paketleri
         working-directory: .
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev desktop-file-utils libxml2-utils
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev desktop-file-utils libxml2-utils
       - uses: actions/cache@v4
         with:
           path: |
@@ -122,19 +126,19 @@ jobs:
         run: |
           clang-tidy -p build --quiet --warnings-as-errors='*' \
             --checks='-*,bugprone-*,-bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,clang-analyzer-*,performance-*,-performance-enum-size' \
-            src/*.cpp src/cekirdek/*.cpp
+            src/*.cpp src/*/*.cpp
       - name: Sanitizer ve bulanık sınama (ASan + UBSan)
         run: |
-          cmake -S . -B build-san -DKABUK_YALNIZ_CEKIRDEK=ON -DKABUK_SANITIZER=ON \
+          cmake -S . -B build-san -DSHELL_CORE_ONLY=ON -DSHELL_SANITIZER=ON \
             -DCMAKE_BUILD_TYPE=Debug -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build-san -j"$(nproc)"
           ctest --test-dir build-san --output-on-failure
-      - name: Veri dosyaları (oturum, geçiş, .desktop, simge)
+      - name: Veri dosyaları (oturum, geçiş, .desktop, simge, çeviri)
         run: |
           sh -n veri/pardusm-kabuk-oturum
           sh -n veri/pardusm-kabuk-gec
           for f in veri/*.desktop; do desktop-file-validate "$f"; echo "tamam: $f"; done
-          xmllint --noout veri/*.svg protokoller/*.xml
+          xmllint --noout veri/*.svg protocols/*.xml translations/pardusm_kabuk_tr.ts translations/translations.qrc
 
   uygulamalar-arm64:
     name: Uygulamalar arm64 (Pardus 25 chroot, internetsiz)
@@ -144,12 +148,13 @@ jobs:
       - uses: actions/checkout@v5
       - name: Araçlar
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mmdebstrap gpgv curl ca-certificates dpkg-dev file
       - name: Pardus 25 chroot'unda derle, test et, paketle
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
-          sudo -E bash scripts/uygulama-chroot-derle.sh cikti
+          sudo -E bash scripts/build-apps-chroot.sh cikti
           sudo chown -R "$(id -un):" cikti
           for d in cikti/*.deb; do
             dpkg-deb -I "$d"; dpkg-deb -c "$d"
@@ -182,12 +187,14 @@ jobs:
         with:
           fetch-depth: 0   # changelog git geçmişinden üretilir
       - name: Araçlar
-        run: sudo apt-get update && sudo apt-get install -y reprepro gnupg desktop-file-utils nftables dpkg-dev
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update && sudo apt-get install -y reprepro gnupg desktop-file-utils nftables dpkg-dev
       - name: Geçici depo ve imza anahtarı (yalnızca CI)
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
-          bash scripts/depo-hazirla.sh
+          bash scripts/init-repo.sh
       - name: Bağımlılık denetimi (Pardus 25 arm64 ve amd64 indekslerine karşı)
-        run: bash scripts/paket-derle.sh --kontrol
+        run: bash scripts/build-packages.sh --check
       - name: Paket testleri
-        run: bash tests/paket-test.sh
+        run: bash tests/package-test.sh

@@ -1,54 +1,51 @@
 #!/bin/sh
-# Pardus Mobil: USB ağ aygıtı (CDC NCM) kurar / kaldırır.
-# Telefon USB ile bilgisayara bağlanınca "usb0" arayüzü oluşur; NetworkManager
-# (pardusm-usb profili) telefona 172.16.42.1 verir ve bilgisayara DHCP ile adres dağıtır.
-#   usb-ag baslat | durdur
+# Configures USB CDC NCM gadget networking on usb0 (host DHCP via NetworkManager 172.16.42.1).
 set -eu
 
-G=/sys/kernel/config/usb_gadget/pardusm
+GADGET=/sys/kernel/config/usb_gadget/pardusm
 
-baslat() {
+start_gadget() {
     UDC=$(ls /sys/class/udc 2>/dev/null | head -n1)
     if [ -z "$UDC" ]; then
-        echo "usb-ag: USB aygıt denetleyicisi (UDC) yok, atlanıyor."
+        echo "usb-ag: no UDC controller found, skipping."
         exit 0
     fi
     [ -d /sys/kernel/config/usb_gadget ] || modprobe libcomposite 2>/dev/null || true
-    [ -d "$G" ] && durdur
+    [ -d "$GADGET" ] && stop_gadget
 
-    mkdir -p "$G"
-    echo 0x1d6b > "$G/idVendor"     # Linux Foundation
-    echo 0x0104 > "$G/idProduct"    # Multifunction Composite Gadget
-    echo 0x0100 > "$G/bcdDevice"
-    echo 0x0200 > "$G/bcdUSB"
+    mkdir -p "$GADGET"
+    echo 0x1d6b > "$GADGET/idVendor"
+    echo 0x0104 > "$GADGET/idProduct"
+    echo 0x0100 > "$GADGET/bcdDevice"
+    echo 0x0200 > "$GADGET/bcdUSB"
 
-    mkdir -p "$G/strings/0x409"
-    echo "Pardus"       > "$G/strings/0x409/manufacturer"
-    echo "Pardus Mobil" > "$G/strings/0x409/product"
-    # Gizli machine-id donanım takibi için sızmasın diye açılış başına rastgele seri no
-    seri=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' || echo pardusm)
-    echo "$seri"        > "$G/strings/0x409/serialnumber"
+    mkdir -p "$GADGET/strings/0x409"
+    echo "Pardus"        > "$GADGET/strings/0x409/manufacturer"
+    echo "Pardus Mobile" > "$GADGET/strings/0x409/product"
+    # Per-boot ephemeral serial avoids leaking hardware identity over USB
+    serial=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' || echo pardusm)
+    echo "$serial"       > "$GADGET/strings/0x409/serialnumber"
 
-    mkdir -p "$G/functions/ncm.usb0"
-    mkdir -p "$G/configs/c.1/strings/0x409"
-    echo "NCM" > "$G/configs/c.1/strings/0x409/configuration"
-    echo 250   > "$G/configs/c.1/MaxPower"
-    ln -s "$G/functions/ncm.usb0" "$G/configs/c.1/"
+    mkdir -p "$GADGET/functions/ncm.usb0"
+    mkdir -p "$GADGET/configs/c.1/strings/0x409"
+    echo "NCM" > "$GADGET/configs/c.1/strings/0x409/configuration"
+    echo 250   > "$GADGET/configs/c.1/MaxPower"
+    ln -s "$GADGET/functions/ncm.usb0" "$GADGET/configs/c.1/"
 
-    echo "$UDC" > "$G/UDC"
-    echo "usb-ag: $UDC üzerinde USB ağ aygıtı etkin (telefon: 172.16.42.1)"
+    echo "$UDC" > "$GADGET/UDC"
+    echo "usb-ag: NCM gadget active on $UDC (device IP: 172.16.42.1)"
 }
 
-durdur() {
-    [ -d "$G" ] || return 0
-    echo "" > "$G/UDC" 2>/dev/null || true
-    rm -f "$G/configs/c.1/ncm.usb0"
-    rmdir "$G/configs/c.1/strings/0x409" "$G/configs/c.1" \
-          "$G/functions/ncm.usb0" "$G/strings/0x409" "$G" 2>/dev/null || true
+stop_gadget() {
+    [ -d "$GADGET" ] || return 0
+    echo "" > "$GADGET/UDC" 2>/dev/null || true
+    rm -f "$GADGET/configs/c.1/ncm.usb0"
+    rmdir "$GADGET/configs/c.1/strings/0x409" "$GADGET/configs/c.1" \
+          "$GADGET/functions/ncm.usb0" "$GADGET/strings/0x409" "$GADGET" 2>/dev/null || true
 }
 
 case "${1:-}" in
-    baslat) baslat ;;
-    durdur) durdur ;;
-    *) echo "kullanım: usb-ag baslat|durdur" >&2; exit 2 ;;
+    start|baslat) start_gadget ;;
+    stop|durdur)  stop_gadget ;;
+    *) echo "usage: usb-ag start|stop" >&2; exit 2 ;;
 esac

@@ -1,289 +1,318 @@
 #!/bin/sh
-# Pardus Mobil donanım tanı aracı: telefonda çalıştırılır, donanımın ve
-# servislerin durumunu denetler. Hiçbir ayarı değiştirmez, arama/SMS göndermez.
+# Pardus Mobile hardware & security diagnostic tool (read-only; modifies nothing, sends no calls/SMS).
 #
-#   pardusm-tani            denetle, sonucu ekrana yaz
-#   pardusm-tani --rapor    ayrıca ~/pardusm-tani-<tarih>.txt dosyasına yaz
-#   pardusm-tani --tara     Wi-Fi ağlarını da tara (birkaç saniye sürer)
-#   pardusm-tani --saglik   OTA / açılış sağlık kapısı (S2.03; 0=geçti, 1=kaldı)
+#   pardusm-tani              Run full diagnostic checks to stdout
+#   pardusm-tani --report     Also write report to ~/pardusm-tani-<timestamp>.txt
+#   pardusm-tani --scan       Scan nearby Wi-Fi networks (takes a few seconds)
+#   pardusm-tani --health     OTA / boot health gate (0 = pass, 1 = fail)
 #
-# Çıkış kodu: 0 = hata yok (uyarı olabilir), 1 = en az bir HATA.
+# Exit code: 0 = zero failures (warnings allowed), 1 = at least one FAIL.
 set -u
 export LC_ALL=C
 
-RAPOR=""
-TARA=0
-SAGLIK=0
-for a in "$@"; do
-    case "$a" in
-        --rapor) RAPOR="${HOME:-/tmp}/pardusm-tani-$(date +%Y%m%d-%H%M%S).txt" ;;
-        --tara) TARA=1 ;;
-        --saglik) SAGLIK=1 ;;
-        -h|--yardim|--help) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 0 ;;
-        *) echo "Bilinmeyen seçenek: $a (yardım: pardusm-tani --yardim)" >&2; exit 2 ;;
+REPORT_FILE=""
+SCAN_WIFI=0
+HEALTH_GATE=0
+for arg in "$@"; do
+    case "$arg" in
+        --report|--rapor) REPORT_FILE="${HOME:-/tmp}/pardusm-tani-$(date +%Y%m%d-%H%M%S).txt" ;;
+        --scan|--tara) SCAN_WIFI=1 ;;
+        --health|--saglik) HEALTH_GATE=1 ;;
+        -h|--help|--yardim) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        *) echo "Unknown option: $arg (try: pardusm-tani --help)" >&2; exit 2 ;;
     esac
 done
 
-if [ "$SAGLIK" -eq 1 ]; then
-    # S2.03 hızlı açılış sağlık kapısı (A/B OTA ve CI doğrulaması için)
-    SORUNLAR=""
-    ekle() { SORUNLAR="${SORUNLAR:+$SORUNLAR,}$1"; }
-    basarisiz=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd'+' -)
-    [ -z "$basarisiz" ] || ekle "basarisiz_servis($basarisiz)"
+firewall_active() {
+    [ "$(systemctl is-active pardusm-guvenlik-duvari.service 2>/dev/null)" = "active" ] \
+        || [ "$(systemctl is-active nftables.service 2>/dev/null)" = "active" ]
+}
+
+if [ "$HEALTH_GATE" -eq 1 ]; then
+    ISSUES=""
+    append_issue() { ISSUES="${ISSUES:+$ISSUES,}$1"; }
+
+    failed_units=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd'+' -)
+    [ -z "$failed_units" ] || append_issue "failed_units($failed_units)"
+
     if [ "$(systemctl is-active pardusm-kabuk.service 2>/dev/null)" != "active" ] &&
        [ "$(systemctl is-active phosh.service 2>/dev/null)" != "active" ]; then
-        ekle "kabuk_kapali"
+        append_issue "shell_inactive"
     fi
-    [ "$(systemctl is-active nftables.service 2>/dev/null)" = "active" ] || ekle "nftables_kapali"
-    [ "$(systemctl is-active NetworkManager.service 2>/dev/null)" = "active" ] || ekle "ag_yoneticisi_kapali"
-    bos_kb=$(df -Pk / 2>/dev/null | awk 'NR==2 {print $4}')
-    if [ -z "${bos_kb:-}" ] || [ "$bos_kb" -lt 102400 ] 2>/dev/null; then
-        ekle "disk_dolu"
+    firewall_active || append_issue "firewall_inactive"
+    [ "$(systemctl is-active NetworkManager.service 2>/dev/null)" = "active" ] || append_issue "network_manager_inactive"
+
+    free_kb=$(df -Pk / 2>/dev/null | awk 'NR==2 {print $4}')
+    if [ -z "${free_kb:-}" ] || [ "$free_kb" -lt 102400 ] 2>/dev/null; then
+        append_issue "disk_full"
     fi
-    if [ -z "$SORUNLAR" ]; then
-        echo "PARDUSM-SAGLIK GEÇTİ"
+
+    if [ -z "$ISSUES" ]; then
+        echo "PARDUSM-HEALTH PASS"
         exit 0
     fi
-    echo "PARDUSM-SAGLIK KALDI: $SORUNLAR"
+    echo "PARDUSM-HEALTH FAIL: $ISSUES"
     exit 1
 fi
 
-if [ -n "$RAPOR" ] && [ -z "${PARDUSM_TANI_IC:-}" ]; then
-    # Kendini --rapor olmadan yeniden çalıştır, çıktıyı hem ekrana hem dosyaya yaz
-    KODF=$(mktemp)
-    trap 'rm -f "$KODF"' EXIT INT TERM HUP
-    SECENEK=""; [ $TARA -eq 1 ] && SECENEK=--tara
-    { PARDUSM_TANI_IC=1 "$0" ${SECENEK:+"$SECENEK"} 2>&1; echo $? > "$KODF"; } | tee "$RAPOR"
-    kod=$(cat "$KODF")
-    echo "Rapor: $RAPOR"
-    exit "${kod:-1}"
+if [ -n "$REPORT_FILE" ] && [ -z "${PARDUSM_DIAG_INNER:-}" ]; then
+    STATUS_FILE=$(mktemp)
+    trap 'rm -f "$STATUS_FILE"' EXIT INT TERM HUP
+    SCAN_FLAG=""; [ $SCAN_WIFI -eq 1 ] && SCAN_FLAG=--scan
+    { PARDUSM_DIAG_INNER=1 "$0" ${SCAN_FLAG:+"$SCAN_FLAG"} 2>&1; echo $? > "$STATUS_FILE"; } | tee "$REPORT_FILE"
+    rc=$(cat "$STATUS_FILE")
+    echo "Report saved: $REPORT_FILE"
+    exit "${rc:-1}"
 fi
 
-TAMAM=0; UYARI=0; HATA=0
-tamam() { printf '  [TAMAM] %s\n' "$*"; TAMAM=$((TAMAM + 1)); }
-uyari() { printf '  [UYARI] %s\n' "$*"; UYARI=$((UYARI + 1)); }
-hata()  { printf '  [HATA ] %s\n' "$*"; HATA=$((HATA + 1)); }
-bilgi() { printf '          %s\n' "$*"; }
-bolum() { printf '\n== %s\n' "$*"; }
-var() { command -v "$1" >/dev/null 2>&1; }
+PASS_COUNT=0; WARN_COUNT=0; FAIL_COUNT=0
+pass() { printf '  [PASS] %s\n' "$*"; PASS_COUNT=$((PASS_COUNT + 1)); }
+warn() { printf '  [WARN] %s\n' "$*"; WARN_COUNT=$((WARN_COUNT + 1)); }
+fail() { printf '  [FAIL] %s\n' "$*"; FAIL_COUNT=$((FAIL_COUNT + 1)); }
+info() { printf '         %s\n' "$*"; }
+section() { printf '\n== %s\n' "$*"; }
+has_cmd() { command -v "$1" >/dev/null 2>&1; }
 
-echo "Pardus Mobil tanı raporu — $(date '+%d.%m.%Y %H:%M')"
+echo "Pardus Mobile Diagnostic Report — $(date '+%Y-%m-%d %H:%M')"
 
-# ------------------------------------------------------------------ sistem
-bolum "Sistem"
+# ------------------------------------------------------------------ system
+section "System"
 model=$(tr -d '\0' 2>/dev/null < /proc/device-tree/model) || model=""
 [ -n "$model" ] || model=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
-[ -n "$model" ] || model=bilinmiyor
-bilgi "Cihaz: $model"
-bilgi "Çekirdek: $(uname -r)"
-bilgi "pardusm-temel: $(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo kurulu değil)"
-basarisiz=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd' ' -)
-if [ -z "$basarisiz" ]; then tamam "Başarısız servis yok"; else hata "Başarısız servisler: $basarisiz"; fi
-if [ "$(systemctl is-active pardusm-kabuk.service 2>/dev/null)" = "active" ]; then tamam "Pardus Mobil kabuğu çalışıyor"
-elif [ "$(systemctl is-active phosh.service 2>/dev/null)" = "active" ]; then tamam "Phosh arayüzü çalışıyor"
-else hata "Grafik kabuk (Phosh / Pardus Mobil kabuğu) çalışmıyor"; fi
-if [ -f /var/lib/pardusm/genisletildi ]; then tamam "Kök dosya sistemi genişletildi"
-else uyari "Kök dosya sistemi henüz genişletilmedi"; fi
-bilgi "Disk: $(df -h / | awk 'NR==2 {print $4 " boş / " $2}')"
-if grep -q zram /proc/swaps 2>/dev/null; then tamam "zram takas etkin"; else uyari "zram takas yok"; fi
+[ -n "$model" ] || model=unknown
+info "Device: $model"
+info "Kernel: $(uname -r)"
+info "pardusm-temel: $(dpkg-query -W -f='${Version}' pardusm-temel 2>/dev/null || echo not installed)"
 
-# ------------------------------------------------------------------ pil
-bolum "Pil ve şarj"
-pil_var=0
-for p in /sys/class/power_supply/*; do
-    [ -r "$p/type" ] || continue
-    if [ "$(cat "$p/type")" = "Battery" ]; then
-        pil_var=1
-        tamam "Pil: %$(cat "$p/capacity" 2>/dev/null || echo ?) ($(cat "$p/status" 2>/dev/null || echo ?))"
+failed=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd' ' -)
+if [ -z "$failed" ]; then pass "No failed systemd units"; else fail "Failed systemd units: $failed"; fi
+
+if [ "$(systemctl is-active pardusm-kabuk.service 2>/dev/null)" = "active" ]; then
+    pass "Pardus Mobile shell active"
+elif [ "$(systemctl is-active phosh.service 2>/dev/null)" = "active" ]; then
+    pass "Phosh shell active"
+else
+    fail "Graphical shell (Phosh / Pardus Mobile shell) inactive"
+fi
+
+if [ -f /var/lib/pardusm/genisletildi ]; then pass "Root filesystem expanded"
+else warn "Root filesystem expansion marker not present yet"; fi
+info "Storage: $(df -h / | awk 'NR==2 {print $4 " free / " $2}')"
+if grep -q zram /proc/swaps 2>/dev/null; then pass "zram swap active"; else warn "zram swap missing"; fi
+
+slot=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null | sed -n 's/^androidboot\.slot_suffix=//p' | tail -n1)
+if [ -n "$slot" ]; then
+    qb_info=""
+    if has_cmd qbootctl; then
+        qb_info=" ($(qbootctl -c 2>/dev/null | tr '\n' ' ' | sed 's/ *$//'))"
+    fi
+    pass "A/B active boot slot: $slot$qb_info"
+fi
+
+# ------------------------------------------------------------------ power
+section "Battery & Charging"
+bat_found=0
+for bat in /sys/class/power_supply/*; do
+    [ -r "$bat/type" ] || continue
+    if [ "$(cat "$bat/type")" = "Battery" ]; then
+        bat_found=1
+        pass "Battery: $(cat "$bat/capacity" 2>/dev/null || echo ?)% ($(cat "$bat/status" 2>/dev/null || echo ?))"
     fi
 done
-[ $pil_var -eq 1 ] || uyari "Pil bilgisi okunamadı (sanal makinede normal)"
+[ $bat_found -eq 1 ] || warn "Battery telemetry unavailable (normal inside VM)"
 
-# ------------------------------------------------------------------ ekran / gpu / sensör
-bolum "Ekran, GPU, sensörler"
-if ls /dev/dri/renderD* >/dev/null 2>&1; then tamam "GPU hızlandırma aygıtı var ($(ls /dev/dri/ | paste -sd' ' -))"
-else uyari "GPU render aygıtı yok: arayüz yazılımla çizilir, yavaş olabilir"; fi
-iio=$(ls -d /sys/bus/iio/devices/iio:device* 2>/dev/null | wc -l)
-if [ "$iio" -gt 0 ]; then
-    adlar=$(cat /sys/bus/iio/devices/iio:device*/name 2>/dev/null | paste -sd' ' -)
-    tamam "$iio IIO sensörü: $adlar"
-else uyari "IIO sensörü yok: ekran döndürme/ışık sensörü çalışmaz"; fi
-if [ "$(systemctl is-active iio-sensor-proxy.service 2>/dev/null)" = "active" ]; then tamam "iio-sensor-proxy çalışıyor"
-else bilgi "iio-sensor-proxy çalışmıyor (sensör yoksa normal)"; fi
+# ------------------------------------------------------------------ display / gpu / sensors
+section "Display, GPU, Sensors"
+if ls /dev/dri/renderD* >/dev/null 2>&1; then pass "GPU render node present ($(ls /dev/dri/ | paste -sd' ' -))"
+else warn "No GPU render node: UI uses software rendering"; fi
 
-# ------------------------------------------------------------------ ses
-bolum "Ses"
-if var wpctl; then
-    cikis=$(wpctl status 2>/dev/null | sed -n '/Sinks:/,/Sources:/p' | grep -c '[0-9]\.' || true)
-    giris=$(wpctl status 2>/dev/null | sed -n '/Sources:/,/Filters:\|Streams:/p' | grep -c '[0-9]\.' || true)
-    if [ "${cikis:-0}" -gt 0 ]; then tamam "PipeWire: $cikis çıkış, ${giris:-0} giriş aygıtı"
-    else hata "PipeWire ses çıkışı bulunamadı (UCM yapılandırmasını denetleyin)"; fi
-elif var pactl; then
-    n=$(pactl list short sinks 2>/dev/null | wc -l)
-    if [ "$n" -gt 0 ]; then tamam "PulseAudio: $n çıkış aygıtı"; else hata "Ses çıkışı bulunamadı"; fi
+iio_cnt=$(ls -d /sys/bus/iio/devices/iio:device* 2>/dev/null | wc -l)
+if [ "$iio_cnt" -gt 0 ]; then
+    sensor_names=$(cat /sys/bus/iio/devices/iio:device*/name 2>/dev/null | paste -sd' ' -)
+    pass "$iio_cnt IIO sensor(s): $sensor_names"
 else
-    uyari "Ses sunucusu araçları (wpctl/pactl) yok"
+    warn "No IIO sensors detected: auto-rotate / ambient light unavailable"
 fi
-kartlar=$(grep -c ']' /proc/asound/cards 2>/dev/null || true)
-bilgi "ALSA ses kartı: ${kartlar:-0}"
+if [ "$(systemctl is-active iio-sensor-proxy.service 2>/dev/null)" = "active" ]; then pass "iio-sensor-proxy active"
+else info "iio-sensor-proxy inactive (normal without sensors)"; fi
+
+# ------------------------------------------------------------------ audio
+section "Audio"
+if has_cmd wpctl; then
+    sinks=$(wpctl status 2>/dev/null | sed -n '/Sinks:/,/Sources:/p' | grep -c '[0-9]\.' || true)
+    sources=$(wpctl status 2>/dev/null | sed -n '/Sources:/,/Filters:\|Streams:/p' | grep -c '[0-9]\.' || true)
+    if [ "${sinks:-0}" -gt 0 ]; then pass "PipeWire: $sinks sink(s), ${sources:-0} source(s)"
+    else fail "No PipeWire audio sinks found (check UCM profile)"; fi
+elif has_cmd pactl; then
+    n=$(pactl list short sinks 2>/dev/null | wc -l)
+    if [ "$n" -gt 0 ]; then pass "PulseAudio: $n sink(s)"; else fail "No audio sinks found"; fi
+else
+    warn "Audio control tools (wpctl/pactl) missing"
+fi
+cards=$(grep -c ']' /proc/asound/cards 2>/dev/null || true)
+info "ALSA sound cards: ${cards:-0}"
 
 # ------------------------------------------------------------------ wi-fi
-bolum "Wi-Fi"
-if var nmcli; then
+section "Wi-Fi"
+if has_cmd nmcli; then
     wdev=$(nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null | awk -F: '$2=="wifi" {print $1 ":" $3; exit}')
     if [ -z "$wdev" ]; then
-        hata "Wi-Fi aygıtı yok (firmware eksik olabilir: journalctl -b | grep -i firmware)"
+        fail "No Wi-Fi device detected (check firmware: journalctl -b | grep -i firmware)"
     else
-        tamam "Wi-Fi aygıtı: ${wdev%%:*} (${wdev#*:})"
-        [ "$(nmcli radio wifi 2>/dev/null)" = "enabled" ] || uyari "Wi-Fi radyosu kapalı"
-        if [ $TARA -eq 1 ]; then
-            n=$(nmcli -t -f SSID device wifi list --rescan yes 2>/dev/null | grep -c . || true)
-            if [ "${n:-0}" -gt 0 ]; then tamam "Taramada $n ağ görüldü"; else uyari "Taramada ağ görülmedi"; fi
+        pass "Wi-Fi device: ${wdev%%:*} (${wdev#*:})"
+        [ "$(nmcli radio wifi 2>/dev/null)" = "enabled" ] || warn "Wi-Fi radio disabled"
+        if [ $SCAN_WIFI -eq 1 ]; then
+            nets=$(nmcli -t -f SSID device wifi list --rescan yes 2>/dev/null | grep -c . || true)
+            if [ "${nets:-0}" -gt 0 ]; then pass "Scan found $nets network(s)"; else warn "Scan found zero networks"; fi
         fi
     fi
-    durum=$(nmcli -t -f STATE general 2>/dev/null)
-    case "$durum" in
-        connected*) tamam "Ağ bağlantısı: $durum" ;;
-        *) uyari "Ağ bağlantısı: ${durum:-bilinmiyor}" ;;
+    nm_state=$(nmcli -t -f STATE general 2>/dev/null)
+    case "$nm_state" in
+        connected*) pass "NetworkManager state: $nm_state" ;;
+        *) warn "NetworkManager state: ${nm_state:-unknown}" ;;
     esac
 else
-    hata "nmcli yok"
+    fail "nmcli missing"
 fi
 
 # ------------------------------------------------------------------ modem
-bolum "Modem, SIM, mobil veri, SMS"
-if ! var mmcli; then
-    hata "ModemManager araçları (mmcli) yok"
+section "Modem, SIM, Cellular, SMS"
+if ! has_cmd mmcli; then
+    fail "ModemManager CLI (mmcli) missing"
 else
-    yol=$(mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -n1)
-    if [ -z "$yol" ]; then
+    modem_path=$(mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -n1)
+    if [ -z "$modem_path" ]; then
         case "$model" in
-            *QEMU*|*qemu*|*"Standard PC"*|bilinmiyor)
-                bilgi "Modem yok (sanal makine)" ;;
+            *QEMU*|*qemu*|*"Standard PC"*|unknown)
+                info "No modem (virtual machine)" ;;
             *)
-                hata "Modem bulunamadı (systemctl status ModemManager rmtfs qrtr-ns; journalctl -b -u ModemManager)" ;;
+                fail "No modem found (check systemctl status ModemManager rmtfs qrtr-ns)" ;;
         esac
     else
-        no=${yol##*/}
-        K=$(mmcli -m "$no" -K 2>/dev/null)
-        # "anahtar   : değer" satırlarından tam anahtar eşleşmesiyle değer okur
-        al() { printf '%s\n' "$K" | awk -v k="$1" -F' *: ' '$1 == k { print $2; exit }'; }
-        tamam "Modem: $(al modem.generic.manufacturer) $(al modem.generic.model)"
-        durum=$(al modem.generic.state)
-        case "$durum" in
-            failed) hata "Modem durumu: failed ($(al modem.generic.state-failed-reason))" ;;
-            locked) uyari "SIM kilitli: PIN girin (Ayarlar → Mobil)" ;;
-            disabled) uyari "Modem kapalı (mmcli -m $no -e ile açılır)" ;;
-            *) tamam "Modem durumu: $durum" ;;
+        mid=${modem_path##*/}
+        KV=$(mmcli -m "$mid" -K 2>/dev/null)
+        kv_get() { printf '%s\n' "$KV" | awk -v k="$1" -F' *: ' '$1 == k { print $2; exit }'; }
+        pass "Modem: $(kv_get modem.generic.manufacturer) $(kv_get modem.generic.model)"
+        mstate=$(kv_get modem.generic.state)
+        case "$mstate" in
+            failed) fail "Modem state: failed ($(kv_get modem.generic.state-failed-reason))" ;;
+            locked) warn "SIM locked: enter PIN in Settings -> Mobile" ;;
+            disabled) warn "Modem disabled (enable with mmcli -m $mid -e)" ;;
+            *) pass "Modem state: $mstate" ;;
         esac
-        sim=$(al modem.generic.sim)
-        if [ -n "$sim" ] && [ "$sim" != "--" ]; then tamam "SIM takılı"
-        else uyari "SIM kart görülmedi"; fi
-        sinyal=$(al modem.generic.signal-quality.value)
-        teknoloji=$(al modem.generic.access-technologies.value[1])
-        [ -n "$teknoloji" ] || teknoloji=$(al modem.generic.access-technologies)
-        if [ -n "$sinyal" ] && [ "$sinyal" -gt 0 ] 2>/dev/null; then tamam "Sinyal: %$sinyal ${teknoloji:+($teknoloji)}"
-        else uyari "Sinyal yok"; fi
-        op=$(al modem.3gpp.operator-name)
-        [ -n "$op" ] && [ "$op" != "--" ] && tamam "Operatör: $op"
-        kayit=$(al modem.3gpp.registration-state)
-        case "$kayit" in
-            home|roaming) tamam "Şebekeye kayıtlı ($kayit)" ;;
+        sim_path=$(kv_get modem.generic.sim)
+        if [ -n "$sim_path" ] && [ "$sim_path" != "--" ]; then pass "SIM present"
+        else warn "No SIM card detected"; fi
+        signal=$(kv_get modem.generic.signal-quality.value)
+        tech=$(kv_get modem.generic.access-technologies.value[1])
+        [ -n "$tech" ] || tech=$(kv_get modem.generic.access-technologies)
+        if [ -n "$signal" ] && [ "$signal" -gt 0 ] 2>/dev/null; then
+            pass "Signal quality: $signal% ${tech:+($tech)}"
+        else
+            warn "No cellular signal"
+        fi
+        operator_name=$(kv_get modem.3gpp.operator-name)
+        [ -n "$operator_name" ] && [ "$operator_name" != "--" ] && pass "Operator: $operator_name"
+        reg=$(kv_get modem.3gpp.registration-state)
+        case "$reg" in
+            home|roaming) pass "Network registration: $reg" ;;
             "") ;;
-            *) uyari "Şebeke kaydı: $kayit" ;;
+            *) warn "Network registration: $reg" ;;
         esac
         if nmcli -t -f TYPE,STATE connection show --active 2>/dev/null | grep -q '^gsm:activated'; then
-            tamam "Mobil veri bağlantısı etkin"
+            pass "Cellular data active"
         else
-            uyari "Mobil veri bağlantısı etkin değil (Ayarlar → Mobil → APN)"
+            warn "Cellular data inactive (check APN in Settings -> Mobile)"
         fi
-        if mmcli -m "$no" --messaging-status >/dev/null 2>&1; then tamam "SMS desteği var"
-        else uyari "SMS desteği raporlanmadı"; fi
-        sesli=$(al modem.generic.current-capabilities.value[1])
-        bilgi "Yetenekler: ${sesli:-$(al modem.generic.current-capabilities)}"
+        if mmcli -m "$mid" --messaging-status >/dev/null 2>&1; then pass "SMS messaging supported"
+        else warn "SMS capability not reported"; fi
+        caps=$(kv_get modem.generic.current-capabilities.value[1])
+        info "Modem capabilities: ${caps:-$(kv_get modem.generic.current-capabilities)}"
 
-        # -------------------------------------------- acil arama hazırlığı
-        bolum "Acil arama (112) hazırlığı"
-        # Yalnızca okur; arama başlatmaz.
-        if mmcli -m "$no" --voice-list-calls >/dev/null 2>&1; then
-            tamam "Modem sesli arama arayüzü var (Telefon uygulaması arama yapabilir)"
+        section "Emergency Call (112) Readiness"
+        if mmcli -m "$mid" --voice-list-calls >/dev/null 2>&1; then
+            pass "Modem voice calling interface ready"
         else
-            hata "Modemde sesli arama arayüzü yok: arama, 112 dahil, YAPILAMAZ"
+            fail "Modem lacks voice interface: calls including 112 CANNOT be placed"
         fi
-        if [ -n "$sim" ] && [ "$sim" != "--" ]; then
-            SK=$(mmcli -i "$sim" -K 2>/dev/null)
-            acil=$(printf '%s\n' "$SK" | awk -F' *: ' '$1 ~ /^sim\.properties\.emergency-numbers\.value/ {print $2}' | paste -sd' ' -)
-            if [ -n "$acil" ]; then bilgi "SIM'deki acil numaralar: $acil"; fi
+        if [ -n "$sim_path" ] && [ "$sim_path" != "--" ]; then
+            SK=$(mmcli -i "$sim_path" -K 2>/dev/null)
+            ecodes=$(printf '%s\n' "$SK" | awk -F' *: ' '$1 ~ /^sim\.properties\.emergency-numbers\.value/ {print $2}' | paste -sd' ' -)
+            [ -n "$ecodes" ] && info "SIM emergency numbers: $ecodes"
         fi
-        bilgi "112, 3GPP gereği SIM olmasa bile modemin acil numarasıdır."
-        case "$teknoloji" in
+        info "112 is mandatory by 3GPP even without an active SIM."
+        case "$tech" in
             *lte*|*5gnr*)
-                bilgi "Şebeke LTE/5G: arama VoLTE (IMS) ya da 2G/3G'ye düşerek (CSFB) yapılır."
-                bilgi "Operatör 2G/3G'yi kapattığı bölgede VoLTE gerekir; VoLTE bu cihazda doğrulanmadı."
-                ;;
+                info "LTE/5G network: emergency calls require VoLTE (IMS) or CSFB (2G/3G fallback)." ;;
         esac
     fi
 fi
 
 # ------------------------------------------------------------------ bluetooth
-bolum "Bluetooth"
-if var bluetoothctl && [ "$(systemctl is-active bluetooth.service 2>/dev/null)" = "active" ]; then
-    if bluetoothctl show 2>/dev/null | grep -q 'Controller'; then tamam "Bluetooth denetleyicisi var"
-    else uyari "Bluetooth denetleyicisi yok (firmware gerekebilir; KURULUM.md'ye bakın)"; fi
+section "Bluetooth"
+if has_cmd bluetoothctl && [ "$(systemctl is-active bluetooth.service 2>/dev/null)" = "active" ]; then
+    if bluetoothctl show 2>/dev/null | grep -q 'Controller'; then pass "Bluetooth controller present"
+    else warn "No Bluetooth controller found (firmware may be missing)"; fi
 else
-    uyari "Bluetooth servisi çalışmıyor"
+    warn "Bluetooth service inactive"
 fi
 
-# ------------------------------------------------------------------ güvenlik ve başarım (DR2)
-bolum "Güvenlik ve başarım (DR2)"
-if [ "$(systemctl is-active nftables.service 2>/dev/null)" = "active" ]; then
-    tamam "Güvenlik duvarı (nftables) etkin"
+# ------------------------------------------------------------------ app runtime & flatpak
+section "Application Runtime"
+if has_cmd flatpak; then
+    remotes=$(flatpak remotes --system --columns=name 2>/dev/null | paste -sd',' -)
+    if [ -n "$remotes" ]; then pass "Flatpak remotes configured: $remotes"
+    else warn "Flatpak installed but no system remote configured yet"; fi
 else
-    hata "Güvenlik duvarı (nftables) etkin değil"
+    warn "Flatpak CLI not installed"
+fi
+
+# ------------------------------------------------------------------ security & performance
+section "Security & Performance"
+if firewall_active; then
+    pass "Firewall active"
+else
+    fail "Firewall (pardusm-guvenlik-duvari / nftables) inactive"
 fi
 if [ -e /run/pardusm/varsayilan-parola ]; then
-    uyari "Varsayılan parola hâlâ değiştirilmedi"
+    warn "Default user password is still active"
 else
-    tamam "Varsayılan parola değiştirildi"
+    pass "Default user password changed"
 fi
-if var systemd-analyze; then
-    sure=$(systemd-analyze time 2>/dev/null | head -n1)
-    [ -n "$sure" ] && bilgi "Açılış süresi (S1.11): $sure"
-    puan=$(systemd-analyze security --no-pager 'pardusm-*.service' 2>/dev/null \
+if has_cmd systemd-analyze; then
+    boot_time=$(systemd-analyze time 2>/dev/null | head -n1)
+    [ -n "$boot_time" ] && info "Boot time: $boot_time"
+    score_line=$(systemd-analyze security --no-pager 'pardusm-*.service' 2>/dev/null \
         | awk '/pardusm-.*\.service/ { s += $2; n++ } END { if (n > 0) printf "%.1f %d", s / n, n }')
-    if [ -n "$puan" ]; then
-        ort=$(printf '%s' "$puan" | awk '{print $1}')
-        adet=$(printf '%s' "$puan" | awk '{print $2}')
-        iyi=$(awk -v a="$ort" 'BEGIN { print (a < 3.0) ? 1 : 0 }')
-        if [ "$iyi" = 1 ]; then
-            tamam "Servis yalıtımı (S1.09, $adet birim): ortalama $ort / 10 (hedef < 3.0)"
+    if [ -n "$score_line" ]; then
+        avg=$(printf '%s' "$score_line" | awk '{print $1}')
+        cnt=$(printf '%s' "$score_line" | awk '{print $2}')
+        within=$(awk -v a="$avg" 'BEGIN { print (a < 3.0) ? 1 : 0 }')
+        if [ "$within" = 1 ]; then
+            pass "Service hardening ($cnt unit(s)): average exposure $avg / 10 (target < 3.0)"
         else
-            uyari "Servis yalıtımı (S1.09, $adet birim): ortalama $ort / 10 (hedef < 3.0)"
+            warn "Service hardening ($cnt unit(s)): average exposure $avg / 10 (target < 3.0)"
         fi
     fi
 fi
 if [ -r /proc/meminfo ]; then
-    ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%d MB boş / %d MB toplam", a/1024, t/1024}' /proc/meminfo)
-    [ -n "$ram" ] && bilgi "Bellek: $ram"
+    ram=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%d MB free / %d MB total", a/1024, t/1024}' /proc/meminfo)
+    [ -n "$ram" ] && info "Memory: $ram"
 fi
-kabuk_mb=$(ps -eo comm,rss 2>/dev/null | awk '$1 ~ /^(pardusm-|phoc|phosh|squeekboard)/ { s += $2 } END { printf "%d", s / 1024 }')
-[ -n "$kabuk_mb" ] && bilgi "Kabuk bellek kullanımı (RSS): ${kabuk_mb} MB"
+shell_mb=$(ps -eo comm,rss 2>/dev/null | awk '$1 ~ /^(pardusm-|phoc|phosh|squeekboard)/ { s += $2 } END { printf "%d", s / 1024 }')
+[ -n "$shell_mb" ] && info "Shell memory footprint (RSS): ${shell_mb} MB"
 
-# ------------------------------------------------------------------ özet
-printf '\n== Özet: %s tamam, %s uyarı, %s hata\n' "$TAMAM" "$UYARI" "$HATA"
-cat <<'METIN'
+# ------------------------------------------------------------------ summary
+printf '\n== Summary: %s pass, %s warn, %s fail\n' "$PASS_COUNT" "$WARN_COUNT" "$FAIL_COUNT"
+cat <<'CHECKLIST'
 
-Elle denenecekler (otomatik yapılmaz):
-  [ ] Telefon uygulamasından arama yap ve gelen aramayı yanıtla; iki yönlü ses
-  [ ] Mesajlar uygulamasından SMS gönder ve al
-  [ ] Wi-Fi'yi kapat, mobil veriyle bir web sayfası aç
-  [ ] Ekran döndürme, parlaklık, ses tuşları, güç tuşuyla uyku/uyanma
-  [ ] Kamera (varsa), şarj, kulaklık
-  [ ] Arama sırasında şebeke türü: arama sürerken `mmcli -m any` çalıştırın;
-      "lte" kalıyorsa VoLTE, "umts/gsm"e düşüyorsa CSFB kullanılıyor
-  [ ] 112: deneme amaçlı ARAMAYIN (meşgul eder, yasal yaptırımı olabilir).
-      Arama yapılabildiği ve şebeke türü doğrulandıktan sonra acil arama
-      desteğini operatörle birlikte doğrulayın. docs/CIHAZLAR.md'ye bakın.
-Sonuçları docs/CIHAZLAR.md'deki test çizelgesine işleyin.
-METIN
-[ "$HATA" -eq 0 ]
+Manual device verification checklist (not automated):
+  [ ] Place and receive a cellular voice call with two-way audio
+  [ ] Send and receive SMS via Chatty
+  [ ] Disable Wi-Fi and load a web page over cellular data
+  [ ] Auto-rotate, display brightness, hardware volume keys, power-key sleep/wake
+  [ ] Camera, USB charging, wired/BT headset audio
+  [ ] Verify VoLTE vs CSFB during active call (`mmcli -m any`)
+  [ ] NEVER test-dial 112 casually; coordinate emergency-call validation with carrier policy (docs/CIHAZLAR.md)
+CHECKLIST
+[ "$FAIL_COUNT" -eq 0 ]

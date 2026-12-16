@@ -1,33 +1,26 @@
 #!/bin/sh
-# Varsayılan parola hâlâ kullanılıyor mu? (root olarak, açılışta ve /etc/shadow
-# her değiştiğinde çalışır.)
-#
-# İmaj derlenirken hooks/ozellestir.sh varsayılan parolanın özetini
-# /var/lib/pardusm/varsayilan-parola dosyasına "kullanıcı:özet" olarak yazar
-# (yalnızca root okur). Kullanıcının şimdiki özeti hâlâ aynıysa parola
-# değiştirilmemiştir: herkesin okuyabildiği /run/pardusm/varsayilan-parola
-# işareti oluşturulur. Hoş Geldin uygulaması bu işarete bakar. Parolanın
-# kendisi ya da özeti hiçbir zaman herkesin okuyabildiği bir yere yazılmaz.
+# Checks whether the image default password hash is still present in /etc/shadow.
+# Writes a world-readable marker file at /run/pardusm/varsayilan-parola (username only,
+# never hashes or secrets) for Welcome and Center notifications.
 set -eu
 
-KAYIT=/var/lib/pardusm/varsayilan-parola
-ISARET=/run/pardusm/varsayilan-parola
+RECORD=/var/lib/pardusm/varsayilan-parola
+MARKER=/run/pardusm/varsayilan-parola
 
-if [ ! -r "$KAYIT" ]; then
-    rm -f "$ISARET"
+if [ ! -r "$RECORD" ]; then
+    rm -f "$MARKER"
     exit 0
 fi
 
-kullanici=$(cut -d: -f1 "$KAYIT")
-eski_ozet=$(cut -d: -f2- "$KAYIT")
-simdiki_ozet=$(getent shadow "$kullanici" | cut -d: -f2)
+username=$(cut -d: -f1 "$RECORD")
+expected_hash=$(cut -d: -f2- "$RECORD")
+current_hash=$(getent shadow "$username" | cut -d: -f2)
 
-if [ -n "$simdiki_ozet" ] && [ "$simdiki_ozet" = "$eski_ozet" ]; then
+if [ -n "$current_hash" ] && [ "$current_hash" = "$expected_hash" ]; then
     mkdir -p /run/pardusm
-    printf '%s\n' "$kullanici" > "$ISARET.yeni"
-    chmod 0644 "$ISARET.yeni"
-    mv -f "$ISARET.yeni" "$ISARET"
+    printf '%s\n' "$username" > "$MARKER.tmp"
+    chmod 0644 "$MARKER.tmp"
+    mv -f "$MARKER.tmp" "$MARKER"
 else
-    # Parola değiştirildi: işareti ve artık gereksiz kaydı kaldır
-    rm -f "$ISARET" "$KAYIT"
+    rm -f "$MARKER" "$RECORD"
 fi

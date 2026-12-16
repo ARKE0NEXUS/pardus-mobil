@@ -62,12 +62,12 @@ ayrı bir kararla yapılır (zram ve küçük bellekte btrfs başarımı ölçü
 
 ## 3. Kurulum ve kurtarma aracı
 
-> **Durum:** kurulum betiği yapıldı (`scripts/telefona-yaz.sh`: model, kilit, A/B ve onay
+> **Durum:** kurulum betiği yapıldı (`scripts/flash-phone.sh`: model, kilit, A/B ve onay
 > denetimli; 18 test). Kurtarma ortamı yapılmadı (ANA-PLAN S3).
 
 - **Bugün:** `fastboot` ile elle yazma (`cihazlar/sdm845/KURULUM.md`).
 - **Yapıldı:** Bilgisayarda çalışan kurulum betiği
-  (`scripts/telefona-yaz.sh`). Bağlı cihazı `fastboot getvar product` ile
+  (`scripts/flash-phone.sh`). Bağlı cihazı `fastboot getvar product` ile
   tanır, doğru boot.img'yi seçer, SHA256SUMS'u doğrular, kullanıcıdan açık
   onay alır, A/B yuvasını ayarlar. Yanlış modele yazmayı engellemek en
   önemli görevidir.
@@ -104,5 +104,5 @@ ve bu doğru kalmalı.
   ekran, kilit ekranı, durum ve gezinme çubukları ([`KABUK-TASARIM.md`](KABUK-TASARIM.md)).
   Kabuk parçaları C++/Qt Widgets ile yazılır; var olan Rust/GTK uygulamaları öyle kalır.
 - **Derleme: yapıldı.** Hepsi Pardus 25 chroot'unda, Pardus'un paketleriyle internetsiz
-  derlenir (`scripts/uygulama-chroot-derle.sh`; Rust ve CMake).
+  derlenir (`scripts/build-apps-chroot.sh`; Rust ve CMake).
 - **Sıradaki adaylar:** Merkez'e "Yedekleme" sayfası (ANA-PLAN U1.10), birleşik Ayarlar (U1.04).

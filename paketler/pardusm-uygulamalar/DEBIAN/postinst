@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ] && [ -f /usr/share/pardusm/flathub.flatpakrepo ] && command -v flatpak >/dev/null 2>&1; then
+    flatpak remote-add --system --if-not-exists flathub /usr/share/pardusm/flathub.flatpakrepo || \
+        echo "pardusm-uygulamalar: Flathub remote can be configured on first boot." >&2
+fi

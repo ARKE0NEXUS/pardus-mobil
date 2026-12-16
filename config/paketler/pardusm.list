@@ -1,4 +1,4 @@
-# Pardus Mobil üst paketleri (paketler/ altında, scripts/paket-derle.sh ile depoya girer).
+# Pardus Mobil meta-packages (built from paketler/ into local apt repo via scripts/build-packages.sh).
 # Asıl paket listesi bu üst paketlerin DEBIAN/control dosyalarındadır:
 #   paketler/pardusm-temel        sistem + Phosh arayüzü
 #   paketler/pardusm-uygulamalar  telefon uygulamaları

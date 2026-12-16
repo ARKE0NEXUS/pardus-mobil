@@ -1,13 +1,11 @@
-// Pardus Mobil: Phosh ile Pardus Mobil kabuğu arasında geçiş (pardusm-kabuk-gec).
-// Yalnızca etkin yerel oturumdaki sudo grubu üyeleri, parolayla doğrulandıktan sonra
-// bu iki servisi başlatabilir (kilitliyken parolasız yeniden başlatma engellenir).
+// Pardus Mobile: allow active local sudo-group session members to switch between Phosh and Pardus shell.
 polkit.addRule(function (action, subject) {
     if (action.id !== "org.freedesktop.systemd1.manage-units")
         return polkit.Result.NOT_HANDLED;
-    var birim = action.lookup("unit");
-    var eylem = action.lookup("verb");
-    if ((birim === "pardusm-kabuk.service" || birim === "phosh.service") &&
-        eylem === "start" &&
+    var unit = action.lookup("unit");
+    var verb = action.lookup("verb");
+    if ((unit === "pardusm-kabuk.service" || unit === "phosh.service") &&
+        verb === "start" &&
         subject.local && subject.active && subject.isInGroup("sudo"))
         return polkit.Result.AUTH_ADMIN;
     return polkit.Result.NOT_HANDLED;

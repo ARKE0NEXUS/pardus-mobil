@@ -1,19 +1,22 @@
 #!/bin/sh
-# Pardus Mobil Merkezi'nin yetki gerektiren işlemleri. Yalnızca aşağıdaki
-# sabit işlemleri yapar; pkexec ve polkit kuralıyla çağrılır:
-#   pkexec /usr/libexec/pardusm-merkez-yardimci <işlem>
-#   pin-ayarla: yeni PIN standart girdiden okunur, çağıran kullanıcıya yazılır
-#   disk-anahtari-yenile: disk parolası standart girdiden; LUKS birim anahtarı yenilenir
-#   disk-parolasi-degistir: şimdiki ve yeni disk parolası standart girdiden (iki satır)
+# Privileged operations helper for Pardus Mobile Center.
+# Accepts strictly allow-listed subcommands invoked via pkexec + PolicyKit:
+#   firewall-enable / guvenlik-duvari-ac
+#   firewall-disable / guvenlik-duvari-kapat
+#   auto-updates-enable / otomatik-guncelleme-ac
+#   auto-updates-disable / otomatik-guncelleme-kapat
+#   set-pin / pin-ayarla (reads PIN from stdin)
+#   reencrypt-disk / disk-anahtari-yenile (reads passphrase from stdin)
+#   change-disk-password / disk-parolasi-degistir (reads old & new passphrase lines from stdin)
 set -eu
 umask 077
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
-LC_ALL=C; export LC_ALL   # karakter aralıkları ([!!-~]) yerelden bağımsız olsun
+LC_ALL=C; export LC_ALL
 
-BIRIM=pardusm-guvenlik-duvari.service
-KULLANICI_AYARI=/etc/apt/apt.conf.d/53pardusm-kullanici
+FIREWALL_UNIT=pardusm-guvenlik-duvari.service
+USER_APT_CFG=/etc/apt/apt.conf.d/53pardusm-kullanici
 
-pin_gecerli() { # pin -> 0 geçerli; aynı kurallar Rust tarafında da var (sistem::pin_denetle)
+validate_pin() { # returns 0 if valid; mirrored by system::validate_pin
     case "$1" in
         *[!0-9]*|"") return 1 ;;
     esac
@@ -21,82 +24,78 @@ pin_gecerli() { # pin -> 0 geçerli; aynı kurallar Rust tarafında da var (sist
     case "$1" in
         147147|123456|1234567|12345678|123456789|1234567890|654321|987654|9876543210) return 1 ;;
     esac
-    # Hep aynı rakam (111111 gibi)
     [ -n "$(printf '%s' "$1" | tr -d "$(printf '%s' "$1" | cut -c1)")" ] || return 1
     return 0
 }
 
-kok_luks_aygiti() { # kök dosya sistemi LUKS kabındaysa altındaki aygıt (/dev/vda gibi)
+root_luks_device() {
     dm=$(basename "$(readlink -f "$(findmnt -no SOURCE /)")")
     case "$(cat "/sys/block/$dm/dm/uuid" 2>/dev/null)" in CRYPT-LUKS*) ;; *) return 1 ;; esac
-    alt=$(ls "/sys/block/$dm/slaves" 2>/dev/null | head -n1)
-    [ -n "$alt" ] && echo "/dev/$alt"
+    slave=$(ls "/sys/block/$dm/slaves" 2>/dev/null | head -n1)
+    [ -n "$slave" ] && echo "/dev/$slave"
 }
 
-disk_parolasi_gecerli() { # aynı kurallar Rust tarafında da var (sistem::disk_parolasi_denetle)
+validate_disk_passphrase() { # mirrored by system::validate_disk_passphrase
     [ ${#1} -ge 6 ] || return 1
-    # Yalnızca boşluksuz yazdırılabilir ASCII ('!'..'~'): açılıştaki unl0kr klavyesi "us"
     case "$1" in *[!!-~]*) return 1 ;; esac
     [ "$1" != 147147 ]
 }
 
 case "${1:-}" in
-    guvenlik-duvari-ac)    systemctl enable --now "$BIRIM" ;;
-    guvenlik-duvari-kapat) systemctl disable --now "$BIRIM" ;;
-    otomatik-guncelleme-ac) rm -f "$KULLANICI_AYARI" ;;
-    otomatik-guncelleme-kapat)
-        printf '%s\n' '// Pardus Mobil Merkezi: kullanıcı otomatik güvenlik güncellemelerini kapattı.' \
-            'APT::Periodic::Unattended-Upgrade "0";' > "$KULLANICI_AYARI"
-        chmod 0644 "$KULLANICI_AYARI"
+    firewall-enable|guvenlik-duvari-ac)      systemctl enable --now "$FIREWALL_UNIT" ;;
+    firewall-disable|guvenlik-duvari-kapat)  systemctl disable --now "$FIREWALL_UNIT" ;;
+    auto-updates-enable|otomatik-guncelleme-ac) rm -f "$USER_APT_CFG" ;;
+    auto-updates-disable|otomatik-guncelleme-kapat)
+        printf '%s\n' '// Pardus Mobile Center: user disabled automatic security updates.' \
+            'APT::Periodic::Unattended-Upgrade "0";' > "$USER_APT_CFG"
+        chmod 0644 "$USER_APT_CFG"
         ;;
-    pin-ayarla)
-        UID_NO="${PKEXEC_UID:-}"
-        case "$UID_NO" in ''|*[!0-9]*) echo "pin-ayarla yalnızca pkexec ile çağrılır" >&2; exit 2 ;; esac
-        [ "$UID_NO" -ge 1000 ] || { echo "sistem kullanıcısının PIN'i değiştirilemez" >&2; exit 2; }
-        KULLANICI=$(getent passwd "$UID_NO" | cut -d: -f1)
-        [ -n "$KULLANICI" ] || { echo "kullanıcı bulunamadı" >&2; exit 2; }
+    set-pin|pin-ayarla)
+        UID_NUM="${PKEXEC_UID:-}"
+        case "$UID_NUM" in ''|*[!0-9]*) echo "set-pin must be invoked via pkexec" >&2; exit 2 ;; esac
+        [ "$UID_NUM" -ge 1000 ] || { echo "cannot modify system user PIN" >&2; exit 2; }
+        USERNAME=$(getent passwd "$UID_NUM" | cut -d: -f1)
+        [ -n "$USERNAME" ] || { echo "user not found" >&2; exit 2; }
         IFS= read -r PIN || true
-        pin_gecerli "$PIN" || { echo "PIN 6-12 rakam olmalı ve basit bir dizi olmamalı" >&2; exit 3; }
-        printf '%s:%s\n' "$KULLANICI" "$PIN" | chpasswd
+        validate_pin "$PIN" || { echo "PIN must be 6-12 non-trivial digits" >&2; exit 3; }
+        printf '%s:%s\n' "$USERNAME" "$PIN" | chpasswd
         ;;
-    disk-anahtari-yenile)
-        # Bütün imajlar aynı birim anahtarıyla gelir: sistem açıkken yeniden şifrele.
-        # Yarıda kalırsa bir sonraki açılışta/çağrıda kaldığı yerden sürer.
-        AYGIT=$(kok_luks_aygiti) || { echo "kök dosya sistemi şifreli değil" >&2; exit 2; }
-        IFS= read -r PAROLA || true
-        [ -n "$PAROLA" ] || { echo "disk parolası boş" >&2; exit 3; }
+    reencrypt-disk|disk-anahtari-yenile)
+        DEV=$(root_luks_device) || { echo "root filesystem is not encrypted" >&2; exit 2; }
+        IFS= read -r PASSPHRASE || true
+        [ -n "$PASSPHRASE" ] || { echo "disk passphrase cannot be empty" >&2; exit 3; }
         mkdir -p /run/pardusm /var/lib/pardusm
         exec 9>/run/pardusm/disk.lock
-        flock -n 9 || { echo "başka bir disk şifreleme işlemi sürüyor" >&2; exit 5; }
-        trap 'echo hata > /run/pardusm/disk-anahtari-durum' INT TERM HUP
-        echo calisiyor > /run/pardusm/disk-anahtari-durum
-        if printf '%s' "$PAROLA" | cryptsetup reencrypt --resilience checksum --key-file=- "$AYGIT"; then
+        flock -n 9 || { echo "another disk encryption task is active" >&2; exit 5; }
+        trap 'echo error > /run/pardusm/disk-anahtari-durum' INT TERM HUP
+        echo running > /run/pardusm/disk-anahtari-durum
+        if printf '%s' "$PASSPHRASE" | cryptsetup reencrypt --resilience checksum --key-file=- "$DEV"; then
             trap - INT TERM HUP
             touch /var/lib/pardusm/disk-anahtari-yenilendi
-            echo bitti > /run/pardusm/disk-anahtari-durum
+            echo "done" > /run/pardusm/disk-anahtari-durum
         else
             trap - INT TERM HUP
-            echo hata > /run/pardusm/disk-anahtari-durum
-            echo "yeniden şifreleme yapılamadı (disk parolası yanlış olabilir)" >&2
+            echo error > /run/pardusm/disk-anahtari-durum
+            echo "re-encryption failed (incorrect passphrase?)" >&2
             exit 4
         fi
         ;;
-    disk-parolasi-degistir)
-        AYGIT=$(kok_luks_aygiti) || { echo "kök dosya sistemi şifreli değil" >&2; exit 2; }
-        IFS= read -r ESKI || true
-        IFS= read -r YENI || true
-        [ -n "$ESKI" ] || { echo "şimdiki disk parolası boş" >&2; exit 3; }
-        disk_parolasi_gecerli "$YENI" \
-            || { echo "yeni disk parolası en az 6 karakter olmalı; yalnızca İngilizce harf, rakam ve noktalama" >&2; exit 3; }
+    change-disk-password|disk-parolasi-degistir)
+        DEV=$(root_luks_device) || { echo "root filesystem is not encrypted" >&2; exit 2; }
+        IFS= read -r OLD_PW || true
+        IFS= read -r NEW_PW || true
+        [ -n "$OLD_PW" ] || { echo "current disk passphrase is empty" >&2; exit 3; }
+        validate_disk_passphrase "$NEW_PW" \
+            || { echo "new disk passphrase must be at least 6 printable ASCII characters" >&2; exit 3; }
         mkdir -p /run/pardusm
         exec 9>/run/pardusm/disk.lock
-        flock -n 9 || { echo "başka bir disk şifreleme işlemi sürüyor" >&2; exit 5; }
-        GECICI=$(mktemp -d /run/pardusm-disk.XXXXXX)
-        trap 'rm -rf "$GECICI"' EXIT INT TERM HUP
-        printf '%s' "$ESKI" > "$GECICI/eski"
-        printf '%s' "$YENI" > "$GECICI/yeni"
-        cryptsetup luksChangeKey --key-file="$GECICI/eski" "$AYGIT" "$GECICI/yeni" \
-            || { echo "disk parolası değiştirilemedi (şimdiki parola yanlış olabilir)" >&2; exit 4; }
+        flock -n 9 || { echo "another disk encryption task is active" >&2; exit 5; }
+        TMP_DIR=$(mktemp -d /run/pardusm-disk.XXXXXX)
+        trap 'rm -rf "$TMP_DIR"' EXIT INT TERM HUP
+        printf '%s' "$OLD_PW" > "$TMP_DIR/old"
+        printf '%s' "$NEW_PW" > "$TMP_DIR/new"
+        cryptsetup luksChangeKey --key-file="$TMP_DIR/old" "$DEV" "$TMP_DIR/new" \
+            || { echo "failed to update disk passphrase" >&2; exit 4; }
         ;;
-    *) echo "pardusm-merkez-yardimci: bilinmeyen işlem: ${1:-}" >&2; exit 2 ;;
+    *) echo "pardusm-merkez-yardimci: unknown action: ${1:-}" >&2; exit 2 ;;
 esac

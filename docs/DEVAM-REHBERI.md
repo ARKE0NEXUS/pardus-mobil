@@ -7,7 +7,7 @@ zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için ger
 
 ## 1. Çalışma kuralları
 
-1. **Dil:** kod tanımlayıcıları, yorumlar, belgeler, commit iletileri Türkçe.
+1. **Dil:** kaynak kod, dosya adları, tanımlayıcılar, teknik yorumlar ve commit iletileri **İngilizce**; son kullanıcı arayüzü `.ts`/`.po`/`.mo` kataloglarıyla **Türkçe**, proje/yönetişim belgeleri Türkçe.
 2. **Kanıt:** bir şey CI çıktısı, QEMU ekran görüntüsü ya da gerçek cihaz sınaması olmadan
    "çalışıyor" diye işaretlenmez. Planlarda işaretler: `[x]` doğrulandı (kanıtı yanında),
    `[~]` yazıldı / doğrulanıyor, `[ ]` yapılmadı.
@@ -20,7 +20,7 @@ zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için ger
    **QML / Qt Quick yok** (CI denetliyor); compositor ile kabuk ayrı süreçler; cihaz farkı
    yalnızca cihaz katmanında (`CK`) ve çekirdekte (`MÇ`).
 6. **Derleme:** her paket Pardus 25 chroot'unda, Pardus'un paketleriyle, internetsiz derlenir
-   (`scripts/uygulama-chroot-derle.sh`); dış paketler imza + SHA256 zinciriyle alınır.
+   (`scripts/build-apps-chroot.sh`); dış paketler imza + SHA256 zinciriyle alınır.
 7. **Küçük adımlar:** her değişiklik ayrı commit, sonra CI; kırmızı CI düzeltilmeden üstüne
    yeni iş eklenmez.
 
@@ -30,10 +30,9 @@ zekâ aracı) projeyi kaldığı yerden, aynı kurallarla sürdürmesi için ger
   geliştirme paketleri) kurulmaz, imaj yerelde derlenmez. Ağır işler GitHub Actions'ta.
 - Windows'ta Python yok; Python ve kabuk betikleri WSL'de çalıştırılır.
 - **Yerel testler (WSL):**
-  - Depo testleri: `./tests/hepsi.sh` (bootimg 50, build 9, paket 147, telefona-yaz 18,
-    yardımcı 15, shellcheck, python).
-  - Kabuğun Qt'siz çekirdeği (35 test):
-    `cmake -S uygulamalar/pardusm-kabuk -B /tmp/kc -DKABUK_YALNIZ_CEKIRDEK=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON && cmake --build /tmp/kc && /tmp/kc/cekirdek-test`
+  - Depo testleri: `./tests/run-all.sh` (bootimg, build, package, flash-phone, helper, uefi, device, i18n, shellcheck, python AST).
+  - Kabuğun Qt'siz çekirdeği (`shell_core`):
+    `cmake -S uygulamalar/pardusm-kabuk -B /tmp/kc -DSHELL_CORE_ONLY=ON -DSHELL_SANITIZER=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON && cmake --build /tmp/kc && ctest --test-dir /tmp/kc --output-on-failure`
   - Kabuğun Qt arayüzü yerelde derlenemez (Ubuntu 24.04'te layer-shell-qt 6 yok): Denetim
     iş akışının `kabuk` işi Debian 13 kapsayıcısında derler (-Werror, ctest, clang-tidy).
   - Rust uygulamaları (Windows'ta GTK olmadan tip denetimi): `.claude` dışındaki notlar için
@@ -50,8 +49,8 @@ Depo: `ARKE0NEXUS/pardus-mobil`. Araç: `gh` (oturum açık olmalı).
 | İş akışı | Ne zaman | Ne yapar |
 |---|---|---|
 | `denetim.yml` | her gönderimde | shellcheck, paket testleri, Rust uygulamaları, **kabuk (Debian 13)**, arm64 Pardus chroot paketleri |
-| `imaj.yml` | elle | hedef mimarinin yerel sunucusunda (`arm64` / `x86_64`) imaj derler; `qemu`/`qemu-amd64` için QEMU sınamaları + ekran görüntüleri, `amd64-uefi` için OVMF UEFI + GPT testi. Girdiler: `cihaz` (`qemu`/`qemu-amd64`/`amd64-uefi`/`sdm845`/`halium-miatoll`), `sifreli`, `kabuk`, `video` |
-| `cekirdek.yml` | elle | kendi sdm845 çekirdeğimizi kaynaktan derler (`scripts/cekirdek-derle.sh`) |
+| `imaj.yml` | elle | hedef mimarinin yerel sunucusunda (`arm64` / `x86_64`) imaj derler; `qemu`/`qemu-amd64` için QEMU sınamaları + ekran görüntüleri, `amd64-uefi` için OVMF UEFI + GPT testi. Girdiler: `cihaz` (`qemu`/`qemu-amd64`/`amd64-uefi`/`sdm845`), `sifreli`, `kabuk`, `cekirdek`, `video` |
+| `cekirdek.yml` | elle | kendi sdm845 çekirdeğimizi kaynaktan derler (`scripts/build-kernel.sh`) |
 | `video.yml` | elle | tanıtım videosu |
 
 Sık komutlar:
@@ -75,8 +74,8 @@ QEMU sonucu (`pardusm-qemu-sonuc`) içindeki ekranlar **açılıp gözle bakılm
 - **Kabuk günlükleri:** kabuk oturumu PAM ile `session-N.scope`'a taşınır, süreçlerin stderr'i
   günlüğe ulaşmaz. Kabuk süreçleri syslog'a `pardusm-kabuk` kimliğiyle yazar:
   `journalctl -b -t pardusm-kabuk`. Oturumun stderr'i: `$XDG_RUNTIME_DIR/pardusm-kabuk.log`.
-  Durum satırları `PARDUSM-KABUK hazır`, `PARDUSM-KILIT hazır/kilitlendi/açıldı/yanlış`,
-  `PARDUSM-PANEL hazır`, `PARDUSM-GEZINME hazır/ana ekran`, `PARDUSM-KABUK düzen`.
+  Durum satırları `PARDUSM-SHELL ready:`, `PARDUSM-LOCK ready:|locked|unlocked|wrong password`,
+  `PARDUSM-PANEL ready:`, `PARDUSM-NAV ready:|home:`, `PARDUSM-SHELL layout:`, `PARDUSM-NOTIFY`, `PARDUSM-RECENTS`.
 - **QEMU'da GTK4:** 3B hızlandırma yok; GL çizici llvmpipe'a düşüp ilk kareyi dakikalarca
   çizemiyor. `pardusm-cihaz-qemu` oturumda `GSK_RENDERER=cairo` ayarlar (yalnızca QEMU).
 - **Phosh kilit ölçütü:** `ScreenSaver.GetActive` ve `LockedHint` Phosh kilidini göstermez;

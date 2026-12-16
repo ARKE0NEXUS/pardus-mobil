@@ -1,15 +1,14 @@
 [package]
 name = "pardusm-merkez"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Pardus Mobil Merkezi: sistem bilgisi, güvenlik ve tanı"
+description = "Pardus Mobile Center: system info, security posture, emergency medical card, and diagnostics"
 repository = "https://github.com/ARKE0NEXUS/pardus-mobil"
 publish = false
 
-# Sürümler Debian 13 / Pardus 25 deposundaki Rust paketleriyle uyumlu seçildi
-# (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7): arm64 paketi çevrimdışı,
-# chroot içinde derlenebilsin.
+# Versions match Debian 13 / Pardus 25 archive crates
+# (librust-gtk4-dev 0.9, librust-libadwaita-dev 0.7) for offline chroot builds.
 [dependencies]
 gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
 adw = { package = "libadwaita", version = "0.7", features = ["v1_4"] }

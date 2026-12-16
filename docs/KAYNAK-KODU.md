@@ -9,7 +9,7 @@ sağlamasını ister. Pardus Mobil bunu üç katmanda karşılar.
 `pardusm-*` paketlerinin kaynağı bu depodur (`paketler/`). Paketler betik ve
 yapılandırma dosyalarından oluşur; ikili içermez. Her paket
 `/usr/share/doc/<paket>/copyright` (GPL-3.0-or-later) ve `changelog.gz`
-taşır. Bunları `scripts/paket-derle.sh` üretir, `tests/paket-test.sh` denetler.
+taşır. Bunları `scripts/build-packages.sh` üretir, `tests/package-test.sh` denetler.
 
 ### Rust uygulamaları (ikili)
 
@@ -17,9 +17,9 @@ taşır. Bunları `scripts/paket-derle.sh` üretir, `tests/paket-test.sh` denetl
 `pardusm-hosgeldin`) GPL-3.0-or-later lisanslı ikililerdir ve Rust crate'lerini
 (gtk4-rs, libadwaita-rs, glib-rs vb.; çoğu MIT ya da MIT/Apache-2.0) **statik**
 bağlar. Crate'ler crates.io'dan değil, Pardus 25 deposundaki `librust-*-dev`
-paketlerinden alınır (`scripts/uygulama-chroot-derle.sh`). Derleme sırasında
+paketlerinden alınır (`scripts/build-apps-chroot.sh`). Derleme sırasında
 her crate için lisans, yazarlar ve onu sağlayan Pardus/Debian kaynak paketi
-kaydedilir; `scripts/uygulama-paketle.sh` bunlardan:
+kaydedilir; `scripts/package-app.sh` bunlardan:
 
 - `copyright` dosyasına her crate için bir DEP-5 paragrafı (telif sahipleri,
   lisans, kaynak paketi) ve kullanılan her lisansın metnini (MIT gömülü,
@@ -40,11 +40,11 @@ bulunduğunu doğrular.
 ikilinin bağlandığı kütüphaneler derleme günlüğünde listelenir ve QML/Qt Quick'e
 bağlanmadığı CI'da denetlenir. Pakete giren tek üçüncü taraf girdi, istemci kodu
 derlemede üretilen Wayland protokol tanımıdır
-(`uygulamalar/pardusm-kabuk/protokoller/`, kaynağı ve izin bildirimi oradaki README'de).
+(`uygulamalar/pardusm-kabuk/protocols/`, kaynağı ve izin bildirimi oradaki README'de).
 
 ### Kendi sdm845 çekirdeğimiz (deneysel)
 
-`scripts/cekirdek-derle.sh` (Çekirdek iş akışı) çekirdeği Mobian'ın kaynak paketinden derler
+`scripts/build-kernel.sh` (Çekirdek iş akışı) çekirdeği Mobian'ın kaynak paketinden derler
 (bkz. 2. bölüm, aynı doğrulama zinciri). Bu çekirdek dağıtılırsa karşılık gelen kaynak:
 depodaki Mobian kaynak paketi (`linux-6.12-sdm845`, aynı sürüm) + Pardus Mobil yapılandırma eki
 (`config/cekirdek/sdm845.ek`) + derleme betiği; tam `.config` dosyası paketle birlikte
@@ -54,7 +54,7 @@ paketiyle birlikte bu üçü depoda tutulmadan çekirdek ikilisi dağıtılmaz.
 ## 2. Dış depolardan alınan paketler
 
 `config/dis-paketler*.conf` içindeki paketler (ör. Mobian'ın
-`linux-image-6.12-sdm845` çekirdeği) `scripts/dis-paket-al.sh` ile alınır.
+`linux-image-6.12-sdm845` çekirdeği) `scripts/fetch-external-pkgs.sh` ile alınır.
 Betik ikili paketle birlikte **aynı sürümün kaynak paketini** de (`.dsc`,
 `.orig.tar.*`, `.debian.tar.*`) indirir ve Pardus Mobil deposuna ekler.
 Doğrulama zinciri ikiliyle aynıdır: kaynak deponun imzalı `InRelease`
@@ -71,10 +71,10 @@ sudo apt update && apt-get source linux-image-6.12-sdm845
 Yukarıdan (upstream) kaynak: Mobian çekirdek kaynak paketi, `repo.mobian.org`
 deposunun `trixie` dalında (`main/source/Sources.gz`).
 Depoya eklenen kaynak sürümü ikiliyle birebir aynıdır; sürüm bilgisi her
-imajın `kaynak-paketler.txt` dosyasında yazılıdır.
+imajın `source-packages.txt` dosyasında yazılıdır.
 
 Kaynak indirmeyi geçici olarak kapatmak için (yalnızca yerel deneme):
-`PARDUSM_KAYNAK_AL=0 ./scripts/dis-paket-al.sh`. Böyle bir depo dağıtılmamalıdır.
+`PARDUSM_FETCH_SOURCE=0 ./scripts/fetch-external-pkgs.sh`. Böyle bir depo dağıtılmamalıdır.
 
 **Droidian'ın bozuk kaynakları (Halium, 2026-12-15):** Droidian aynı adlı orig
 tarball'ı farklı derlemelerde farklı içerikle yayımlamış; havuzda yalnızca biri
@@ -98,7 +98,7 @@ echo "deb-src https://depo.pardus.org.tr/pardus yirmibes main contrib non-free n
 sudo apt update && apt-get source <paket>
 ```
 
-Her imajın çıktı dizininde `kaynak-paketler.txt` bulunur: imaja giren her
+Her imajın çıktı dizininde `source-packages.txt` bulunur: imaja giren her
 kaynak paketin adı ve tam sürümü. Pardus deposu eski sürümleri kaldırırsa
 `https://snapshot.debian.org` üzerinden aynı sürüm bulunabilir. Bir imajı
 herkese açık dağıtırken, o imajdaki kaynak paketleri en az üç yıl erişilebilir

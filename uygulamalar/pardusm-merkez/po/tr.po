@@ -1,0 +1,251 @@
+# Turkish translation catalog for pardusm-merkez (GNU gettext .po format)
+msgid ""
+msgstr ""
+"Project-Id-Version: pardusm-merkez 0.5.0\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Pardus Mobile Center"
+msgstr "Pardus Mobil Merkezi"
+
+msgid "System"
+msgstr "Sistem"
+
+msgid "Security"
+msgstr "Güvenlik"
+
+msgid "Updates"
+msgstr "Güncelleme"
+
+msgid "Connection"
+msgstr "Bağlantı"
+
+msgid "Diagnostics"
+msgstr "Tanı"
+
+msgid "This phone"
+msgstr "Bu telefon"
+
+msgid "Device"
+msgstr "Cihaz"
+
+msgid "Kernel"
+msgstr "Çekirdek"
+
+msgid "Memory"
+msgstr "Bellek"
+
+msgid "Storage"
+msgstr "Depolama"
+
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+msgid "Pardus Mobile is an independent community project built on Pardus 25; it is not an official product of TÜBİTAK ULAKBİM."
+msgstr "Pardus Mobil, Pardus 25 üzerine kurulmuş bağımsız bir projedir; TÜBİTAK ULAKBİM'in resmî ürünü değildir."
+
+msgid "Emergency & Medical Card"
+msgstr "Acil Durum ve Tıbbi Bilgi Kartı"
+
+msgid "Shown on the lock screen (112) without unlocking the device."
+msgstr "Kilit ekranında (112) kilidi açmadan görüntülenir."
+
+msgid "Full name"
+msgstr "Ad soyad"
+
+msgid "Blood type (e.g. A Rh+)"
+msgstr "Kan grubu (ör. A Rh+)"
+
+msgid "Allergies"
+msgstr "Alerjiler"
+
+msgid "Medications"
+msgstr "Düzenli ilaçlar"
+
+msgid "Medical notes"
+msgstr "Tıbbi notlar"
+
+msgid "Emergency contact name"
+msgstr "Acil kişi adı"
+
+msgid "Emergency contact phone"
+msgstr "Acil kişi telefonu"
+
+msgid "Save medical card"
+msgstr "Tıbbi kartı kaydet"
+
+msgid "Medical card saved to lock screen."
+msgstr "Tıbbi bilgi kartı kilit ekranı için kaydedildi."
+
+msgid "Security posture"
+msgstr "Güvenlik durumu"
+
+msgid "Overall device protection readiness"
+msgstr "Cihaz koruma hazırlık özeti"
+
+msgid "Protection"
+msgstr "Koruma"
+
+msgid "Firewall"
+msgstr "Güvenlik duvarı"
+
+msgid "Blocks incoming connections from outside. Internet access, calls, and tethering remain unaffected."
+msgstr "Dışarıdan gelen bağlantıları reddeder. İnternet, arama ve bağlantı paylaşımı etkilenmez."
+
+msgid "Automatic security updates"
+msgstr "Otomatik güvenlik güncellemeleri"
+
+msgid "Automatically installs Pardus security updates while charging on Wi-Fi."
+msgstr "Pardus güvenlik güncellemelerini şarjdayken ve Wi-Fi'deyken kendiliğinden kurar."
+
+msgid "Failed to update: "
+msgstr "Değiştirilemedi: "
+
+msgid "Password"
+msgstr "Parola"
+
+msgid "Using default password"
+msgstr "Varsayılan parola kullanılıyor"
+
+msgid "Replace the well-known 147147 default password with a custom PIN below."
+msgstr "Herkesçe bilinen 147147 parolasını aşağıdan yeni bir PIN'le değiştirin."
+
+msgid "Custom password set"
+msgstr "Parola değiştirilmiş"
+
+msgid "Default password is no longer active."
+msgstr "Varsayılan parola kullanılmıyor."
+
+msgid "Lock screen PIN"
+msgstr "Kilit ekranı PIN'i"
+
+msgid "6-12 digits. Your current password is requested before applying."
+msgstr "6-12 rakam. Değiştirmek için önce şimdiki parolanız sorulur."
+
+msgid "New PIN"
+msgstr "Yeni PIN"
+
+msgid "Confirm new PIN"
+msgstr "Yeni PIN (tekrar)"
+
+msgid "Change PIN"
+msgstr "PIN'i değiştir"
+
+msgid "PINs do not match."
+msgstr "PIN'ler aynı değil."
+
+msgid "Waiting for authentication…"
+msgstr "Kimlik doğrulaması bekleniyor…"
+
+msgid "PIN updated. Use the new PIN on the lock screen."
+msgstr "PIN değiştirildi. Kilit ekranında yeni PIN'i kullanın."
+
+msgid "Update failed."
+msgstr "Değiştirilemedi."
+
+msgid "Disk encryption"
+msgstr "Disk şifreleme"
+
+msgid "Volume key"
+msgstr "Birim anahtarı"
+
+msgid "Unique to this device (rotated)."
+msgstr "Bu telefona özel (yenilendi)."
+
+msgid "Default volume key active"
+msgstr "Birim anahtarı varsayılan"
+
+msgid "All Pardus Mobile images ship with the same master volume key; changing the passphrase alone is not enough. Rotate the volume key first (takes a few minutes; keep power connected)."
+msgstr "Bütün Pardus Mobil imajları aynı birim anahtarıyla gelir; parolayı değiştirmek tek başına yetmez. Önce anahtarı yenileyin (birkaç dakika sürer, telefonu kapatmayın; yarıda kalırsa kaldığı yerden sürer)."
+
+msgid "Current disk passphrase"
+msgstr "Şimdiki disk parolası"
+
+msgid "Rotate volume key"
+msgstr "Birim anahtarını yenile"
+
+msgid "New disk passphrase"
+msgstr "Yeni disk parolası"
+
+msgid "Confirm disk passphrase"
+msgstr "Yeni disk parolası (tekrar)"
+
+msgid "Change disk passphrase"
+msgstr "Disk parolasını değiştir"
+
+msgid "Enter the current disk passphrase first."
+msgstr "Önce şimdiki disk parolasını yazın."
+
+msgid "Rotating volume key… Do not power off the phone."
+msgstr "Birim anahtarı yenileniyor… Telefonu kapatmayın."
+
+msgid "Volume key rotated. Now set a custom disk passphrase below."
+msgstr "Birim anahtarı yenilendi. Şimdi disk parolasını değiştirin."
+
+msgid "Rotation failed."
+msgstr "Yenilenemedi."
+
+msgid "New passphrases do not match."
+msgstr "Yeni parolalar aynı değil."
+
+msgid "Disk passphrase updated. Use the new passphrase at boot."
+msgstr "Disk parolası değiştirildi. Açılışta yeni parolayı kullanın."
+
+msgid "Last automatic update check"
+msgstr "Son otomatik güncelleme denetimi"
+
+msgid "Not run yet"
+msgstr "Henüz çalışmadı"
+
+msgid "Pending updates"
+msgstr "Bekleyen güncellemeler"
+
+msgid "Checking…"
+msgstr "Denetleniyor…"
+
+msgid "System is up to date"
+msgstr "Sistem güncel"
+
+msgid "Could not check"
+msgstr "Denetlenemedi"
+
+msgid "Open in Software"
+msgstr "Yazılım'da güncelle"
+
+msgid "Install all updates via GNOME Software"
+msgstr "Bütün güncellemeleri GNOME Yazılım'dan kurun"
+
+msgid "USB network"
+msgstr "USB ağı"
+
+msgid "Assigns an address to your computer when connected over a USB cable."
+msgstr "Telefonu USB kablosuyla bilgisayara takınca bilgisayara adres verilir."
+
+msgid "Status"
+msgstr "Durum"
+
+msgid "Not connected"
+msgstr "Bağlı değil"
+
+msgid "SSH access"
+msgstr "SSH ile giriş"
+
+msgid "Installed. From PC run: ssh pardus@172.16.42.1 (USB interface only)"
+msgstr "Kurulu. Bilgisayardan: ssh pardus@172.16.42.1 (yalnızca USB üzerinden açıktır)"
+
+msgid "Not installed. Run: sudo apt install openssh-server"
+msgstr "Kurulu değil. Uçbirimde: sudo apt install openssh-server"
+
+msgid "Inspects modem, SIM, mobile data, Wi-Fi, audio, Bluetooth, battery, sensors, and security without changing settings. Attach this report when filing bugs."
+msgstr "Modem, SIM, mobil veri, Wi-Fi, ses, Bluetooth, pil, sensörler ve güvenliği denetler. Hiçbir ayarı değiştirmez. Hata bildirirken bu raporu ekleyin."
+
+msgid "Generate diagnostic report"
+msgstr "Tanı raporunu oluştur"
+
+msgid "Re-run checks"
+msgstr "Yeniden denetle"
+
+msgid "Failed to launch diagnostic tool."
+msgstr "Tanı aracı çalıştırılamadı."

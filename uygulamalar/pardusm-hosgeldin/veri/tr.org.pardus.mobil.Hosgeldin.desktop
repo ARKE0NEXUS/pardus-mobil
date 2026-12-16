@@ -1,11 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Hoş Geldiniz
-Comment=Pardus Mobil tanıtımı ve ilk ayarlar
+Name=Welcome
+Name[tr]=Hoş Geldiniz
+Comment=Pardus Mobile onboarding and initial settings
+Comment[tr]=Pardus Mobil tanıtımı ve ilk ayarlar
 Exec=pardusm-hosgeldin
-Icon=help-about
+Icon=tr.org.pardus.mobil.Hosgeldin
 Terminal=false
 Categories=GNOME;GTK;Settings;
-Keywords=pardus;mobil;hoş geldin;tanıtım;
+Keywords=pardus;mobile;welcome;onboarding;hoş geldin;tanıtım;
 StartupNotify=true
 X-Purism-FormFactor=Workstation;Mobile;

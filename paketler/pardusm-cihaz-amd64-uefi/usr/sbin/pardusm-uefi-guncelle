@@ -1,36 +1,34 @@
 #!/bin/sh
-# Pardus Mobil: UEFI EFI sistem bölümündeki (/boot/efi/pardusm) çekirdek ve
-# initramfs dosyalarını günceller; önceki sürümü geri dönüş girdisi olarak saklar.
+# Updates kernel and initramfs on the UEFI ESP (/boot/efi/pardusm) while keeping
+# the previous known-good pair (.onceki) as a systemd-boot fallback entry.
 set -eu
 
 EFI="${PARDUSM_EFI:-/boot/efi}"
 BOOT="${PARDUSM_BOOT:-/boot}"
 if [ -z "${PARDUSM_EFI:-}" ] && ! mountpoint -q "$EFI" 2>/dev/null; then
-    echo "pardusm-uefi-guncelle: $EFI bağlı değil (derleme ortamı?), atlanıyor."
+    echo "pardusm-uefi-guncelle: $EFI not mounted (build chroot?), skipping."
     exit 0
 fi
 
-kver() {
+kernel_version() {
     if [ -n "${PARDUSM_KVER:-}" ]; then echo "$PARDUSM_KVER"; return; fi
     linux-version list | linux-version sort | tail -n1
 }
 
-K=$(kver)
-[ -f "$BOOT/vmlinuz-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/vmlinuz-$K yok" >&2; exit 1; }
-[ -f "$BOOT/initrd.img-$K" ] || { echo "pardusm-uefi-guncelle: $BOOT/initrd.img-$K yok" >&2; exit 1; }
-# Birden çok çekirdek kuruluysa eski çekirdeğin kancası yenisini ezmesin
+K=$(kernel_version)
+[ -f "$BOOT/vmlinuz-$K" ] || { echo "pardusm-uefi-guncelle: missing $BOOT/vmlinuz-$K" >&2; exit 1; }
+[ -f "$BOOT/initrd.img-$K" ] || { echo "pardusm-uefi-guncelle: missing $BOOT/initrd.img-$K" >&2; exit 1; }
+
 if [ -n "${PARDUSM_KVER:-}" ] && [ -z "${PARDUSM_BOOT:-}" ] && command -v linux-version >/dev/null 2>&1; then
-    EN_YENI=$(linux-version list 2>/dev/null | linux-version sort | tail -n1 || true)
-    if [ -n "$EN_YENI" ] && linux-version compare "$K" lt "$EN_YENI" 2>/dev/null; then
-        echo "pardusm-uefi-guncelle: $K en yeni çekirdek ($EN_YENI) değil, atlanıyor."
+    LATEST=$(linux-version list 2>/dev/null | linux-version sort | tail -n1 || true)
+    if [ -n "$LATEST" ] && linux-version compare "$K" lt "$LATEST" 2>/dev/null; then
+        echo "pardusm-uefi-guncelle: $K is older than $LATEST, skipping."
         exit 0
     fi
 fi
 
 mkdir -p "$EFI/pardusm" "$EFI/loader/entries"
 
-# Çift kanca (initramfs + kernel postinst) aynı çekirdek için üst üste çalıştığında
-# önceki çalışan çekirdeğin (.onceki) üzerine yeni denenmemiş çekirdek yazılmasın
 if [ -f "$EFI/pardusm/vmlinuz" ] && [ -f "$EFI/pardusm/initrd.img" ]; then
     if ! cmp -s "$BOOT/vmlinuz-$K" "$EFI/pardusm/vmlinuz" \
        || ! cmp -s "$BOOT/initrd.img-$K" "$EFI/pardusm/initrd.img" \
@@ -39,26 +37,26 @@ if [ -f "$EFI/pardusm/vmlinuz" ] && [ -f "$EFI/pardusm/initrd.img" ]; then
             cp -f "$EFI/pardusm/vmlinuz" "$EFI/pardusm/vmlinuz.onceki"
             cp -f "$EFI/pardusm/initrd.img" "$EFI/pardusm/initrd.img.onceki"
             if [ -f "$EFI/loader/entries/pardusm.conf" ]; then
-                sed -e 's/^title.*/title   Pardus Mobil (onceki cekirdek)/' \
+                sed -e 's/^title.*/title   Pardus Mobile (previous kernel)/' \
                     -e 's|^linux.*|linux   /pardusm/vmlinuz.onceki|' \
                     -e 's|^initrd.*|initrd  /pardusm/initrd.img.onceki|' \
                     "$EFI/loader/entries/pardusm.conf" > "$EFI/loader/entries/pardusm-onceki.conf"
             fi
         fi
     else
-        echo "pardusm-uefi-guncelle: $EFI/pardusm zaten güncel (çekirdek $K)"
+        echo "pardusm-uefi-guncelle: $EFI/pardusm already up to date (kernel $K)"
         exit 0
     fi
 fi
 
-cp -f "$BOOT/vmlinuz-$K" "$EFI/pardusm/vmlinuz.yeni"
-cp -f "$BOOT/initrd.img-$K" "$EFI/pardusm/initrd.img.yeni"
-mv -f "$EFI/pardusm/vmlinuz.yeni" "$EFI/pardusm/vmlinuz"
-mv -f "$EFI/pardusm/initrd.img.yeni" "$EFI/pardusm/initrd.img"
+cp -f "$BOOT/vmlinuz-$K" "$EFI/pardusm/vmlinuz.new"
+cp -f "$BOOT/initrd.img-$K" "$EFI/pardusm/initrd.img.new"
+mv -f "$EFI/pardusm/vmlinuz.new" "$EFI/pardusm/vmlinuz"
+mv -f "$EFI/pardusm/initrd.img.new" "$EFI/pardusm/initrd.img"
 if [ -f "$EFI/loader/entries/pardusm.conf" ]; then
-    sed "s|^title.*|title   Pardus Mobil ($K)|" "$EFI/loader/entries/pardusm.conf" \
-        > "$EFI/loader/entries/pardusm.conf.yeni" \
-        && mv -f "$EFI/loader/entries/pardusm.conf.yeni" "$EFI/loader/entries/pardusm.conf"
+    sed "s|^title.*|title   Pardus Mobile ($K)|" "$EFI/loader/entries/pardusm.conf" \
+        > "$EFI/loader/entries/pardusm.conf.new" \
+        && mv -f "$EFI/loader/entries/pardusm.conf.new" "$EFI/loader/entries/pardusm.conf"
 fi
 sync
-echo "pardusm-uefi-guncelle: $EFI/pardusm güncellendi (çekirdek $K)"
+echo "pardusm-uefi-guncelle: updated $EFI/pardusm (kernel $K)"

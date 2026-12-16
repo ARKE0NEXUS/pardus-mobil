@@ -1,66 +1,58 @@
 #!/bin/sh
-# Kök dosya sistemini bölümün (ya da sanal diskin) tamamına genişletir; ilk açılışta
-# pardusm-genislet.service çalıştırır.
-# Kök LUKS şifreliyse (PARDUSM_SIFRELI=1 imajları): LUKS2 veri bölümü "dynamic"
-# boyutludur, kap açılırken aygıtın tamamını kaplar; bölüm açılıştan önce büyükse
-# yalnızca resize2fs yeter. Kap aygıttan küçükse (aygıt açıkken büyütüldüyse)
-# "cryptsetup resize" denenir; ama birim anahtarı çekirdek anahtarlığındayken
-# parola ister ve bu servis etkileşimsizdir (CI 49523447155), bu yüzden
-# başarısızlığı uyarıdır.
+# Expands the root filesystem (and GPT root partition / LUKS container where supported)
+# to fill the underlying block device on first boot (pardusm-genislet.service).
 set -eu
 export LC_ALL=C
 
-kaynak=$(findmnt -no SOURCE /)
-bolum="$kaynak"
-case "$kaynak" in
+root_source=$(findmnt -no SOURCE /)
+part_dev="$root_source"
+case "$root_source" in
     /dev/mapper/*)
-        ad=${kaynak#/dev/mapper/}
-        if command -v cryptsetup >/dev/null && cryptsetup status "$ad" 2>/dev/null | grep -q 'type: *LUKS'; then
-            durum=$(cryptsetup status "$ad")
-            aygit=$(printf '%s\n' "$durum" | awk '$1 == "device:" {print $2}')
-            bolum="$aygit"
+        dm_name=${root_source#/dev/mapper/}
+        if command -v cryptsetup >/dev/null && cryptsetup status "$dm_name" 2>/dev/null | grep -q 'type: *LUKS'; then
+            status_out=$(cryptsetup status "$dm_name")
+            backing_dev=$(printf '%s\n' "$status_out" | awk '$1 == "device:" {print $2}')
+            part_dev="$backing_dev"
         fi
         ;;
 esac
 
-TAMAM=1
-# GPT disk imajlarında (ör. amd64-uefi USB/SSD): önce kök bölümü diskin sonuna büyüt
-if command -v growpart >/dev/null 2>&1 && [ -b "$bolum" ]; then
-    # -r (--raw) + tr: lsblk -no PARTN sayısal sütunu sağa hizalayıp başına boşluk koyar ("    2"),
-    # growpart boşluklu numarayı reddeder (CI 49773675453)
-    ust=$(lsblk -rno PKNAME "$bolum" 2>/dev/null | head -n1 | tr -d '[:space:]')
-    no=$(lsblk -rno PARTN "$bolum" 2>/dev/null | head -n1 | tr -d '[:space:]')
-    if [ -n "$ust" ] && [ -n "$no" ]; then
-        gk=0
-        growpart_cikti=$(growpart "/dev/$ust" "$no" 2>&1) || gk=$?
-        # 0 = büyüdü, 1 = zaten en büyük boyda, >1 = gerçek hata
-        if [ "$gk" -gt 1 ]; then
-            echo "pardusm-genislet: uyarı: growpart /dev/$ust $no başarısız (kod $gk): $growpart_cikti" >&2
-            TAMAM=0
+COMPLETE=1
+if command -v growpart >/dev/null 2>&1 && [ -b "$part_dev" ]; then
+    # Use -r (raw) + tr: lsblk -no PARTN pads numeric output on the left
+    parent_disk=$(lsblk -rno PKNAME "$part_dev" 2>/dev/null | head -n1 | tr -d '[:space:]')
+    part_num=$(lsblk -rno PARTN "$part_dev" 2>/dev/null | head -n1 | tr -d '[:space:]')
+    if [ -n "$parent_disk" ] && [ -n "$part_num" ]; then
+        rc=0
+        gp_out=$(growpart "/dev/$parent_disk" "$part_num" 2>&1) || rc=$?
+        if [ "$rc" -gt 1 ]; then
+            echo "pardusm-genislet: warning: growpart /dev/$parent_disk $part_num failed (code $rc): $gp_out" >&2
+            COMPLETE=0
         fi
     fi
 fi
 
-case "$kaynak" in
+case "$root_source" in
     /dev/mapper/*)
-        ad=${kaynak#/dev/mapper/}
-        if command -v cryptsetup >/dev/null && cryptsetup status "$ad" 2>/dev/null | grep -q 'type: *LUKS'; then
-            durum=$(cryptsetup status "$ad")
-            aygit=$(printf '%s\n' "$durum" | awk '$1 == "device:" {print $2}')
-            boyut=$(printf '%s\n' "$durum" | awk '$1 == "size:" {print $2}')
-            kayma=$(printf '%s\n' "$durum" | awk '$1 == "offset:" {print $2}')
-            toplam=$(blockdev --getsz "$aygit")
-            if [ -n "$boyut" ] && [ -n "$kayma" ] && [ $((boyut + kayma)) -lt "$toplam" ]; then
-                if ! cryptsetup resize "$ad" </dev/null; then
-                    echo "pardusm-genislet: uyarı: şifreli kap henüz büyütülemedi; bir sonraki açılışta tamamlanacak" >&2
-                    TAMAM=0
+        dm_name=${root_source#/dev/mapper/}
+        if command -v cryptsetup >/dev/null && cryptsetup status "$dm_name" 2>/dev/null | grep -q 'type: *LUKS'; then
+            status_out=$(cryptsetup status "$dm_name")
+            backing_dev=$(printf '%s\n' "$status_out" | awk '$1 == "device:" {print $2}')
+            crypt_sectors=$(printf '%s\n' "$status_out" | awk '$1 == "size:" {print $2}')
+            crypt_offset=$(printf '%s\n' "$status_out" | awk '$1 == "offset:" {print $2}')
+            total_sectors=$(blockdev --getsz "$backing_dev")
+            if [ -n "$crypt_sectors" ] && [ -n "$crypt_offset" ] && [ $((crypt_sectors + crypt_offset)) -lt "$total_sectors" ]; then
+                if ! cryptsetup resize "$dm_name" </dev/null; then
+                    echo "pardusm-genislet: warning: LUKS volume could not resize non-interactively; retry on next boot" >&2
+                    COMPLETE=0
                 fi
             fi
         fi
         ;;
 esac
-resize2fs "$kaynak"
-if [ "$TAMAM" -eq 1 ]; then
+
+resize2fs "$root_source"
+if [ "$COMPLETE" -eq 1 ]; then
     mkdir -p /var/lib/pardusm
     touch /var/lib/pardusm/genisletildi
 fi

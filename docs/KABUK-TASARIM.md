@@ -23,9 +23,9 @@ kimlikli plan: [`ANA-PLAN.md`](ANA-PLAN.md) (kabuk: K bölümü).
   prototipin renkleri. Plasma Shell'in ya da Phosh'un kopyası değil.
 - **Davranışın referansı etkileşim prototipidir** (ana ekran + son uygulamalar, dokunmatik
   HTML; proje sahibinin çalışma alanında). Kurallar aşağıdaki "Hareketler" tablosunda ve
-  `src/cekirdek/hareket.cpp`'nin birim testlerinde sabitlenmiştir.
+  `src/core/gesture.cpp`'nin birim testlerinde sabitlenmiştir.
 - **İnternetsiz, denetlenebilir derleme:** paketler Pardus 25 chroot'unda, yalnızca
-  Pardus'un paketleriyle derlenir (`scripts/uygulama-chroot-derle.sh`).
+  Pardus'un paketleriyle derlenir (`scripts/build-apps-chroot.sh`).
 
 ## Teknoloji seçimi
 
@@ -74,7 +74,7 @@ olarak değişti; Rust kodu git geçmişinde (d3d1f1e).
                  │ ana     │   │ panel  │   │ son uygulamalar│   │ kilit ekranı│
                  │ ekran   │   │        │   │                │   │             │
                  └─────────┘   └────────┘   └────────────────┘   └─────────────┘
-                 kabuk süreçleri (C++ + Qt Widgets); ortak çekirdek: kabuk_cekirdek (std C++)
+                 kabuk süreçleri (C++ + Qt Widgets); ortak çekirdek: shell_core (std C++)
 ```
 
 | Süreç | Görev | Protokoller |
@@ -85,8 +85,8 @@ olarak değişti; Rust kodu git geçmişinde (d3d1f1e).
 | panel | saat, pil, ağ, hızlı ayarlar, bildirimler | layer-shell (`top`, ayrılmış bölge) |
 | kilit ekranı | PIN, acil arama | ext-session-lock-v1 |
 
-Hareketlerin kararı ve fiziği tek bir yerde, Qt'siz `kabuk_cekirdek` kütüphanesinde
-(`yay`, `hareket`) durur; aynı kod compositor'de de kullanılabilir.
+Hareketlerin kararı ve fiziği tek bir yerde, Qt'siz `shell_core` kütüphanesinde
+(`spring`, `gesture`) durur; aynı kod compositor'de de kullanılabilir.
 
 ### Özel protokol: `pardusm-hareket-v1`
 
@@ -110,7 +110,7 @@ uygulama pencerelerinin yüzeylerini kendi sürecinden yöneterek yapar; burada 
   `toplevel`, `ext_foreign_toplevel_handle_v1`'dir.
 
 Etkinleştirme, kapatma, küçültme için yeni istek yok: foreign-toplevel yönetimi yeterli.
-XML, compositor adımında `protokoller/pardusm-hareket-v1.xml` olarak yazılır ve
+XML, compositor adımında `protocols/pardusm-hareket-v1.xml` olarak yazılır ve
 `wayland-scanner` ile iki tarafa bağlanır.
 
 ## Hareketler (prototipten)
@@ -132,7 +132,7 @@ Birimler mantıksal piksel ve milisaniye; yay k = 380, z = 0.82 (≈ %1 taşma).
 Sürüklenen uygulamanın ölçeği ekranın %55'i kadar çekişte 1 → 0.58 iner; ana ekran
 geride 0.94 ölçek ve 0.65 karartmayla bekler. Hız, son 90 ms'deki noktalardan ölçülür.
 
-## Şu anki sürüm (pardusm-kabuk 0.5.0): kapsam
+## Şu anki sürüm (pardusm-kabuk 0.7.0): kapsam
 
 Kabuk dört ayrı süreçtir (aynı ikili, farklı kip); hepsi compositor'den ayrı Wayland
 istemcisidir. Biri çökerse oturum yalnızca onu yeniden başlatır.
@@ -184,8 +184,10 @@ istemcisidir. Biri çökerse oturum yalnızca onu yeniden başlatır.
   (squeekboard); varsayılan parola duruyorsa Hoş Geldin açılır. Günlük syslog'a
   `pardusm-kabuk` kimliğiyle (oturum PAM ile kendi kapsamına taşınır, stderr günlüğe
   ulaşmaz), oturumun stderr'i `$XDG_RUNTIME_DIR/pardusm-kabuk.log`'a.
-- **Çekirdek kütüphane** (Qt'siz, yalnızca standart C++): yay, hareket niyeti, Türkçe metin,
-  `.desktop`, SVG yol, düzen, pencere listesi; 35 birim testi.
+- **Çekirdek kütüphane** (`shell_core`, Qt'siz, yalnızca standart C++17): yay, hareket niyeti, Türkçe metin,
+  `.desktop`, SVG yol, düzen, pencere listesi, bildirim kutusu, son uygulamalar, kalıcı kilit durumu (`lock_state`),
+  acil tıbbi kart (`emergency_info`), algısal parlaklık eğrisi (`brightness`) ve boşta karartma durum makinesi (`idle_manager`);
+  `.ts` + `TsTranslator` ile Türkçe UI yerelleştirmesi.
 
 Bilinen sınırlar:
 
@@ -203,7 +205,7 @@ Bilinen sınırlar:
    `input-method`. Telefona göre: tek çıktı + harici ekran masaüstü kipi, döndürme, ölçek, direct scanout.
    (Yalnızca ana hat DRM/KMS + Mesa; Halium `hwcomposer` kapsam dışıdır: `ANA-PLAN.md` `H1.04`.)
 2. `pardusm-hareket-v1` (XML + `wayland-scanner` ile iki tarafın bağlaması); compositor'de
-   kenar bölgesi ve çift tamponlu sahne durumu; kabukta `kabuk_cekirdek::hareket` ve `yay`.
+   kenar bölgesi ve çift tamponlu sahne durumu; kabukta `shell::gesture` ve `shell::spring`.
 3. QEMU'da (virtio-gpu, Pixman ile yazılım çizimi) mevcut CI ile sınama: ekran görüntüsü +
    hareket senaryoları (QMP dokunmatik ile kenardan fırlatma/sürükleme).
 4. OnePlus 6 (sdm845, freedreno GL) üstünde deneme. Gerçek telefona yazma, proje
@@ -240,7 +242,7 @@ günlük kullanımda kilit, arama, SMS, bildirim ve ekran klavyesi sorunsuz.
 - QEMU (İmaj iş akışı, `cihaz=qemu`): `05_Kabuk kilit ekranı` (yanlış PIN açmaz, doğru PIN
   açar), `06_Kabuk ana ekranı`, `07_Kabuktan açılan uygulama`, `08_Hareketle ana ekrana
   dönüş`, loginctl ile yeniden kilitleme; ayrı açılışta 1920x1080 yatay `09_Akıllı tahta ve
-  tablet`, `10_Akıllı tahta kilit ekranı` (`scripts/qemu-tahta.sh`). QEMU'da 3B hızlandırma olmadığından GTK4
+  tablet`, `10_Akıllı tahta kilit ekranı` (`scripts/qemu-board.sh`). QEMU'da 3B hızlandırma olmadığından GTK4
   uygulamaları Cairo ile çizilir (`pardusm-cihaz-qemu` 0.1.5, `GSK_RENDERER=cairo`);
   gerekçe: CI 49543239027'de Merkez'in ilk karesi llvmpipe ile dakikalarca çizilemedi,
   CI 49587855075'te bu ayarla ilk denemede göründü.

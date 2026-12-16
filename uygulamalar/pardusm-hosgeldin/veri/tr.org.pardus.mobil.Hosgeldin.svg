@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Hoş Geldiniz simgesi: Pardus 25 süperelips içinde telefon ve onay işareti -->
+  <defs>
+    <linearGradient id="zemin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4DA6B2"/>
+      <stop offset="1" stop-color="#12292C"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#zemin)" d="M64 6C17 6 6 17 6 64s11 58 58 58 58-11 58-58S111 6 64 6z"/>
+  <rect x="42" y="26" width="44" height="76" rx="10" fill="none" stroke="#EDF5F7" stroke-width="7"/>
+  <path d="M53 64l8 8 15-16" fill="none" stroke="#C3EAF1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="64" cy="89" r="3.5" fill="#EDF5F7"/>
+</svg>

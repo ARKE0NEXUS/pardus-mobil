@@ -2,7 +2,7 @@
 set -e
 
 if [ "$1" = "configure" ]; then
-    # NetworkManager /usr/lib altındaki profilleri sadece root:root 0600 ise okur
+    # NetworkManager requires /usr/lib connection profiles to be root:root 0600
     chmod 0600 /usr/lib/NetworkManager/system-connections/pardusm-usb.nmconnection
     if [ -d /run/systemd/system ]; then
         systemctl --system daemon-reload >/dev/null || true

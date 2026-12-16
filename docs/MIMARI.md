@@ -58,7 +58,7 @@ Cihaz tanımı (hedef biçim; bugün `cihaz.conf` + `sdm845.conf` model tablosu)
 | kimlik | `oneplus-enchilada`, aile `sdm845` (ana hat) | her yer |
 | çekirdek | paket `linux-image-*-pardusm-sdm845`, ek `config/cekirdek/sdm845.ek` | MÇ, açılış |
 | aygıt ağacı | `qcom/sdm845-oneplus-enchilada.dtb` | açılış |
-| açılış | boot.img v0 (DTB ekli, `sdm845.conf`), sayfa 4096, taban/ofsetler, cmdline, A/B, `qbootctl` | `pardusm-bootimg`, `telefona-yaz.sh` |
+| açılış | boot.img v0 (DTB ekli, `sdm845.conf`), sayfa 4096, taban/ofsetler, cmdline, A/B, `qbootctl` | `pardusm-bootimg`, `flash-phone.sh` |
 | ekran | panel türü (OLED/LCD), çözünürlük, ölçek (2.5), yenileme hızı, yuvarlak köşe ve çentik maskesi | compositor, kabuk |
 | dokunmatik | sürücü, eksen dönüşümü, avuç reddi, kenar ölü bölge | compositor |
 | ses ve video | ALSA UCM profili, arama yönlendirmesi, AEC kazançları, V4L2 donanım video çözücü | PipeWire/WirePlumber, oynatıcılar |
@@ -76,7 +76,7 @@ termal ve quirk dosyaları) bu tanımdan **otomatik** üretilir; elle tutulan do
 
 Pardus Mobil yalnızca **ana hat Linux 6.x+ LTS** çekirdeği ve özgür sürücü yığınıyla çalışır
 (karar `H1.04`, 2026-12-15; Halium kapsam dışıdır). Tek bir SoC ailesi çekirdeği + aygıt ağacı
-(`.dtb`) onlarca telefon ve tableti destekler. Kendi derlememiz: `scripts/cekirdek-derle.sh`
+(`.dtb`) onlarca telefon ve tableti destekler. Kendi derlememiz: `scripts/build-kernel.sh`
 (Pardus 25 araç zinciri, kaynak doğrulamalı, `dtbs_check` temiz).
 
 Alt sistemler ve üst katman arayüzleri:

@@ -1,9 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Phosh'a dön
-GenericName=Phosh kabuğuna dön
-Comment=Deneysel Pardus Mobil kabuğundan Phosh'a dön
-Keywords=phosh;kabuk;shell;geri;
+Name=Return to Phosh
+Name[tr]=Phosh'a dön
+GenericName=Switch back to Phosh session
+GenericName[tr]=Phosh kabuğuna dön
+Comment=Switch from experimental Pardus Mobile shell back to Phosh
+Comment[tr]=Deneysel Pardus Mobil kabuğundan Phosh'a dön
+Keywords=phosh;shell;back;kabuk;geri;
 Icon=tr.org.pardus.mobil.Kabuk
 Exec=/usr/libexec/pardusm-kabuk-gec phosh
 OnlyShowIn=X-PardusM;

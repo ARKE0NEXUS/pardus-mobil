@@ -24,16 +24,17 @@ jobs:
       - uses: actions/checkout@v5
       - name: Araçlar
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mmdebstrap reprepro gnupg curl ca-certificates dpkg-dev
           nproc; free -h; df -h /
       - name: Kaynak ve ikili paketler (doğrulamalı)
         run: |
           sudo mkdir -p /srv/pardusm && sudo chown "$(id -un):" /srv/pardusm
-          bash scripts/depo-hazirla.sh
-          bash scripts/dis-paket-al.sh
+          bash scripts/init-repo.sh
+          bash scripts/fetch-external-pkgs.sh
       - name: Kaynaktan derle (bindeb-pkg)
-        run: sudo -E bash scripts/cekirdek-derle.sh --aile "${{ inputs.aile }}" cekirdek
+        run: sudo -E bash scripts/build-kernel.sh --family "${{ inputs.aile }}" cekirdek
       - name: Paket denetimi
         run: |
           sudo chown -R "$(id -un):" cekirdek

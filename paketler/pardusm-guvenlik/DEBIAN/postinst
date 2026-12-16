@@ -1,19 +1,22 @@
 #!/bin/sh
 set -e
 
-BIRIM=pardusm-guvenlik-duvari.service
+UNIT=pardusm-guvenlik-duvari.service
 
 if [ "$1" = "configure" ]; then
-    deb-systemd-helper unmask "$BIRIM" >/dev/null || true
-    if deb-systemd-helper --quiet was-enabled "$BIRIM" || [ -z "$2" ]; then
-        deb-systemd-helper enable "$BIRIM" >/dev/null || true
+    deb-systemd-helper unmask "$UNIT" >/dev/null || true
+    if deb-systemd-helper --quiet was-enabled "$UNIT" || [ -z "$2" ]; then
+        deb-systemd-helper enable "$UNIT" >/dev/null || true
     else
-        deb-systemd-helper update-state "$BIRIM" >/dev/null || true
+        deb-systemd-helper update-state "$UNIT" >/dev/null || true
     fi
     if [ -d /run/systemd/system ]; then
         systemctl --system daemon-reload >/dev/null || true
-        if deb-systemd-helper --quiet was-enabled "$BIRIM" || [ -z "$2" ]; then
-            systemctl restart "$BIRIM" >/dev/null 2>&1 || true
+        if deb-systemd-helper --quiet was-enabled "$UNIT" || [ -z "$2" ]; then
+            systemctl restart "$UNIT" >/dev/null 2>&1 || true
+        fi
+        if command -v sysctl >/dev/null 2>&1; then
+            sysctl --system >/dev/null 2>&1 || true
         fi
     fi
 fi

@@ -1,0 +1,98 @@
+# Turkish translation catalog for pardusm-hosgeldin (GNU gettext .po format)
+msgid ""
+msgstr ""
+"Project-Id-Version: pardusm-hosgeldin 0.5.0\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Welcome"
+msgstr "Hoş Geldiniz"
+
+msgid "Welcome to Pardus Mobile"
+msgstr "Pardus Mobil'e Hoş Geldiniz"
+
+msgid "Let's prepare your phone in a few simple steps."
+msgstr "Telefonunuzu birkaç adımda kullanıma hazırlayalım."
+
+msgid "Wi-Fi Settings"
+msgstr "Wi-Fi Ayarları"
+
+msgid "Mobile Network"
+msgstr "Mobil Ağ"
+
+msgid "Connect to the Internet"
+msgstr "İnternete Bağlanın"
+
+msgid "Connect to Wi-Fi or mobile data to install applications and updates."
+msgstr "Uygulamaları ve güncellemeleri almak için bir Wi-Fi ağına ya da mobil veriye bağlanın."
+
+msgid "Dark theme"
+msgstr "Koyu tema"
+
+msgid "Comfortable for eyes and saves battery"
+msgstr "Göz yormaz, pil tasarrufu sağlar"
+
+msgid "Large text"
+msgstr "Büyük yazı"
+
+msgid "Scales text by 25%"
+msgstr "Metinleri %25 büyütür"
+
+msgid "Appearance"
+msgstr "Görünüm"
+
+msgid "You can change these later from Settings."
+msgstr "Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
+
+msgid "Set numeric PIN"
+msgstr "Rakamlı PIN Belirle"
+
+msgid "Alphanumeric password"
+msgstr "Harf İçeren Parola"
+
+msgid "Change password"
+msgstr "Parolayı Değiştir"
+
+msgid "Change Your Password"
+msgstr "Parolanızı Değiştirin"
+
+msgid "Your phone ships with a publicly known default password that can unlock the device and run admin tasks. A 6-12 digit PIN is recommended."
+msgstr "Telefon herkesin bildiği bir varsayılan parolayla gelir; bu parolayla telefonunuzun kilidi açılabilir ve yönetici işlemleri yapılabilir. Kilit ekranında kullanmak için 6-12 rakamlı bir PIN önerilir."
+
+msgid "Open Pardus Mobile Center"
+msgstr "Pardus Mobil Merkezi'ni Aç"
+
+msgid "Disk Encryption"
+msgstr "Disk Şifrelemesi"
+
+msgid "Your phone's disk is encrypted. All Pardus Mobile images share an initial volume key: rotate the key from Center's Security section (takes a few minutes), then change the boot disk passphrase. You can also do this later."
+msgstr "Telefonunuzun diski şifreli. Bütün Pardus Mobil imajları aynı birim anahtarıyla gelir: Merkez'in Güvenlik bölümünden anahtarı yenileyin (birkaç dakika sürer), ardından açılışta sorulan disk parolasını değiştirin. Bunu daha sonra da yapabilirsiniz."
+
+msgid "You Are Ready"
+msgstr "Hazırsınız"
+
+msgid "You can now start using Pardus Mobile. You can reopen this guide anytime from the application list."
+msgstr "Pardus Mobil'i kullanmaya başlayabilirsiniz. Bu uygulamayı istediğiniz zaman uygulama listesinden yeniden açabilirsiniz."
+
+msgid "Back"
+msgstr "Geri"
+
+msgid "Next"
+msgstr "İleri"
+
+msgid "Start"
+msgstr "Başla"
+
+msgid "The volume key is unique to this phone."
+msgstr "Birim anahtarı bu telefona özel."
+
+msgid "The volume key is still using the image default."
+msgstr "Birim anahtarı hâlâ varsayılan."
+
+msgid "The default password is still active. Change your password to continue."
+msgstr "Varsayılan parola hâlâ kullanılıyor. Devam etmek için parolanızı değiştirin."
+
+msgid "Your password has been updated."
+msgstr "Parolanız değiştirildi."

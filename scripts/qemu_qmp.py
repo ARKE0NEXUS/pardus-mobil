@@ -1,5 +1,4 @@
-"""QEMU sanal telefonu denetleme araçları: QMP (ekran, klavye, dokunmatik) ve
-qemu-guest-agent (misafirde komut). scripts/qemu-ekran.sh kullanır."""
+"""QEMU automation helpers for screenshot capture, QMP input injection, and QGA."""
 import base64
 import json
 import os
@@ -12,344 +11,329 @@ from PIL import Image, ImageChops, ImageStat
 
 
 class Qga:
-    """qemu-guest-agent istemcisi: misafirde komut çalıştırır (guest-exec).
+    """qemu-guest-agent client (guest-exec over UNIX domain socket)."""
 
-    Ajan geç açılabilir ya da hiç olmayabilir (eski imaj); her hata
-    'ajan yok' sayılır ve çağıran ekran sezgisine geri döner."""
+    def __init__(self, sock_path):
+        self.sock_path = sock_path
+        self.sock = None
+        self.buf = b""
 
-    def __init__(self, yol):
-        self.yol = yol
-        self.s = None
-        self.tampon = b""
-
-    def _kapat(self):
-        if self.s is not None:
+    def close(self):
+        if self.sock is not None:
             try:
-                self.s.close()
+                self.sock.close()
             except OSError:
                 pass
-        self.s = None
-        self.tampon = b""
+        self.sock = None
+        self.buf = b""
 
-    def _gonder(self, mesaj):
-        self.s.sendall((json.dumps(mesaj) + "\n").encode("utf-8"))
+    def _send(self, msg):
+        self.sock.sendall((json.dumps(msg) + "\n").encode("utf-8"))
 
-    def _yanit(self, son):
-        """Sonraki JSON yanıtını döndürür (0xFF ayraçlarını ve bozuk satırları atlar)."""
+    def _recv_json(self, deadline):
         while True:
-            while b"\n" not in self.tampon:
-                kalan = son - time.time()
-                if kalan <= 0:
-                    raise TimeoutError("QGA yanıt vermedi")
-                self.s.settimeout(kalan)
-                parca = self.s.recv(65536)
-                if not parca:
-                    raise ConnectionError("QGA bağlantısı kapandı")
-                self.tampon += parca
-            satir, self.tampon = self.tampon.split(b"\n", 1)
-            satir = satir.strip(b"\xff \r\t")
-            if not satir:
+            while b"\n" not in self.buf:
+                rem = deadline - time.time()
+                if rem <= 0:
+                    raise TimeoutError("QGA response timeout")
+                self.sock.settimeout(rem)
+                chunk = self.sock.recv(65536)
+                if not chunk:
+                    raise ConnectionError("QGA connection closed")
+                self.buf += chunk
+            line, self.buf = self.buf.split(b"\n", 1)
+            line = line.strip(b"\xff \r\t")
+            if not line:
                 continue
             try:
-                return json.loads(satir.decode("utf-8"))
+                return json.loads(line.decode("utf-8"))
             except ValueError:
                 continue
 
-    def esitle(self, zaman=5):
-        """guest-sync: eski, yanıtsız kalmış istekleri ayıklar."""
-        if self.s is None:
-            self.s = socket.socket(socket.AF_UNIX)
-            self.s.settimeout(zaman)
-            self.s.connect(self.yol)
-        kimlik = random.randint(1, 2**31 - 1)
-        self._gonder({"execute": "guest-sync", "arguments": {"id": kimlik}})
-        son = time.time() + zaman
-        while self._yanit(son).get("return") != kimlik:
+    def sync(self, timeout=5):
+        if self.sock is None:
+            self.sock = socket.socket(socket.AF_UNIX)
+            self.sock.settimeout(timeout)
+            self.sock.connect(self.sock_path)
+        token = random.randint(1, 2**31 - 1)
+        self._send({"execute": "guest-sync", "arguments": {"id": token}})
+        deadline = time.time() + timeout
+        while self._recv_json(deadline).get("return") != token:
             pass
 
-    def hazir(self):
+    def ready(self):
         try:
-            self.esitle()
+            self.sync()
             return True
         except (OSError, TimeoutError, ConnectionError):
-            self._kapat()
+            self.close()
             return False
 
-    def istek(self, ad, arg=None, zaman=10):
-        mesaj = {"execute": ad}
-        if arg is not None:
-            mesaj["arguments"] = arg
-        self._gonder(mesaj)
-        son = time.time() + zaman
+    def call(self, command, args=None, timeout=10):
+        msg = {"execute": command}
+        if args is not None:
+            msg["arguments"] = args
+        self._send(msg)
+        deadline = time.time() + timeout
         while True:
-            y = self._yanit(son)
-            if "error" in y:
-                raise RuntimeError(f"QGA {ad}: {y['error']}")
-            if "return" in y:
-                return y["return"]
+            resp = self._recv_json(deadline)
+            if "error" in resp:
+                raise RuntimeError(f"QGA {command}: {resp['error']}")
+            if "return" in resp:
+                return resp["return"]
 
-    def calistir(self, komut, zaman=30):
-        """Komutu misafirde root olarak çalıştırır; (çıkış kodu, stdout) ya da None."""
+    def run(self, shell_cmd, timeout=30):
+        """Runs shell_cmd as root inside guest; returns (exit_code, stdout) or None."""
         try:
-            if self.s is None:
-                self.esitle()
-            pid = self.istek("guest-exec", {
-                "path": "/bin/sh", "arg": ["-c", komut], "capture-output": True,
+            if self.sock is None:
+                self.sync()
+            pid = self.call("guest-exec", {
+                "path": "/bin/sh",
+                "arg": ["-c", shell_cmd],
+                "capture-output": True,
             })["pid"]
-            son = time.time() + zaman
-            bekle = 0.05
-            while time.time() < son:
-                d = self.istek("guest-exec-status", {"pid": pid})
-                if d.get("exited"):
-                    cikti = base64.b64decode(d.get("out-data", "")).decode("utf-8", "replace")
-                    if d.get("exitcode", 0) != 0 and d.get("err-data"):
-                        hata = base64.b64decode(d.get("err-data", "")).decode("utf-8", "replace").strip()
-                        if hata:
-                            print(f"  QGA stderr ({d.get('exitcode')}): {hata[:200]}", flush=True)
-                    return d.get("exitcode", -1), cikti
-                time.sleep(bekle)
-                bekle = min(0.5, bekle * 1.5)
-            print(f"  QGA zaman aşımı ({zaman} sn): {komut[:80]}", flush=True)
-        except (OSError, TimeoutError, ConnectionError, RuntimeError, KeyError) as h:
-            print(f"  QGA uyarısı: {h}", flush=True)
-            self._kapat()
+            deadline = time.time() + timeout
+            delay = 0.05
+            while time.time() < deadline:
+                st = self.call("guest-exec-status", {"pid": pid})
+                if st.get("exited"):
+                    out = base64.b64decode(st.get("out-data", "")).decode("utf-8", "replace")
+                    if st.get("exitcode", 0) != 0 and st.get("err-data"):
+                        err = base64.b64decode(st.get("err-data", "")).decode("utf-8", "replace").strip()
+                        if err:
+                            print(f"  QGA stderr ({st.get('exitcode')}): {err[:200]}", flush=True)
+                    return st.get("exitcode", -1), out
+                time.sleep(delay)
+                delay = min(0.5, delay * 1.5)
+            print(f"  QGA timeout ({timeout} s): {shell_cmd[:80]}", flush=True)
+        except (OSError, TimeoutError, ConnectionError, RuntimeError, KeyError) as exc:
+            print(f"  QGA warning: {exc}", flush=True)
+            self.close()
         return None
 
 
-def kullanici_komutu(kullanici, komut):
-    """Komutu kullanıcının oturum D-Bus'ına bağlı olarak (root'tan) çalıştıran kabuk satırı.
-
-    Oturumdan açılan uygulamalar compositor'ün (phoc) ortamını devralır; çizici seçimi
-    (GSK_RENDERER, pardusm-cihaz-qemu) ve güncel WAYLAND_DISPLAY oradan alınır."""
+def user_command(user, command):
+    """Wraps a command to execute inside the target user's Wayland + D-Bus session."""
     return (
-        f"u=$(id -u {kullanici}) && p=$(pgrep -n -x phoc 2>/dev/null || true) && "
+        f"u=$(id -u {user}) && p=$(pgrep -n -x phoc 2>/dev/null || true) && "
         "gsk=$([ -n \"$p\" ] && tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep '^GSK_RENDERER=' || true) && "
         "wl=$(ls -1t /run/user/$u/wayland-[0-9] 2>/dev/null | head -n1 | xargs -r basename || true) && "
-        "runuser -u " + kullanici + " -- env "
+        "runuser -u " + user + " -- env "
         "XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus "
-        "${gsk:+$gsk} WAYLAND_DISPLAY=${wl:-wayland-0} " + komut
+        "${gsk:+$gsk} WAYLAND_DISPLAY=${wl:-wayland-0} " + command
     )
 
 
-def kilit_komutu(kullanici):
-    """Phosh'un org.gnome.ScreenSaver arayüzü (GetActive): kilitliyse 'yes'.
-
-    Phosh logind LockedHint'i güncellemiyor (QEMU'da kilitliyken 'no' okundu);
-    yedek olarak yine de ona bakılır ve kaynağı 'kaynak=' ile yazılır."""
-    ekran_koruyucu = kullanici_komutu(
-        kullanici,
+def _lock_probe_command(user):
+    screensaver = user_command(
+        user,
         "busctl --user call org.gnome.ScreenSaver /org/gnome/ScreenSaver "
-        "org.gnome.ScreenSaver GetActive")
+        "org.gnome.ScreenSaver GetActive",
+    )
     return (
-        f"r=$({ekran_koruyucu} 2>/dev/null); "
-        "case \"$r\" in \"b true\") echo 'yes kaynak=ScreenSaver'; exit 0;; "
-        "\"b false\") echo 'no kaynak=ScreenSaver'; exit 0;; esac; "
-        f"s=$(loginctl show-user {kullanici} -p Display --value 2>/dev/null); "
-        "[ -n \"$s\" ] && echo \"$(loginctl show-session \"$s\" -p LockedHint --value) kaynak=LockedHint\""
+        f"r=$({screensaver} 2>/dev/null); "
+        "case \"$r\" in \"b true\") echo 'yes source=ScreenSaver'; exit 0;; "
+        "\"b false\") echo 'no source=ScreenSaver'; exit 0;; esac; "
+        f"s=$(loginctl show-user {user} -p Display --value 2>/dev/null); "
+        "[ -n \"$s\" ] && echo \"$(loginctl show-session \"$s\" -p LockedHint --value) source=LockedHint\""
     )
 
 
-def kilit_kaynakli(qga, kullanici):
-    """('yes' | 'no' | None, kaynak)"""
-    sonuc = qga.calistir(kilit_komutu(kullanici))
-    if not sonuc or sonuc[0] != 0:
+def lock_status_with_source(qga, user):
+    """Returns ('yes' | 'no' | None, source)."""
+    res = qga.run(_lock_probe_command(user))
+    if not res or res[0] != 0:
         return None, "-"
-    parcalar = sonuc[1].split()
-    deger = parcalar[0] if parcalar else ""
-    kaynak = parcalar[1].split("=", 1)[-1] if len(parcalar) > 1 else "-"
-    return (deger if deger in ("yes", "no") else None), kaynak
+    parts = res[1].split()
+    val = parts[0] if parts else ""
+    src = parts[1].split("=", 1)[-1] if len(parts) > 1 else "-"
+    return (val if val in ("yes", "no") else None), src
 
 
-def kilit_durumu(qga, kullanici):
-    """'yes' / 'no' ya da bilinmiyorsa None."""
-    return kilit_kaynakli(qga, kullanici)[0]
+def lock_status(qga, user):
+    """Returns 'yes', 'no', or None if unknown."""
+    return lock_status_with_source(qga, user)[0]
 
 
-def ekrani_kilitle(qga, kullanici):
-    """Phosh'u kilitler (ScreenSaver.Lock; olmazsa loginctl lock-session)."""
-    kilitle = kullanici_komutu(
-        kullanici,
+def lock_screen(qga, user):
+    """Locks the active Phosh session."""
+    cmd = user_command(
+        user,
         "busctl --user call org.gnome.ScreenSaver /org/gnome/ScreenSaver "
-        "org.gnome.ScreenSaver Lock")
-    return qga.calistir(
-        f"{kilitle} || loginctl lock-session \"$(loginctl show-user {kullanici} -p Display --value)\"")
+        "org.gnome.ScreenSaver Lock",
+    )
+    return qga.run(f"{cmd} || loginctl lock-session \"$(loginctl show-user {user} -p Display --value)\"")
 
 
-def surec_var_mi(qga, ad):
-    """Misafirde bu programın (ör. pardusm-merkez) süreci var mı? (True / False / None)"""
-    sonuc = qga.calistir(f"pgrep -f '(^|/){ad}( |$)' >/dev/null")
-    return None if sonuc is None else sonuc[0] == 0
+def process_running(qga, name):
+    """Returns True/False if process matches name, or None on QGA failure."""
+    res = qga.run(f"pgrep -f '(^|/){name}( |$)' >/dev/null")
+    return None if res is None else res[0] == 0
 
 
 class Qmp:
-    def __init__(self, yol, is_dizini=None):
-        self._dizin_bizim = is_dizini is None
-        self.is_dizini = is_dizini or tempfile.mkdtemp(prefix="pardusm-qmp-")
-        self.s = socket.socket(socket.AF_UNIX)
-        self.s.settimeout(60)
-        # QEMU soketi başladıktan biraz sonra oluşturur (CI 49529804597'de
-        # disk-ac yardımcısı ondan önce bağlanmaya çalıştı)
-        son = time.time() + 60
+    """QEMU Machine Protocol (QMP) client for screen dumps and synthetic HID input."""
+
+    def __init__(self, sock_path, work_dir=None):
+        self._own_dir = work_dir is None
+        self.work_dir = work_dir or tempfile.mkdtemp(prefix="pardusm-qmp-")
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(60)
+        deadline = time.time() + 60
         while True:
             try:
-                self.s.connect(yol)
+                self.sock.connect(sock_path)
                 break
             except (FileNotFoundError, ConnectionRefusedError):
-                if time.time() > son:
+                if time.time() > deadline:
                     raise
                 time.sleep(1)
-        self.f = self.s.makefile("rwb", buffering=0)
-        self._oku()
-        self.komut("qmp_capabilities")
+        self.fh = self.sock.makefile("rwb", buffering=0)
+        self._read_msg()
+        self.cmd("qmp_capabilities")
 
-    def _oku(self):
-        satir = self.f.readline()
-        if not satir:
-            raise RuntimeError("QMP bağlantısı kapandı")
-        return json.loads(satir.decode("utf-8"))
+    def _read_msg(self):
+        line = self.fh.readline()
+        if not line:
+            raise RuntimeError("QMP connection closed")
+        return json.loads(line.decode("utf-8"))
 
-    def komut(self, ad, arg=None):
-        mesaj = {"execute": ad}
-        if arg is not None:
-            mesaj["arguments"] = arg
-        self.f.write((json.dumps(mesaj) + "\n").encode("utf-8"))
+    def cmd(self, name, args=None):
+        msg = {"execute": name}
+        if args is not None:
+            msg["arguments"] = args
+        self.fh.write((json.dumps(msg) + "\n").encode("utf-8"))
         while True:
-            yanit = self._oku()
-            if "return" in yanit:
-                return yanit["return"]
-            if "error" in yanit:
-                print(f"  QMP uyarısı ({ad}): {yanit['error']}", flush=True)
+            resp = self._read_msg()
+            if "return" in resp:
+                return resp["return"]
+            if "error" in resp:
+                print(f"  QMP warning ({name}): {resp['error']}", flush=True)
                 return None
 
-    def tus(self, qcode, tut=100):
-        self.komut("send-key", {
+    def key(self, qcode, hold_ms=100):
+        self.cmd("send-key", {
             "keys": [{"type": "qcode", "data": qcode}],
-            "hold-time": tut,
+            "hold-time": hold_ms,
         })
 
-    def tasi(self, x, y):
-        self.komut("input-send-event", {"events": [
+    def move(self, x, y):
+        self.cmd("input-send-event", {"events": [
             {"type": "abs", "data": {"axis": "x", "value": int(x)}},
             {"type": "abs", "data": {"axis": "y", "value": int(y)}},
         ]})
 
-    def dugme(self, basili):
-        self.komut("input-send-event", {"events": [
-            {"type": "btn", "data": {"button": "left", "down": bool(basili)}},
+    def button(self, pressed):
+        self.cmd("input-send-event", {"events": [
+            {"type": "btn", "data": {"button": "left", "down": bool(pressed)}},
         ]})
 
-    def tikla(self, x, y):
-        self.tasi(x, y)
+    def click(self, x, y):
+        self.move(x, y)
         time.sleep(0.15)
-        self.dugme(True)
+        self.button(True)
         time.sleep(0.18)
-        self.dugme(False)
+        self.button(False)
 
-    def cek(self, dosya=None):
-        ppm = os.path.join(self.is_dizini, "ekran.ppm")
+    def screenshot(self, save_path=None):
+        ppm = os.path.join(self.work_dir, "screen.ppm")
         if os.path.exists(ppm):
             os.remove(ppm)
-        self.komut("screendump", {"filename": ppm})
+        self.cmd("screendump", {"filename": ppm})
         for _ in range(20):
             if os.path.exists(ppm) and os.path.getsize(ppm) > 0:
                 break
             time.sleep(0.5)
         if not os.path.exists(ppm) or os.path.getsize(ppm) == 0:
-            raise RuntimeError("ekran görüntüsü alınamadı")
+            raise RuntimeError("screendump produced empty output")
         for _ in range(3):
             try:
-                with Image.open(ppm) as ham:
-                    im = ham.convert("RGB")
-                    im.load()
+                with Image.open(ppm) as raw:
+                    img = raw.convert("RGB")
+                    img.load()
                 break
             except (OSError, ValueError):
                 time.sleep(0.2)
         else:
-            im = Image.open(ppm).convert("RGB")
-            im.load()
-        if dosya:
-            im.save(dosya)
-            print(f"  {dosya}  (parlaklık={parlaklik(im):.1f})", flush=True)
-        return im
+            img = Image.open(ppm).convert("RGB")
+            img.load()
+        if save_path:
+            img.save(save_path)
+            print(f"  {save_path}  (brightness={brightness(img):.1f})", flush=True)
+        return img
 
-    def kapat(self):
+    def close(self):
         try:
-            self.f.close()
-            self.s.close()
+            self.fh.close()
+            self.sock.close()
         except OSError:
             pass
-        if self._dizin_bizim and os.path.isdir(self.is_dizini):
-            for f in os.listdir(self.is_dizini):
+        if self._own_dir and os.path.isdir(self.work_dir):
+            for entry in os.listdir(self.work_dir):
                 try:
-                    os.remove(os.path.join(self.is_dizini, f))
+                    os.remove(os.path.join(self.work_dir, entry))
                 except OSError:
                     pass
             try:
-                os.rmdir(self.is_dizini)
+                os.rmdir(self.work_dir)
             except OSError:
                 pass
 
 
-def parlaklik(im):
-    return sum(ImageStat.Stat(im).mean) / 3.0
+def brightness(img):
+    return sum(ImageStat.Stat(img).mean) / 3.0
 
 
-def fark(a, b):
-    return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3.0
+def diff(img_a, img_b):
+    return sum(ImageStat.Stat(ImageChops.difference(img_a, img_b)).mean) / 3.0
 
 
-def disk_kilidini_ac(q, qga, parola, ara=None, sure=900):
-    """Şifreli imaj (LUKS): initramfs'teki unl0kr ekranına disk parolasını yazar.
-
-    İlk aydınlık ekran unl0kr kabul edilir; parola yalnızca ekran hâlâ ona
-    benziyorsa (yanlış parola ya da yazılmadı) yeniden yazılır, böylece
-    sistem açıldıktan sonra Phosh kilit ekranına tuş gönderilmez.
-    Sistem açılıp qemu-guest-agent yanıt verince True döner."""
-    son = time.time() + sure
-    ornek = None
-    deneme = 0
-    while time.time() < son:
+def unlock_disk(qmp, qga, passphrase, intermediate_dir=None, timeout=900):
+    """Unlocks a LUKS2 encrypted image at the initramfs unl0kr prompt."""
+    deadline = time.time() + timeout
+    sample = None
+    attempts = 0
+    while time.time() < deadline:
         time.sleep(8)
-        if qga.hazir():
-            print(f"  disk kilidi açıldı ({deneme} deneme); qemu-guest-agent yanıt veriyor", flush=True)
+        if qga.ready():
+            print(f"  disk unlocked ({attempts} attempts); qemu-guest-agent responding", flush=True)
             return True
         try:
-            im = q.cek()
+            img = qmp.screenshot()
         except RuntimeError:
             continue
-        p = parlaklik(im)
-        if ornek is None:
-            if p < 3.0:
-                continue   # unl0kr henüz çizmedi
+        lum = brightness(img)
+        if sample is None:
+            if lum < 3.0:
+                continue
             time.sleep(3)
-            ornek = q.cek()
-            if ara:
-                ornek.save(os.path.join(ara, "d0_disk-sifresi.png"))
-        elif fark(im, ornek) >= 4.0:
-            continue       # ekran değişti: açılış sürüyor
-        if deneme >= 3:
-            print("  HATA: disk parolası 3 kez kabul edilmedi", flush=True)
+            sample = qmp.screenshot()
+            if intermediate_dir:
+                sample.save(os.path.join(intermediate_dir, "d0_disk-passphrase.png"))
+        elif diff(img, sample) >= 4.0:
+            continue
+        if attempts >= 3:
+            print("  ERROR: disk passphrase rejected 3 times", flush=True)
             return False
-        deneme += 1
-        print(f"  unl0kr disk parolası yazılıyor (deneme {deneme}, parlaklık={p:.1f})", flush=True)
-        for ch in parola:
-            q.tus(ch, tut=90)
+        attempts += 1
+        print(f"  typing unl0kr passphrase (attempt {attempts}, brightness={lum:.1f})", flush=True)
+        for ch in passphrase:
+            qmp.key(ch, hold_ms=90)
             time.sleep(0.3)
-        q.tus("ret")
-        time.sleep(20)     # argon2id anahtar türetme + açılış
-    print("  HATA: disk kilidi zaman aşımı", flush=True)
+        qmp.key("ret")
+        time.sleep(20)
+    print("  ERROR: timeout waiting to unlock encrypted disk", flush=True)
     return False
 
 
 if __name__ == "__main__":
-    import sys
-    if len(sys.argv) == 6 and sys.argv[1] == "disk-ac":
-        _q = Qmp(sys.argv[2])
+    if len(sys.argv) == 6 and sys.argv[1] in ("unlock-disk", "disk-ac"):
+        _qmp = Qmp(sys.argv[2])
         _qga = Qga(sys.argv[3])
         try:
-            sys.exit(0 if disk_kilidini_ac(_q, _qga, sys.argv[4], sys.argv[5]) else 1)
+            sys.exit(0 if unlock_disk(_qmp, _qga, sys.argv[4], sys.argv[5]) else 1)
         finally:
-            _q.kapat()
-            _qga._kapat()
-    print("Kullanım: qemu_qmp.py disk-ac <qmp-soketi> <qga-soketi> <parola> <ara-dizin>", file=sys.stderr)
+            _qmp.close()
+            _qga.close()
+    print("Usage: qemu_qmp.py unlock-disk <qmp-sock> <qga-sock> <passphrase> <out-dir>", file=sys.stderr)
     sys.exit(2)

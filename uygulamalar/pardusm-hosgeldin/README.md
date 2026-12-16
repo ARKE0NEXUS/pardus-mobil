@@ -1,33 +1,30 @@
-# Pardus Mobil Hoş Geldin
+# Pardus Mobile Welcome
 
-İlk girişte bir kez açılan tanıtım ve ilk ayarlar uygulaması (Rust + GTK4 +
-libadwaita; 0.2'ye kadar Python'du). 360 px genişliğe uyar.
+First-boot onboarding and security setup wizard (`Rust + GTK4 + libadwaita`,
+360 px mobile responsive, GNU `.po` Turkish localization).
 
-| Sayfa | İçerik |
+| Step | Purpose |
 |---|---|
-| Hoş geldin | Sürüm (`pardusm-temel`) |
-| Bağlantı | Wi-Fi ve Mobil Ağ ayarları |
-| Görünüm | Koyu tema, büyük yazı (`org.gnome.desktop.interface`) |
-| Güvenlik | Rakamlı PIN (Pardus Mobil Merkezi) ya da parola (GNOME Ayarlar). Varsayılan parola değişmeden ileri geçilemez |
-| Disk Şifrelemesi | Yalnızca kök dosya sistemi LUKS üzerindeyse (`docs/SIFRELEME.md`). Birim anahtarı durumu (`/var/lib/pardusm/disk-anahtari-yenilendi`) ve Pardus Mobil Merkezi'ni açan düğme; isteğe bağlı |
-| Hazırsınız | — |
+| Welcome | Installed `pardusm-temel` version |
+| Connectivity | Wi-Fi & Cellular Settings links |
+| Appearance | Dark theme & 125% text scale (`org.gnome.desktop.interface`) |
+| Security | Numeric PIN (`pardusm-merkez`) or password; blocks continuing while default password active |
+| Disk Encryption | Shown on LUKS-encrypted roots (`docs/SIFRELEME.md`) to remind volume key rotation |
+| Finish | Marks wizard seen (`~/.config/pardusm/hosgeldin-goruldu`) |
 
+```sh
+pardusm-hosgeldin               # Always opens on step 0
+pardusm-hosgeldin --first-boot  # Autostart: opens once, or jumps to security until default password changed
+pardusm-hosgeldin --password    # Opens directly on the security step
 ```
-pardusm-hosgeldin                Her zaman açılır
-pardusm-hosgeldin --ilk-acilis   Görülmediyse açılır (autostart); görüldü ama parola
-                                 hâlâ varsayılansa parola sayfasında açılır
-pardusm-hosgeldin --parola       Parola sayfasında açılır
-```
 
-Varsayılan parola durumu `/run/pardusm/varsayilan-parola` işaretinden okunur
-(pardusm-ayarlar → `pardusm-parola-denetle`). Görüldü işareti:
-`~/.config/pardusm/hosgeldin-goruldu`.
+Legacy Turkish CLI aliases (`--ilk-acilis`, `--parola`) remain supported.
 
-## Derleme
+## Building
 
 ```sh
 sudo apt install cargo libgtk-4-dev libadwaita-1-dev
 cargo build --release && cargo test
-# arm64 paketi (Pardus 25 chroot'u, internetsiz):
-sudo ./scripts/uygulama-chroot-derle.sh cikti/ pardusm-hosgeldin
+# Offline arm64 Debian package build:
+sudo ./scripts/build-apps-chroot.sh out/ pardusm-hosgeldin
 ```

@@ -55,7 +55,9 @@ Görüntüleyici (PDF), Video Oynatıcı, Müzik, Ses Kaydedici, Uçbirim, E-pos
 (Geary), Pardus Mobil Merkezi ve Yazılım (uygulama kurma ve güncelleme).
 
 Yeni uygulamaları **Yazılım** uygulamasından kurabilirsiniz. Pardus
-deposundaki her uygulama telefon ekranına uymayabilir. Hazır gelen
+deposundaki ve **Flathub (Flatpak)** üzerindeki uygulamalar **Yazılım**'da
+birlikte görünür (`flatpak install flathub ...` ile uçbirimden de kurulabilir).
+Pardus deposundaki her uygulama telefon ekranına uymayabilir. Hazır gelen
 uygulamaların hepsi telefon ekranına uyumludur.
 
 ## Güncellemeler ve güvenlik

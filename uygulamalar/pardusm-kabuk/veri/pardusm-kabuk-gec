@@ -1,14 +1,11 @@
 #!/bin/sh
-# Phosh ile Pardus Mobil kabuğu arasında geçiş (deneysel); uygulama ızgaralarındaki
-# "Pardus Mobil kabuğu" ve "Phosh'a dön" girdileri çağırır. İki oturum aynı tty'yi
-# kullanır ve birbiriyle çakışır: biri başlayınca öteki kapanır. Polkit kuralı
-# (50-pardusm-kabuk.rules) etkin yerel oturumdaki sudo grubu üyelerine YALNIZCA bu iki
-# servisi başlatma izni verir.
+# Switch between Phosh and the experimental Pardus Mobile shell session.
+# Because both sessions share tty7 and conflict, systemd stops the active one automatically.
 set -eu
 case "${1:-}" in
-    kabuk) hedef=pardusm-kabuk.service ;;
-    phosh) hedef=phosh.service ;;
-    *) echo "kullanım: $0 kabuk|phosh" >&2; exit 2 ;;
+    kabuk|shell) target=pardusm-kabuk.service ;;
+    phosh) target=phosh.service ;;
+    *) echo "usage: $0 kabuk|shell|phosh" >&2; exit 2 ;;
 esac
-# --no-block: geçişte çağıran oturum kapanacağından sonucu bekleme
-exec systemctl start --no-block "$hedef"
+# --no-block: caller session exits immediately during unit swap
+exec systemctl start --no-block "$target"

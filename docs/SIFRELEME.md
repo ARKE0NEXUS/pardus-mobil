@@ -5,8 +5,8 @@ Telefon açılırken, sistem başlamadan önce ekranda **unl0kr** dokunmatik kla
 çıkar ve disk parolası sorulur. Parola doğruysa açılış normal sürer.
 
 ```sh
-PARDUSM_SIFRELI=1 sudo -E ./build.sh qemu      # ya da sdm845
-./scripts/qemu-ekran.sh                         # disk parolasını QMP ile yazar, Phosh'u sınar
+PARDUSM_ENCRYPTED=1 sudo -E ./build.sh qemu      # ya da sdm845
+./scripts/qemu-screenshots.sh                    # disk parolasını QMP ile yazar, Phosh'u sınar
 ```
 
 GitHub Actions'ta: **Actions → İmaj → cihaz=qemu, sifreli=true**.
@@ -15,11 +15,11 @@ GitHub Actions'ta: **Actions → İmaj → cihaz=qemu, sifreli=true**.
 
 | Adım | Nerede | Ne yapar |
 |---|---|---|
-| Paketler | `hooks/sifreleme.sh` | `cryptsetup-initramfs` ve `unl0kr` ana kurulumdan sonra, `ozellestir.sh` apt listelerini silmeden önce eklenir (unl0kr'nin initramfs kancası paket yapılandırılmadan çalışırsa çöktüğü için) |
-| `hooks/sifreleme.sh` | imaj içinde | `/etc/crypttab` (`pardusm_kok`, unl0kr anahtar betiği), `CRYPTSETUP=y`, QEMU için initramfs'e virtio ekran/klavye sürücüleri; initramfs yeniden üretilir ve içinde cryptsetup, unl0kr ve crypttab olduğu denetlenir |
+| Paketler | `hooks/encrypt.sh` | `cryptsetup-initramfs` ve `unl0kr` ana kurulumdan sonra, `customize.sh` apt listelerini silmeden önce eklenir (unl0kr'nin initramfs kancası paket yapılandırılmadan çalışırsa çöktüğü için) |
+| `hooks/encrypt.sh` | imaj içinde | `/etc/crypttab` (`pardusm_kok`, unl0kr anahtar betiği), `CRYPTSETUP=y`, QEMU için initramfs'e virtio ekran/klavye sürücüleri; initramfs yeniden üretilir ve içinde cryptsetup, unl0kr ve crypttab olduğu denetlenir |
 | 5b/6 adımı | `build.sh` | küçültülmüş ext4 imaj, LUKS2 kabına (aes-xts-plain64, 512 bit, argon2id 4 tur / 256 MB) şifrelenerek yazılır |
 | İlk açılış | `pardusm-genislet` | önce `cryptsetup resize`, sonra `resize2fs` |
-| Denetim | `qemu-ekran.sh`, `turkce-denetle.sh` | şifreli imajı tanır (`LUKS` imzası); biri parolayı ekrana yazar, diğeri imajı salt okunur açar |
+| Denetim | `qemu-screenshots.sh`, `check-locale.sh` | şifreli imajı tanır (`LUKS` imzası); biri parolayı ekrana yazar, diğeri imajı salt okunur açar |
 
 Disk parolası başlangıçta varsayılan PIN'dir (`config/pardusm.conf` → `PAROLA`).
 unl0kr klavye düzeni `us`'tir; rakamlardan oluşan bir PIN her düzende aynı yazılır.
@@ -43,7 +43,7 @@ unl0kr klavye düzeni `us`'tir; rakamlardan oluşan bir PIN her düzende aynı y
    doğrudan Güvenlik sekmesine gelir (0.4.1). Hoş Geldin de şifreli kökte, parola
    adımından sonra bu bölüme götüren isteğe bağlı bir "Disk Şifrelemesi" adımı
    gösterir (0.4.0). QEMU'daki
-   şifreli sınama (`qemu-ekran.sh`) ikisini de yardımcı üzerinden çalıştırır ve yeni
+   şifreli sınama (`qemu-screenshots.sh`) ikisini de yardımcı üzerinden çalıştırır ve yeni
    parolanın açıp eskisinin açmadığını doğrular.
 2. Kilit ekranı PIN'i ile disk parolası ayrıdır; biri değişince öteki değişmez.
 3. sdm845 telefonlarda boot.img içindeki initramfs'in unl0kr ile dokunmatik ekranı

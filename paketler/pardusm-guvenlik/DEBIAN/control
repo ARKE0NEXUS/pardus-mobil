@@ -1,10 +1,10 @@
 Package: pardusm-guvenlik
-Version: 0.1.1
+Version: 0.1.2
 Architecture: all
 Maintainer: Pardus Mobil <depo@pardusm.invalid>
 Section: admin
 Priority: optional
-Depends: unattended-upgrades, nftables, systemd
+Depends: unattended-upgrades, nftables, systemd, apparmor, apparmor-profiles
 Description: Pardus Mobil güvenlik varsayılanları
  Pardus güvenlik deposundan gelen güncellemeleri kendiliğinden kurar
  (unattended-upgrades; yalnızca şarjdayken ve ölçülü olmayan bağlantıda).

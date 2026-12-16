@@ -1,6 +1,5 @@
-# Pardus Mobil kilit ekranı (pardusm-kabuk --kilit): oturum kullanıcısının kendi parolası
-# Not: süreç UID 1000 olarak çalıştığından setuid yardımcısız pam_faillock.so
-# /var/run/faillock dosyasını açamayıp doğru parolayı da reddeder; katlanan bekleme
-# KilitEkrani içinde uygulanır (yeniden başlatmalar arası kalıcı sayaç: GL1.06).
+# Pardus Mobile lock screen (pardusm-kabuk --lock): authenticates the active session user.
+# Note: runs under UID 1000 without setuid helper, so pam_faillock.so cannot write /var/run/faillock;
+# exponential lockout backoff is enforced persistently inside LockScreen (GL1.06).
 @include common-auth
 @include common-account

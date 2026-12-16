@@ -68,8 +68,8 @@ cihazlar/<hedef>/           cihaz.yaml (şema doğrulamalı), cihaz.conf ve kuru
   amd64-uefi/               x86_64 UEFI GPT + systemd-boot tablet/tahta imajı
   sdm845/                   OnePlus 6/6T, Poco F1 (+ KURULUM.md)
   android-sablon/           yeni ana hat cihaz ailesi ekleme rehberi
-scripts/                    derleme, çekirdek, cihaz-uret.py, KVM/QEMU test ve flaşlama betikleri
-tests/                      otomatik testler (./tests/hepsi.sh)
+scripts/                    derleme, çekirdek, device_gen.py, KVM/QEMU test ve flaşlama betikleri
+tests/                      otomatik testler (./tests/run-all.sh)
 docs/PROJE-TASLAGI.md       yöneticiler için stratejik proje teklifi ve 12 slaytlık sunum akışı
 docs/ANA-PLAN.md            619 etkin ana maddelik ayrıntılı teknik plan ve DR5 tasarımları
 docs/X86-GELISTIRME.md      x86_64 KVM hızlı geliştirme ve arm64 çapraz geçiş rehberi
@@ -89,30 +89,30 @@ Ayrıntılı `x86_64` KVM geliştirici akışı için: [`docs/X86-GELISTIRME.md`
 ```bash
 cd PardusM                         # projenin bulunduğu klasör
 
-sudo ./scripts/hazirla.sh          # bir kez: derleme araçları, arm64 öykünmesi
-./scripts/depo-hazirla.sh          # bir kez: Pardus Mobil deposu + imza anahtarı
-./scripts/dis-paket-al.sh          # dış paketler (sdm845 çekirdeği, kaynak paketiyle)
-./scripts/paket-derle.sh           # paketler/* -> .deb -> depo (bağımlılık denetimli)
+sudo ./scripts/setup-host.sh       # bir kez: derleme araçları, arm64 öykünmesi
+./scripts/init-repo.sh             # bir kez: Pardus Mobil deposu + imza anahtarı
+./scripts/fetch-external-pkgs.sh   # dış paketler (sdm845 çekirdeği, kaynak paketiyle)
+./scripts/build-packages.sh        # paketler/* -> .deb -> depo (bağımlılık denetimli)
 
 sudo ./build.sh qemu-amd64         # hızlı x86_64 KVM sanal cihaz imajı
-./scripts/qemu-gelistir.sh         # tek komutla KVM geliştirici VM'i (telefon/tablet/tahta)
+./scripts/qemu-dev.sh              # tek komutla KVM geliştirici VM'i (telefon/tablet/tahta)
 
 sudo ./build.sh amd64-uefi         # x86_64 UEFI GPT + systemd-boot tablet/tahta imajı
 sudo ./scripts/qemu-uefi-test.sh   # OVMF UEFI + genişletme otomatik testi
 
 sudo ./build.sh qemu               # arm64 sanal telefon imajı
 ./scripts/qemu-test.sh             # ekransız aç, otomatik sına
-./scripts/qemu-ekran.sh            # Phosh ve kabuktan gerçek ekran görüntüleri
+./scripts/qemu-screenshots.sh      # Phosh ve kabuktan gerçek ekran görüntüleri
 
-sudo ./build.sh sdm845             # OnePlus 6/6T, Poco F1 imajı (kendi çekirdeğimiz: PARDUSM_CEKIRDEK=pardusm)
+sudo ./build.sh sdm845             # OnePlus 6/6T, Poco F1 imajı (kendi çekirdeğimiz: PARDUSM_KERNEL=pardusm)
 ```
 
-Hepsi tek komutla (testler → depo → paketler → imaj → QEMU testi): `./scripts/tam-derleme.sh [cihaz]`.
-Diğer yardımcılar: `./scripts/surum-artir.sh <paket> [yama|kucuk|buyuk]`, `./scripts/temizle.sh [--is | --cikti <cihaz>]`, `./scripts/arkaplanda-derle.sh <cihaz>`.
+Hepsi tek komutla (testler → depo → paketler → imaj → QEMU testi): `./scripts/build-all.sh [cihaz]`.
+Diğer yardımcılar: `./scripts/bump-version.sh <paket> [patch|minor|major]`, `./scripts/clean.sh [--work | --out <cihaz>]`, `./scripts/build-background.sh <cihaz>`.
 
 ## Çıktılar
 
-Çıktılar `/srv/pardusm/cikti/<cihaz>/` altında oluşur. Her çıktı klasöründe `SHA256SUMS` ve `kaynak-paketler.txt` (GPL kaynak izi) bulunur.
+Çıktılar `/srv/pardusm/cikti/<cihaz>/` altında oluşur. Her çıktı klasöründe `SHA256SUMS` ve `source-packages.txt` (GPL kaynak izi) bulunur.
 
 | Cihaz | Mimari | Çıktılar |
 |---|---|---|
@@ -130,28 +130,29 @@ WSL'in sanal diski C: üzerinde durur ve derleme sırasında büyür:
 ## Testler ve Kalite Kapıları
 
 ```bash
-./tests/hepsi.sh          # hızlı testler (imaj derlemesi gerekmez, ~1 dk)
-./scripts/qemu-test.sh    # derlenmiş qemu imajını ekransız açıp sınar
+./tests/run-all.sh          # hızlı testler (imaj derlemesi gerekmez, ~1 dk)
+./scripts/qemu-test.sh     # derlenmiş qemu imajını ekransız açıp sınar
 ```
 
 | Test / Kapı | Ne denetler |
 |---|---|
 | `tests/bootimg-test.sh` | `pardusm-bootimg` her `sdm845` modeli için gerçek `boot.img` üretir; `unpack_bootimg` ile adresler, sayfa boyutu, başlık sürümü, komut satırı ve DTB doğrulanır |
-| `tests/cihaz-test.sh` | `cihaz.yaml` JSON Schema v1 doğrulaması, olumsuz girdi reddi ve `scripts/cihaz-uret.py` altın dosya testleri |
-| `tests/paket-test.sh` | Bütün paketler derlenerek bağımlılık, sahiplik/izin, bakım betikleri, `conffiles`, `systemd` birimleri, `.desktop` ve NetworkManager profilleri denetlenir |
+| `tests/device-test.sh` | `cihaz.yaml` JSON Schema v1 doğrulaması, olumsuz girdi reddi ve `scripts/device_gen.py` altın dosya testleri |
+| `tests/package-test.sh` | Bütün paketler derlenerek bağımlılık, sahiplik/izin, bakım betikleri, `conffiles`, `systemd` birimleri, `.desktop`, Flatpak/Flathub ve A/B sağlık kapısı denetlenir |
 | `tests/uefi-test.sh` | `amd64-uefi` GPT/ESP/systemd-boot yapılandırma ve genişletme denetimleri |
-| `tests/build-test.sh` & `yardimci-test.sh` | `build.sh` durağan güvenlik denetimleri, kaynak paket listesi, `SHA256SUMS` ve yardımcı betikler |
-| `tests/telefona-yaz-test.sh` | `scripts/telefona-yaz.sh` sahte `fastboot` ile 18 güvenlik denetimi (model uyumu, kilit, SHA256, onay, A/B sırası) |
-| `pardusm-kabuk` CI | Debian 13'te `-Werror`, `clang-tidy`, **QML/Qt Quick bağımlılığı yok** (`readelf`), Qt'siz çekirdek + offscreen arayüz testleri, **ASan/UBSan + 4 `libFuzzer` hedefi** |
+| `tests/build-test.sh` & `helper-test.sh` | `build.sh` durağan güvenlik denetimleri, kaynak paket listesi, `SHA256SUMS` ve yardımcı betikler |
+| `tests/flash-phone-test.sh` | `scripts/flash-phone.sh` sahte `fastboot` ile 18 güvenlik denetimi (model uyumu, kilit, SHA256, onay, A/B sırası) |
+| `tests/i18n-test.sh` | `pardusm-kabuk` `.ts`/`.qrc` ve Rust uygulamalarının `.po` Türkçe çeviri katalogları doğrulanır |
+| `pardusm-kabuk` CI | Debian 13'te `-Werror`, `clang-tidy`, **QML/Qt Quick bağımlılığı yok** (`readelf`), Qt'siz çekirdek (`shell_core`) + offscreen arayüz testleri, **ASan/UBSan + 4 `libFuzzer` hedefi** |
 | `uygulama` & `uygulamalar-arm64` CI | `pardusm-merkez` ve `pardusm-hosgeldin` (`rustfmt`, `clippy -D warnings`, birim testleri) + Pardus 25 chroot'unda internetsiz `arm64` `.deb` üretimi ve crate lisans izi |
 | `shellcheck` & Python AST | Bütün betikler ve Python araçları |
-| `qemu-ekran.sh` & `qemu-tahta.sh` | Phosh, zorunlu parola, LUKS2 disk şifreleme, özgün kabuk (kilit, ana ekran, uygulama açma, bildirim, son uygulamalar) ve 1920×1080 akıllı tahta doğrulaması |
+| `qemu-screenshots.sh` & `qemu-board.sh` | Phosh, zorunlu parola, LUKS2 disk şifreleme, özgün kabuk (kilit, ana ekran, uygulama açma, bildirim, son uygulamalar) ve 1920×1080 akıllı tahta doğrulaması |
 
 ## Tanıtım videosu
 
 ```bash
-./scripts/qemu-ekran.sh                      # isteğe bağlı: gerçek ekran görüntüleri
-python3 tanitim/video.py --onizleme 4,13,26  # PNG önizleme
+./scripts/qemu-screenshots.sh                # isteğe bağlı: gerçek ekran görüntüleri
+python3 tanitim/video.py --preview 4,13,26   # PNG önizleme
 python3 tanitim/video.py                     # tanitim/cikti/pardusm-tanitim-4k.mp4 (3840x2160, ffmpeg)
 ```
 

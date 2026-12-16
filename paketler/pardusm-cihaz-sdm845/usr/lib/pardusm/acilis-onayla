@@ -1,0 +1,12 @@
+#!/bin/sh
+# Verifies boot health on A/B Snapdragon 845 devices and marks the active slot successful.
+set -eu
+
+if ! /usr/bin/pardusm-tani --health; then
+    echo "pardusm-acilis-onayla: health gate failed; active slot left unmarked." >&2
+    exit 1
+fi
+
+if command -v qbootctl >/dev/null 2>&1; then
+    qbootctl -m
+fi
