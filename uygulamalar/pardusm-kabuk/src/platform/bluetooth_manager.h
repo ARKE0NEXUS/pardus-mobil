@@ -84,9 +84,12 @@ public:
     void connect_device(const QString &device_path);
     void disconnect_device(const QString &device_path);
     void forget(const QString &device_path);
+    void set_audio_profile(const QString &address, bool handsfree);
+    void send_file_obex(const QString &address);
 
-    // Answers the pending RequestConfirmation / RequestAuthorization.
+    // Answers the pending RequestConfirmation / RequestAuthorization / RequestPinCode / RequestPasskey.
     void answer_pairing(bool accept);
+    void answer_pin(const QString &text);
 
 Q_SIGNALS:
     void adapter_changed();   // presence, Powered or Discovering changed
@@ -94,8 +97,10 @@ Q_SIGNALS:
     void operation_failed(const QString &device_name, const QString &dbus_error);
     // passkey < 0: authorization without a code (Just Works initiated by the remote side).
     void pairing_request(const QString &device_name, int passkey);
+    void pairing_pin_request(const QString &device_name, bool numeric_passkey);
     // Code the user types on the remote keyboard; empty strings clear the prompt.
     void pairing_display(const QString &device_name, const QString &code);
+    void low_battery_warning(const QString &device_name, int percent);
     void pairing_finished();
 
 private Q_SLOTS:
@@ -123,7 +128,10 @@ private:
     void set_busy(const QString &path, bool busy);
     void report_error(const QString &device_path, const QString &error);
     void begin_agent_request(const QDBusMessage &msg, const QString &device_path, int passkey);
+    void begin_pin_request(const QDBusMessage &msg, const QString &device_path, bool numeric_passkey);
     void drop_agent_request(bool accept);
+
+    enum class ReplyMode { None, Confirm, PinCode, Passkey };
 
     QDBusServiceWatcher *watcher_ = nullptr;
     using Handler = std::function<void(const QDBusMessage &)>;
@@ -138,7 +146,9 @@ private:
     bool agent_registered_ = false;
     shell::bt::DeviceList devices_;
     QSet<QString> busy_;
+    QSet<QString> low_battery_notified_;
     QTimer discovery_timer_;
     QDBusMessage pending_request_;
+    ReplyMode reply_mode_ = ReplyMode::None;
     bool has_pending_request_ = false;
 };

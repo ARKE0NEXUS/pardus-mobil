@@ -13,7 +13,11 @@ on:
         description: "SoC çekirdek ailesi (config/cekirdek/<aile>.ek)"
         default: sdm845
         type: choice
-        options: [sdm845]
+        options: [sdm845, qcom-mainline, rockchip-mainline]
+      hardening:
+        description: "KSPP çekirdek güvenlik sertleştirmesi ekle (A2.14)"
+        type: boolean
+        default: false
 
 jobs:
   cekirdek:
@@ -34,6 +38,8 @@ jobs:
           bash scripts/init-repo.sh
           bash scripts/fetch-external-pkgs.sh
       - name: Kaynaktan derle (bindeb-pkg)
+        env:
+          PARDUSM_KERNEL_HARDENING: ${{ inputs.hardening && '1' || '0' }}
         run: sudo -E bash scripts/build-kernel.sh --family "${{ inputs.aile }}" cekirdek
       - name: Paket denetimi
         run: |

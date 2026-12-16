@@ -1,18 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- Pardus Merkezi simgesi: Pardus 25 petrol yeşili süperelips içinde ayar halkası -->
+  <!-- Pardus Center icon: sunlit coastal turquoise squircle with precision gear ring -->
   <defs>
-    <linearGradient id="zemin" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3E8A93"/>
-      <stop offset="1" stop-color="#12292C"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#2FA6B2"/>
+      <stop offset="1" stop-color="#0B6B74"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DDF2F5"/>
     </linearGradient>
   </defs>
-  <path fill="url(#zemin)" d="M64 6C17 6 6 17 6 64s11 58 58 58 58-11 58-58S111 6 64 6z"/>
-  <circle cx="64" cy="64" r="24" fill="none" stroke="#EDF5F7" stroke-width="10"/>
-  <circle cx="64" cy="64" r="9" fill="#C3EAF1"/>
-  <g fill="#EDF5F7">
-    <rect x="59" y="26" width="10" height="12" rx="3"/>
-    <rect x="59" y="90" width="10" height="12" rx="3"/>
-    <rect x="26" y="59" width="12" height="10" rx="3"/>
-    <rect x="90" y="59" width="12" height="10" rx="3"/>
+  <path fill="url(#bg)" d="M64 6C17 6 6 17 6 64s11 58 58 58 58-11 58-58S111 6 64 6z"/>
+  <path fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" d="M64 7.5C18.5 7.5 7.5 18.5 7.5 64s11 56.5 56.5 56.5 56.5-11 56.5-56.5S109.5 7.5 64 7.5z"/>
+  <circle cx="64" cy="64" r="24" fill="none" stroke="url(#ring)" stroke-width="10"/>
+  <circle cx="64" cy="64" r="9.5" fill="#9EE7EF"/>
+  <g fill="url(#ring)">
+    <rect x="59" y="25" width="10" height="12" rx="4"/>
+    <rect x="59" y="91" width="10" height="12" rx="4"/>
+    <rect x="25" y="59" width="12" height="10" rx="4"/>
+    <rect x="91" y="59" width="12" height="10" rx="4"/>
   </g>
 </svg>

@@ -14,8 +14,10 @@
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 #include <QDateTime>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScreen>
 
 #include <algorithm>
 
@@ -23,7 +25,7 @@ StatusBar::StatusBar(QWidget *parent) : QWidget(parent)
 {
     setWindowTitle(tr("Pardus Mobile status bar"));
     setAccessibleName(tr("Status bar"));
-    setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_OpaquePaintEvent);
     setAttribute(Qt::WA_AcceptTouchEvents);
     resize(390, HEIGHT);
     poll_timer_.setInterval(5000);
@@ -164,112 +166,124 @@ void StatusBar::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-    painter.fillRect(rect(), shell::theme::PANEL_SCRIM);
+    const QScreen *scr = screen() ? screen() : QGuiApplication::primaryScreen();
+    const QSizeF virt = shell::gfx::virtual_wallpaper_size(width(), scr ? QSizeF(scr->size()) : QSizeF());
+    shell::gfx::paint_wallpaper_slice(painter, virt, QRectF(0.0, 0.0, width(), height()), false);
     const double h = height();
-    const double margin = std::max(16.0, width() * 0.06);
+    const double margin = std::max(18.0, width() * 0.055);
 
     QFont clock_font = font();
-    clock_font.setPixelSize(15);
-    clock_font.setWeight(QFont::DemiBold);
+    clock_font.setPixelSize(14);
+    clock_font.setWeight(QFont::Bold);
+    clock_font.setLetterSpacing(QFont::AbsoluteSpacing, -0.2);
     painter.setFont(clock_font);
     painter.setPen(shell::theme::TEXT_PRIMARY);
-    painter.drawText(QRectF(margin, 0, 56, h), Qt::AlignVCenter | Qt::AlignLeft, clock_text_);
+    painter.drawText(QRectF(margin, 0, 50, h), Qt::AlignVCenter | Qt::AlignLeft, clock_text_);
 
-    double left_x = margin + 54.0;
+    double left_x = margin + 48.0;
     if (notification_count_ > 0) {
         const QString badge = notification_count_ > 99 ? QStringLiteral("99+") : QString::number(notification_count_);
-        const double badge_w = std::max(20.0, 10.0 + static_cast<double>(badge.size()) * 7.5);
-        const QRectF badge_rect(left_x, (h - 18.0) / 2.0, badge_w, 18.0);
+        const double badge_w = std::max(20.0, 10.0 + static_cast<double>(badge.size()) * 7.0);
+        const QRectF badge_rect(left_x, (h - 17.0) / 2.0, badge_w, 17.0);
         painter.setPen(Qt::NoPen);
         painter.setBrush(shell::theme::ACCENT);
-        painter.drawRoundedRect(badge_rect, 9.0, 9.0);
+        painter.drawRoundedRect(badge_rect, 8.5, 8.5);
         QFont badge_font = font();
-        badge_font.setPixelSize(11);
+        badge_font.setPixelSize(10.5);
         badge_font.setWeight(QFont::Bold);
         painter.setFont(badge_font);
-        painter.setPen(shell::theme::BACKGROUND);
+        painter.setPen(shell::theme::TEXT_ON_ACCENT);
         painter.drawText(badge_rect, Qt::AlignCenter, badge);
         left_x = badge_rect.right() + 6.0;
     }
     if (dnd_) {
-        const QRectF dnd_rect(left_x, (h - 18.0) / 2.0, 48.0, 18.0);
+        const QRectF dnd_rect(left_x, (h - 17.0) / 2.0, 44.0, 17.0);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(0xE5, 0x6B, 0x5D, 190));
-        painter.drawRoundedRect(dnd_rect, 9.0, 9.0);
+        painter.setBrush(QColor(0x5A, 0x49, 0xB8));
+        painter.drawRoundedRect(dnd_rect, 8.5, 8.5);
         QFont dnd_font = font();
-        dnd_font.setPixelSize(11);
-        dnd_font.setWeight(QFont::DemiBold);
+        dnd_font.setPixelSize(10.5);
+        dnd_font.setWeight(QFont::Bold);
         painter.setFont(dnd_font);
-        painter.setPen(shell::theme::TEXT_PRIMARY);
+        painter.setPen(Qt::white);
         painter.drawText(dnd_rect, Qt::AlignCenter, tr("DND"));
     }
 
     double right_x = static_cast<double>(width()) - margin;
+
+    // 1. iOS-style rounded battery capsule (or crisp AC power indicator when hardware lacks battery)
+    const double bw = 27.0;
+    const double bh = 13.5;
+    const double by = (h - bh) / 2.0;
+    const QRectF body(right_x - bw - 3.0, by, bw, bh);
     if (battery_present_) {
-        const double bw = 24.0;
-        const double bh = 12.0;
-        const QRectF body(right_x - bw - 3.0, (h - bh) / 2.0, bw, bh);
-        painter.setPen(QPen(shell::theme::TEXT_PRIMARY, 1.2));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawRoundedRect(body, 3, 3);
+        painter.setPen(QPen(QColor(0x13, 0x22, 0x2B, 145), 1.25));
+        painter.setBrush(QColor(0x13, 0x22, 0x2B, 22));
+        painter.drawRoundedRect(body, 4.2, 4.2);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(shell::theme::TEXT_PRIMARY);
-        painter.drawRoundedRect(QRectF(body.right() + 1.0, h / 2.0 - 2.5, 2.0, 5.0), 1, 1);
+        painter.setBrush(QColor(0x13, 0x22, 0x2B, 145));
+        painter.drawRoundedRect(QRectF(body.right() + 1.0, h / 2.0 - 2.4, 2.0, 4.8), 1.0, 1.0);
 
-        const QColor fill_col = (battery_percent_ <= 15.0 && !battery_charging_)
-                                    ? shell::theme::DANGER
-                                    : shell::theme::TEXT_PRIMARY;
+        const QColor fill_col = battery_charging_
+                                    ? QColor(0x14, 0xA4, 0x5B)
+                                    : (battery_percent_ <= 18.0 ? shell::theme::DANGER : shell::theme::TEXT_PRIMARY);
+        const double inner_w = std::max(3.0, (bw - 3.4) * battery_percent_ / 100.0);
         painter.setBrush(fill_col);
-        painter.drawRoundedRect(QRectF(body.left() + 2.0, body.top() + 2.0,
-                                       (bw - 4.0) * battery_percent_ / 100.0, bh - 4.0),
-                                1.5, 1.5);
-        if (battery_charging_) {
-            shell::gfx::draw_glyph(painter, shell::layout::CHARGING_GLYPH,
-                                   QRectF(body.center().x() - 7.0, h / 2.0 - 7.0, 14.0, 14.0),
-                                   shell::theme::BACKGROUND, 2.4);
-        }
+        painter.drawRoundedRect(QRectF(body.left() + 1.7, body.top() + 1.7, inner_w, bh - 3.4), 2.5, 2.5);
+
         QFont pct_font = font();
-        pct_font.setPixelSize(13);
-        pct_font.setWeight(QFont::Medium);
+        pct_font.setPixelSize(9.5);
+        pct_font.setWeight(QFont::Bold);
         painter.setFont(pct_font);
-        painter.setPen(shell::theme::TEXT_PRIMARY);
-        const QString pct_str = QStringLiteral("%1%").arg(qRound(battery_percent_));
-        const QRectF pct_rect(body.left() - 46.0, 0, 40.0, h);
-        painter.drawText(pct_rect, Qt::AlignVCenter | Qt::AlignRight, pct_str);
-        right_x = pct_rect.left() - 8.0;
+        painter.setPen(battery_percent_ >= 55.0 ? Qt::white : shell::theme::TEXT_PRIMARY);
+        painter.drawText(body, Qt::AlignCenter, QString::number(qRound(battery_percent_)));
+        right_x = body.left() - 8.0;
+    } else {
+        painter.setPen(QPen(QColor(0x13, 0x22, 0x2B, 120), 1.2));
+        painter.setBrush(QColor(0x13, 0x22, 0x2B, 18));
+        painter.drawRoundedRect(body, 4.2, 4.2);
+        shell::gfx::draw_glyph(painter, shell::layout::CHARGING_GLYPH,
+                               QRectF(body.center().x() - 5.5, h / 2.0 - 5.5, 11.0, 11.0),
+                               shell::theme::ACCENT, 1.9);
+        right_x = body.left() - 8.0;
     }
 
-    const char *net_glyph = nullptr;
-    switch (network_) {
-    case NetworkKind::Wireless: net_glyph = shell::layout::WIFI_GLYPH; break;
-    case NetworkKind::Wired: net_glyph = shell::layout::WIRED_GLYPH; break;
-    case NetworkKind::None: net_glyph = shell::layout::NO_NET_GLYPH; break;
-    case NetworkKind::Cellular:
-    case NetworkKind::Unknown: break;
+    // 2. Crisp Wi-Fi / Wired connectivity glyph (always drawn clearly, muted if disconnected)
+    const double wifi_sz = 16.0;
+    const double wifi_y = (h - wifi_sz) / 2.0;
+    if (network_ == NetworkKind::Wired) {
+        shell::gfx::draw_glyph(painter, shell::layout::WIRED_GLYPH,
+                               QRectF(right_x - wifi_sz, wifi_y, wifi_sz, wifi_sz),
+                               full_connectivity_ ? shell::theme::TEXT_PRIMARY : shell::theme::TEXT_MUTED, 1.9);
+        right_x -= wifi_sz + 7.0;
+    } else {
+        const QColor wifi_col = (network_ == NetworkKind::Wireless && full_connectivity_)
+                                    ? shell::theme::TEXT_PRIMARY
+                                    : QColor(0x13, 0x22, 0x2B, network_ == NetworkKind::None ? 72 : 120);
+        const char *g = (network_ == NetworkKind::None) ? shell::layout::NO_NET_GLYPH : shell::layout::WIFI_GLYPH;
+        shell::gfx::draw_glyph(painter, g, QRectF(right_x - wifi_sz, wifi_y, wifi_sz, wifi_sz), wifi_col, 2.1);
+        right_x -= wifi_sz + 7.0;
     }
-    const double icon_sz = 18.0;
-    if (net_glyph) {
-        const QColor net_col = full_connectivity_ ? shell::theme::TEXT_PRIMARY : QColor(237, 245, 247, 120);
-        shell::gfx::draw_glyph(painter, net_glyph,
-                               QRectF(right_x - icon_sz, (h - icon_sz) / 2.0, icon_sz, icon_sz), net_col, 2.0);
-    } else if (network_ == NetworkKind::Cellular) {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(shell::theme::TEXT_PRIMARY);
-        for (int i = 0; i < 4; ++i) {
-            const double bar_h = 4.0 + 3.0 * i;
-            painter.drawRoundedRect(
-                QRectF(right_x - icon_sz + static_cast<double>(i) * 4.6, (h + icon_sz) / 2.0 - bar_h - 1.0,
-                       3.2, bar_h),
-                1, 1);
-        }
-    }
-    if (net_glyph || network_ == NetworkKind::Cellular)
-        right_x -= icon_sz + 6.0;
 
+    // 3. Ascending iOS-style Cellular Signal Bars (bright slate when active, subtle slate muted silhouette otherwise)
+    const double bars_w = 16.0;
+    const double base_y = h / 2.0 + 5.5;
+    const bool cell_active = (network_ == NetworkKind::Cellular) || cellular_override_;
+    painter.setPen(Qt::NoPen);
+    for (int i = 0; i < 4; ++i) {
+        const double bar_h = 3.5 + 2.4 * i;
+        const bool lit = cell_active && (full_connectivity_ || i < 3);
+        painter.setBrush(lit ? shell::theme::TEXT_PRIMARY : QColor(0x13, 0x22, 0x2B, 58));
+        painter.drawRoundedRect(
+            QRectF(right_x - bars_w + static_cast<double>(i) * 4.2, base_y - bar_h, 2.8, bar_h), 1.2, 1.2);
+    }
+    right_x -= bars_w + 6.0;
+
+    // 4. Bluetooth badge if adapter is on or device paired
     const int bt_level = bluetooth_level();
     if (bt_level > 0) {
-        const double bt_sz = 16.0;
-        const QColor bt_col = bt_level == 2 ? shell::theme::TEXT_PRIMARY : QColor(237, 245, 247, 140);
+        const double bt_sz = 14.0;
+        const QColor bt_col = bt_level == 2 ? shell::theme::ACCENT : shell::theme::TEXT_MUTED;
         shell::gfx::draw_glyph(painter, shell::layout::BLUETOOTH_GLYPH,
                                QRectF(right_x - bt_sz, (h - bt_sz) / 2.0, bt_sz, bt_sz), bt_col, 2.0);
     }
@@ -277,9 +291,24 @@ void StatusBar::paintEvent(QPaintEvent *)
 
 int StatusBar::bluetooth_level() const
 {
+    if (bt_override_ >= 0)
+        return bt_override_;
     if (!bt_ || !bt_->has_adapter() || !bt_->powered())
         return 0;
     return bt_->devices().any_connected() ? 2 : 1;
+}
+
+void StatusBar::set_preview_indicators(bool wired_or_wifi, bool cellular, bool bluetooth, bool battery, double percent,
+                                       bool charging)
+{
+    network_ = wired_or_wifi ? NetworkKind::Wireless : (cellular ? NetworkKind::Cellular : NetworkKind::None);
+    full_connectivity_ = wired_or_wifi || cellular;
+    cellular_override_ = cellular;
+    bt_override_ = bluetooth ? 2 : 0;
+    battery_present_ = battery;
+    battery_percent_ = std::clamp(percent, 0.0, 100.0);
+    battery_charging_ = charging;
+    update();
 }
 
 bool StatusBar::event(QEvent *ev)

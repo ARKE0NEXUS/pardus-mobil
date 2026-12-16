@@ -16,7 +16,7 @@ class StatusBar : public QWidget
     Q_OBJECT
 
 public:
-    static constexpr int HEIGHT = 30;  // Logical px
+    static constexpr int HEIGHT = 34;  // Logical px
 
     explicit StatusBar(QWidget *parent = nullptr);
     void set_layer_shell(bool enabled) { layer_shell_ = enabled; }
@@ -24,6 +24,9 @@ public:
     bool do_not_disturb() const { return dnd_; }
     // 0 = off or no adapter, 1 = on, 2 = a device is connected
     int bluetooth_level() const;
+    // Headless test/preview override when NetworkManager/UPower D-Bus daemons are absent.
+    void set_preview_indicators(bool wired_or_wifi, bool cellular, bool bluetooth, bool battery, double percent,
+                                bool charging);
 
 public Q_SLOTS:
     // Slot connected to D-Bus signal tr.org.pardus.mobil.Bildirim::DurumDegisti
@@ -60,6 +63,8 @@ private:
     bool battery_present_ = false;
     double battery_percent_ = 0.0;
     bool battery_charging_ = false;
+    int bt_override_ = -1;
+    bool cellular_override_ = false;
     int notification_count_ = 0;
     bool dnd_ = false;
     bool pressed_ = false;

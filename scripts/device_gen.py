@@ -10,6 +10,10 @@ Usage:
   ./scripts/device_gen.py --gen-conf <cihaz.yaml>
   ./scripts/device_gen.py --gen-boot-table <cihaz.yaml>
   ./scripts/device_gen.py --gen-phoc <cihaz.yaml>
+  ./scripts/device_gen.py --gen-udev <cihaz.yaml>
+  ./scripts/device_gen.py --gen-ucm2 <cihaz.yaml>
+  ./scripts/device_gen.py --gen-thermal <cihaz.yaml>
+  ./scripts/device_gen.py --gen-capabilities <cihaz.yaml>
   ./scripts/device_gen.py --gen-summary [cihaz.yaml ...]
 """
 
@@ -337,6 +341,137 @@ def gen_phoc(data):
     )
 
 
+def gen_udev(data):
+    dev_id = data["kimlik"]
+    touch = data.get("dokunmatik", {})
+    haptic = data.get("haptik", {})
+    power = data.get("guc", {})
+    modem = data.get("modem", {})
+    usb = data.get("usb", {})
+    lines = [
+        f"# Pardus Mobile mainline udev rules for {data['ad']} ({dev_id})",
+        f"# Generated from cihazlar/{dev_id}/cihaz.yaml (CK1.04 / CK1.10 / MC1.03)",
+        "",
+    ]
+    rot = touch.get("donus", 0)
+    palm = "1" if touch.get("avuc_reddi", False) else "0"
+    edge = touch.get("kenar_olu_bolge", 0)
+    lines.append(
+        'ACTION=="add|change", SUBSYSTEM=="input", ENV{ID_INPUT_TOUCHSCREEN}=="1", '
+        f'ENV{{PARDUSM_TOUCH_ROTATION}}="{rot}", '
+        f'ENV{{PARDUSM_PALM_REJECT}}="{palm}", '
+        f'ENV{{PARDUSM_EDGE_DEADZONE}}="{edge}"'
+    )
+    if haptic:
+        htype = haptic.get("tip", "none")
+        hprof = haptic.get("profil", "default")
+        lines.append(
+            f'ACTION=="add|change", SUBSYSTEM=="input", ENV{{ID_INPUT_FF}}=="1", '
+            f'ENV{{FEEDBACKD_HAPTIC_TYPE}}="{htype}", ENV{{FEEDBACKD_PROFILE}}="{hprof}"'
+        )
+    if power.get("sarj_sinir_ma") or power.get("pil_kapasite_mah"):
+        lines.append(
+            'ACTION=="add|change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Battery", '
+            'TAG+="systemd", ENV{SYSTEMD_WANTS}+="pardusm-charge-guard.service"'
+        )
+    if modem.get("ssr", False):
+        lines.append(
+            'ACTION=="change", SUBSYSTEM=="remoteproc", '
+            'ENV{REMOTEPROC_STATE}=="crash|offline", TAG+="systemd", '
+            'ENV{SYSTEMD_WANTS}+="pardusm-ssr-recover.service"'
+        )
+    if usb.get("otg", False):
+        lines.append(
+            'ACTION=="add|change", SUBSYSTEM=="typec", '
+            f'ENV{{PARDUSM_USB_PD}}="{str(bool(usb.get("pd", False))).lower()}", '
+            f'ENV{{PARDUSM_USB_DP_ALT}}="{str(bool(usb.get("dp_alt", False))).lower()}"'
+        )
+    return "\n".join(lines) + "\n"
+
+
+def gen_ucm2(data):
+    dev_id = data["kimlik"]
+    ses = data.get("ses", {})
+    ucm_name = ses.get("ucm", f"{dev_id}/generic")
+    voice_path = ses.get("arama_yolu", "none")
+    aec = ses.get("aec_profil", "mobil-varsayilan")
+    lines = [
+        f"# Pardus Mobile ALSA UCM2 & WirePlumber audio profile ({dev_id})",
+        f"# Generated from cihazlar/{dev_id}/cihaz.yaml (CK1.07 / MC1.08)",
+        "Syntax 6",
+        "",
+        f'Comment "{data["ad"]} ({ucm_name})"',
+        "",
+        'SectionUseCase."HiFi" {',
+        '    Comment "Music and standard media playback"',
+        f'    # Routing target: ucm={ucm_name} aec={aec}',
+        '    Value {',
+        '        PlaybackChannels "2"',
+        '        CaptureChannels "2"',
+        '    }',
+        '}',
+        "",
+        'SectionUseCase."VoiceCall" {',
+        f'    Comment "Cellular telephony ({voice_path})"',
+        '    Value {',
+        f'        VoiceEngine "{voice_path}"',
+        f'        AecProfile "{aec}"',
+        '        BluetoothHfp "mSBC"',
+        '    }',
+        '}',
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def gen_thermal(data):
+    dev_id = data["kimlik"]
+    guc = data.get("guc", {})
+    modem = data.get("modem", {})
+    cap = guc.get("pil_kapasite_mah", 3500)
+    limit_ma = guc.get("sarj_sinir_ma", 2000)
+    prof = guc.get("termal_profil", f"{dev_id}-varsayilan")
+    lines = [
+        f"# Pardus Mobile thermal and s2idle power profile ({dev_id})",
+        f"# Generated from cihazlar/{dev_id}/cihaz.yaml (CK1.15 / MC1.02)",
+        "[power]",
+        "sleep_mode=s2idle",
+        f"battery_capacity_mah={cap}",
+        f"charge_current_limit_ma={limit_ma}",
+        "charge_end_threshold_pct=80",
+        "",
+        "[thermal]",
+        f"profile={prof}",
+        "soc_passive_c=72",
+        "soc_critical_c=95",
+        "battery_warn_c=43",
+        "battery_cutoff_c=48",
+        f"modem_ssr_enabled={'true' if modem.get('ssr', False) else 'false'}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def gen_capabilities(data):
+    out = {
+        "schema_version": data["sema_surumu"],
+        "id": data["kimlik"],
+        "name": data["ad"],
+        "family": data["aile"],
+        "arch": data["mimari"],
+        "support": data["destek"],
+        "kernel": data.get("cekirdek", {}),
+        "display": data.get("ekran", {}),
+        "gpu": data.get("gpu", {}),
+        "audio": data.get("ses", {}),
+        "camera": data.get("kamera", {}),
+        "video": data.get("video", {}),
+        "modem": data.get("modem", {}),
+        "power": data.get("guc", {}),
+        "usb": data.get("usb", {}),
+        "known_issues": data.get("bilinen_sorunlar", []),
+    }
+    return json.dumps(out, ensure_ascii=False, indent=2) + "\n"
+
+
 def gen_summary(manifests):
     lines = [
         "| ID | Name | Arch | Output | Support | Kernel | Known Issues |",
@@ -401,7 +536,23 @@ def main(argv):
                 print(f"PASS {path}")
         return 1 if has_err else 0
 
-    if cmd in ("--gen-conf", "--gen-boot-table", "--gen-phoc", "--uret-conf", "--uret-boot-tablo", "--uret-phoc"):
+    gen_cmds = {
+        "--gen-conf": gen_conf,
+        "--uret-conf": gen_conf,
+        "--gen-boot-table": gen_boot_table,
+        "--uret-boot-tablo": gen_boot_table,
+        "--gen-phoc": gen_phoc,
+        "--uret-phoc": gen_phoc,
+        "--gen-udev": gen_udev,
+        "--uret-udev": gen_udev,
+        "--gen-ucm2": gen_ucm2,
+        "--uret-ucm2": gen_ucm2,
+        "--gen-thermal": gen_thermal,
+        "--uret-termal": gen_thermal,
+        "--gen-capabilities": gen_capabilities,
+        "--uret-yetenek": gen_capabilities,
+    }
+    if cmd in gen_cmds:
         if len(argv) != 3:
             print(f"Usage: {cmd} <cihaz.yaml>", file=sys.stderr)
             return 2
@@ -410,12 +561,7 @@ def main(argv):
             for err in errors:
                 print(f"ERROR: {err}", file=sys.stderr)
             return 1
-        if cmd in ("--gen-conf", "--uret-conf"):
-            sys.stdout.write(gen_conf(data))
-        elif cmd in ("--gen-boot-table", "--uret-boot-tablo"):
-            sys.stdout.write(gen_boot_table(data))
-        else:
-            sys.stdout.write(gen_phoc(data))
+        sys.stdout.write(gen_cmds[cmd](data))
         return 0
 
     if cmd in ("--gen-summary", "--uret-ozet"):

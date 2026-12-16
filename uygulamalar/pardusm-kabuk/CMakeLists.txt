@@ -41,7 +41,9 @@ add_library(shell_core STATIC
     src/core/emergency_info.cpp
     src/core/brightness.cpp
     src/core/idle_manager.cpp
-    src/core/bluetooth_model.cpp)
+    src/core/bluetooth_model.cpp
+    src/core/wifi_model.cpp
+    src/core/qr_payload.cpp)
 target_include_directories(shell_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 enable_testing()
@@ -98,7 +100,9 @@ if(NOT SHELL_CORE_ONLY)
         src/platform/power_key.cpp
         src/platform/system_controls.cpp
         src/platform/bluetooth_manager.cpp
+        src/platform/wifi_manager.cpp
         src/shell/app_icon_button.cpp
+        src/shell/app_icon_painter.cpp
         src/shell/home_screen.cpp
         src/shell/status_bar.cpp
         src/shell/nav_bar.cpp
@@ -107,6 +111,8 @@ if(NOT SHELL_CORE_ONLY)
         src/shell/notification_popup.cpp
         src/shell/quick_settings_drawer.cpp
         src/shell/bluetooth_panel.cpp
+        src/shell/wifi_panel.cpp
+        src/shell/camera_panel.cpp
         src/shell/notification_manager.cpp
         src/shell/recent_apps_view.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/${TOPLEVEL_PROTO}-client-protocol.h

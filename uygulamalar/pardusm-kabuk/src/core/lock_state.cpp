@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <vector>
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -147,6 +148,32 @@ void clear_file(const std::string &path)
 {
     if (!path.empty())
         ::unlink(path.c_str());
+}
+
+bool is_alpha_password_enabled()
+{
+    std::vector<std::string> candidates;
+    if (const char *xdg = std::getenv("XDG_CONFIG_HOME"); xdg && xdg[0] == '/')
+        candidates.emplace_back(std::string(xdg) + "/pardusm/lock.conf");
+    if (const char *home = std::getenv("HOME"); home && home[0] == '/')
+        candidates.emplace_back(std::string(home) + "/.config/pardusm/lock.conf");
+    candidates.emplace_back("/etc/pardusm/lock.conf");
+
+    for (const auto &cfg : candidates) {
+        std::ifstream f(cfg);
+        if (!f)
+            continue;
+        std::string line;
+        while (std::getline(f, line)) {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (line == "alpha_password=true" || line == "alpha_password=1" || line == "mode=password")
+                return true;
+            if (line == "alpha_password=false" || line == "alpha_password=0" || line == "mode=pin")
+                return false;
+        }
+    }
+    return false;
 }
 
 }  // namespace shell::lock

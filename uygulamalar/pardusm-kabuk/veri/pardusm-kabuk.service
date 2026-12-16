@@ -6,9 +6,9 @@
 Description=Pardus Mobile shell (experimental)
 Documentation=https://github.com/ARKE0NEXUS/pardus-mobil/blob/ana/docs/KABUK-TASARIM.md
 Requires=systemd-user-sessions.service
-After=systemd-user-sessions.service dbus.socket phosh.service pardusm-parola-denetle.service
+After=systemd-user-sessions.service dbus.socket systemd-logind.service plymouth-quit.service phosh.service pardusm-parola-denetle.service
 Wants=dbus.socket
-Conflicts=phosh.service
+Conflicts=phosh.service getty@tty7.service
 Before=graphical.target
 ConditionPathExists=/dev/tty0
 StartLimitIntervalSec=60
@@ -18,6 +18,7 @@ StartLimitBurst=5
 Type=simple
 EnvironmentFile=-/etc/default/locale
 Environment=XDG_SESSION_TYPE=wayland
+ExecStartPre=+/bin/sh -c 'command -v chvt >/dev/null 2>&1 && chvt 7 || true'
 ExecStart=/usr/libexec/pardusm-kabuk-oturum
 # User override drop-in is configured during image build (hooks/customize.sh)
 User=1000

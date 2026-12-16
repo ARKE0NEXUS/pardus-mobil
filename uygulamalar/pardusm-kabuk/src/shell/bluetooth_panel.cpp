@@ -5,7 +5,9 @@
 
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QIntValidator>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSizePolicy>
@@ -44,8 +46,8 @@ QString error_text(const QString &dbus_error)
     return BluetoothPanel::tr("Could not reach the device");
 }
 
-const char *ROW_STYLE = "QFrame#btRow { background: rgba(16,38,41,235); border: 1px solid rgba(77,166,178,70);"
-                        " border-radius: 16px; }";
+const char *ROW_STYLE = "QFrame#btRow { background: #FFFFFF; border: 1px solid rgba(19,34,43,14);"
+                        " border-radius: 18px; }";
 
 }  // namespace
 
@@ -54,59 +56,91 @@ BluetoothPanel::BluetoothPanel(BluetoothManager *manager, QWidget *parent) : QWi
     setAccessibleName(tr("Bluetooth settings"));
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(12);
+    root->setSpacing(10);
 
-    auto *top = new QHBoxLayout;
+    auto *nav = new QHBoxLayout;
     auto *back_btn = new QPushButton(tr("‹ Back"), this);
     back_btn->setAccessibleName(tr("Back to quick settings"));
-    back_btn->setMinimumHeight(40);
-    back_btn->setStyleSheet(shell::theme::secondary_button_style(14));
+    back_btn->setCursor(Qt::PointingHandCursor);
+    back_btn->setStyleSheet(QStringLiteral(
+        "QPushButton { color: #007AFF; background: transparent; border: none;"
+        " padding: 4px 2px; font-size: 14px; font-weight: 600; }"));
     connect(back_btn, &QPushButton::clicked, this, &BluetoothPanel::back_requested);
+    nav->addWidget(back_btn);
+    nav->addStretch(1);
+    root->addLayout(nav);
+
+    auto *top = new QHBoxLayout;
     auto *title = new QLabel(tr("Bluetooth"), this);
-    title->setStyleSheet(QStringLiteral("color: #EDF5F7; font-size: 20px; font-weight: 600;"));
+    title->setStyleSheet(QStringLiteral("color: #0F172A; font-size: 26px; font-weight: 700;"));
     power_btn_ = new QPushButton(this);
-    power_btn_->setMinimumHeight(40);
-    power_btn_->setMinimumWidth(86);
+    power_btn_->setMinimumHeight(36);
+    power_btn_->setMinimumWidth(82);
     connect(power_btn_, &QPushButton::clicked, this, [this] { manager_->set_powered(!manager_->powered()); });
-    top->addWidget(back_btn);
     top->addWidget(title, 1);
     top->addWidget(power_btn_);
     root->addLayout(top);
 
-    status_lbl_ = new QLabel(this);
+    auto *status_card = new QFrame(this);
+    status_card->setObjectName(QStringLiteral("btStatusCard"));
+    status_card->setStyleSheet(QStringLiteral(
+        "QFrame#btStatusCard { background: #FFFFFF; border: 1px solid rgba(19,34,43,12);"
+        " border-radius: 18px; }"));
+    auto *status_box = new QVBoxLayout(status_card);
+    status_box->setContentsMargins(14, 12, 14, 12);
+    status_lbl_ = new QLabel(status_card);
     status_lbl_->setWordWrap(true);
-    status_lbl_->setStyleSheet(QStringLiteral("color: #C3EAF1; font-size: 13px;"));
-    root->addWidget(status_lbl_);
+    status_lbl_->setStyleSheet(QStringLiteral("color: #475569; font-size: 13px; border: none;"));
+    status_box->addWidget(status_lbl_);
+    root->addWidget(status_card);
 
     prompt_ = new QFrame(this);
     prompt_->setObjectName(QStringLiteral("btPrompt"));
     prompt_->setStyleSheet(QStringLiteral(
-        "QFrame#btPrompt { background: rgba(77,166,178,60); border: 1px solid rgba(77,166,178,200);"
-        " border-radius: 18px; }"));
+        "QFrame#btPrompt { background: #FFFFFF; border: 1.5px solid #007AFF; border-radius: 20px; }"));
     auto *prompt_layout = new QVBoxLayout(prompt_);
     prompt_layout->setContentsMargins(16, 12, 16, 12);
+    prompt_layout->setSpacing(8);
     prompt_title_ = new QLabel(prompt_);
     prompt_title_->setWordWrap(true);
-    prompt_title_->setStyleSheet(QStringLiteral("color: #EDF5F7; font-size: 14px; border: none;"));
+    prompt_title_->setStyleSheet(QStringLiteral("color: #0F172A; font-size: 14px; font-weight: 500; border: none;"));
     prompt_code_ = new QLabel(prompt_);
     prompt_code_->setAlignment(Qt::AlignHCenter);
     prompt_code_->setStyleSheet(QStringLiteral(
-        "color: #EDF5F7; font-size: 30px; font-weight: 600; letter-spacing: 4px; border: none;"));
+        "color: #007AFF; font-size: 30px; font-weight: 700; letter-spacing: 4px; border: none;"));
+
+    prompt_pin_edit_ = new QLineEdit(prompt_);
+    prompt_pin_edit_->setAccessibleName(tr("Bluetooth PIN or passkey"));
+    prompt_pin_edit_->setPlaceholderText(tr("Enter PIN (e.g. 0000)"));
+    prompt_pin_edit_->setMinimumHeight(40);
+    prompt_pin_edit_->setStyleSheet(shell::theme::search_field_style());
+    prompt_pin_edit_->hide();
+
     auto *prompt_btns = new QHBoxLayout;
     prompt_reject_ = new QPushButton(tr("Cancel"), prompt_);
     prompt_reject_->setAccessibleName(tr("Reject pairing"));
-    prompt_reject_->setMinimumHeight(44);
+    prompt_reject_->setMinimumHeight(42);
     prompt_reject_->setStyleSheet(shell::theme::secondary_button_style(14));
     prompt_accept_ = new QPushButton(tr("Pair"), prompt_);
     prompt_accept_->setAccessibleName(tr("Accept pairing"));
-    prompt_accept_->setMinimumHeight(44);
+    prompt_accept_->setMinimumHeight(42);
     prompt_accept_->setStyleSheet(shell::theme::primary_button_style(14));
-    connect(prompt_reject_, &QPushButton::clicked, this, [this] { manager_->answer_pairing(false); hide_prompt(); });
-    connect(prompt_accept_, &QPushButton::clicked, this, [this] { manager_->answer_pairing(true); hide_prompt(); });
+    connect(prompt_reject_, &QPushButton::clicked, this, [this] {
+        manager_->answer_pairing(false);
+        hide_prompt();
+    });
+    connect(prompt_accept_, &QPushButton::clicked, this, [this] {
+        if (pin_mode_)
+            manager_->answer_pin(prompt_pin_edit_->text());
+        else
+            manager_->answer_pairing(true);
+        hide_prompt();
+    });
     prompt_btns->addWidget(prompt_reject_);
     prompt_btns->addWidget(prompt_accept_);
     prompt_layout->addWidget(prompt_title_);
     prompt_layout->addWidget(prompt_code_);
+    prompt_layout->addWidget(prompt_pin_edit_);
     prompt_layout->addLayout(prompt_btns);
     prompt_->hide();
     root->addWidget(prompt_);
@@ -118,11 +152,7 @@ BluetoothPanel::BluetoothPanel(BluetoothManager *manager, QWidget *parent) : QWi
     scroll->setAutoFillBackground(false);
     scroll->viewport()->setAutoFillBackground(false);
     scroll->setStyleSheet(QStringLiteral(
-        "QScrollArea { background: transparent; } QScrollArea > QWidget > QWidget { background: transparent; }"
-        " QScrollBar:vertical { width: 4px; background: transparent; margin: 0; }"
-        " QScrollBar::handle:vertical { background: rgba(143,200,208,110); border-radius: 2px; min-height: 24px; }"
-        " QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-        " QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
+        "QScrollArea { background: transparent; } QScrollArea > QWidget > QWidget { background: transparent; }"));
     list_container_ = new QWidget(scroll);
     list_container_->setAutoFillBackground(false);
     list_layout_ = new QVBoxLayout(list_container_);
@@ -132,8 +162,8 @@ BluetoothPanel::BluetoothPanel(BluetoothManager *manager, QWidget *parent) : QWi
     root->addWidget(scroll, 1);
 
     scan_btn_ = new QPushButton(this);
-    scan_btn_->setMinimumHeight(48);
-    scan_btn_->setStyleSheet(shell::theme::primary_button_style(15));
+    scan_btn_->setMinimumHeight(46);
+    scan_btn_->setStyleSheet(shell::theme::primary_button_style(14));
     connect(scan_btn_, &QPushButton::clicked, this, [this] {
         if (manager_->discovering())
             manager_->stop_discovery();
@@ -158,6 +188,13 @@ BluetoothPanel::BluetoothPanel(BluetoothManager *manager, QWidget *parent) : QWi
                         QStringLiteral("%1").arg(passkey, 6, 10, QLatin1Char('0')), true);
         else
             show_prompt(tr("%1 wants to pair with this phone.").arg(name), QString(), true);
+        Q_EMIT attention_requested();
+    });
+    connect(manager_, &BluetoothManager::pairing_pin_request, this, [this](const QString &name, bool numeric_passkey) {
+        const QString title_msg = numeric_passkey
+                                      ? tr("Enter 6-digit passkey for %1.").arg(name)
+                                      : tr("Enter PIN shown on %1.").arg(name);
+        show_prompt(title_msg, QString(), true, true, numeric_passkey);
         Q_EMIT attention_requested();
     });
     connect(manager_, &BluetoothManager::pairing_display, this, [this](const QString &name, const QString &code) {
@@ -210,7 +247,7 @@ void BluetoothPanel::refresh()
 QLabel *BluetoothPanel::make_section(const QString &text)
 {
     auto *lbl = new QLabel(text, list_container_);
-    lbl->setStyleSheet(QStringLiteral("color: #8FC8D0; font-size: 13px; font-weight: 600; padding-top: 6px;"));
+    lbl->setStyleSheet(QStringLiteral("color: #64748B; font-size: 12px; font-weight: 600; padding: 6px 4px 2px 4px;"));
     return lbl;
 }
 
@@ -224,56 +261,92 @@ QWidget *BluetoothPanel::make_row(const QString &path)
         return row;
 
     const QString name = QString::fromStdString(shell::bt::display_name(*d));
+    const QString mac = QString::fromStdString(d->address);
     const bool busy = manager_->busy(path);
     const bool locked = manager_->locked();
+    const auto kind = shell::bt::kind_from_icon(d->icon);
 
-    auto *layout = new QHBoxLayout(row);
-    layout->setContentsMargins(14, 8, 10, 8);
+    auto *outer = new QVBoxLayout(row);
+    outer->setContentsMargins(14, 10, 12, 10);
+    outer->setSpacing(6);
+
+    auto *layout = new QHBoxLayout;
     layout->setSpacing(8);
     auto *text_col = new QVBoxLayout;
     text_col->setSpacing(2);
     auto *name_lbl = new QLabel(name, row);
-    name_lbl->setStyleSheet(QStringLiteral("color: #EDF5F7; font-size: 15px; font-weight: 600; border: none;"));
-    name_lbl->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // long names must not push buttons out
-    QStringList details{kind_label(shell::bt::kind_from_icon(d->icon))};
+    name_lbl->setStyleSheet(QStringLiteral("color: #0F172A; font-size: 14.5px; font-weight: 600; border: none;"));
+    name_lbl->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+
+    QStringList details{kind_label(kind)};
+    if (d->low_energy)
+        details << QStringLiteral("BLE");
     if (busy)
         details << (d->paired ? tr("Working…") : tr("Pairing…"));
     else if (d->connected)
         details << tr("Connected");
     else if (d->paired)
         details << tr("Paired");
-    if (d->battery >= 0)
-        details << tr("Battery %1%").arg(d->battery);
+    if (d->battery >= 0) {
+        details << (shell::bt::is_low_battery(*d) ? tr("Low battery %1%").arg(d->battery)
+                                                 : tr("Battery %1%").arg(d->battery));
+    }
     auto *detail_lbl = new QLabel(details.join(QStringLiteral(" · ")), row);
-    detail_lbl->setStyleSheet(QStringLiteral("color: #C3EAF1; font-size: 12px; border: none;"));
+    detail_lbl->setStyleSheet(shell::bt::is_low_battery(*d)
+                                  ? QStringLiteral("color: #CE3F34; font-size: 12px; font-weight: 600; border: none;")
+                                  : QStringLiteral("color: #64748B; font-size: 12px; border: none;"));
     detail_lbl->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     text_col->addWidget(name_lbl);
     text_col->addWidget(detail_lbl);
     layout->addLayout(text_col, 1);
 
-    auto add_btn = [&](const QString &label, const QString &accessible, const QString &style, const auto &slot) {
+    auto add_btn = [&](QHBoxLayout *target, const QString &label, const QString &accessible, const QString &style,
+                       const auto &slot) {
         auto *btn = new QPushButton(label, row);
         btn->setAccessibleName(accessible);
-        btn->setMinimumHeight(38);
+        btn->setMinimumHeight(34);
         btn->setStyleSheet(style);
         btn->setEnabled(!busy && !locked);
         connect(btn, &QPushButton::clicked, this, slot);
-        layout->addWidget(btn);
+        target->addWidget(btn);
     };
 
     if (!d->paired) {
-        add_btn(tr("Pair"), tr("Pair with %1").arg(name), shell::theme::action_button_style(13),
+        add_btn(layout, tr("Pair"), tr("Pair with %1").arg(name), shell::theme::action_button_style(12),
                 [this, path] { last_error_.clear(); manager_->pair(path); });
+        outer->addLayout(layout);
         return row;
     }
     if (d->connected)
-        add_btn(tr("Disconnect"), tr("Disconnect %1").arg(name), shell::theme::action_button_style(13),
+        add_btn(layout, tr("Disconnect"), tr("Disconnect %1").arg(name), shell::theme::action_button_style(12),
                 [this, path] { manager_->disconnect_device(path); });
     else
-        add_btn(tr("Connect"), tr("Connect %1").arg(name), shell::theme::action_button_style(13),
+        add_btn(layout, tr("Connect"), tr("Connect %1").arg(name), shell::theme::action_button_style(12),
                 [this, path] { last_error_.clear(); manager_->connect_device(path); });
-    add_btn(QStringLiteral("×"), tr("Forget %1").arg(name), shell::theme::round_close_style(14),
+    add_btn(layout, QStringLiteral("×"), tr("Forget %1").arg(name), shell::theme::round_close_style(14),
             [this, path] { manager_->forget(path); });
+    outer->addLayout(layout);
+
+    if (d->connected && (kind == shell::bt::DeviceKind::Audio || kind == shell::bt::DeviceKind::Phone
+                         || kind == shell::bt::DeviceKind::Computer)) {
+        auto *extras = new QHBoxLayout;
+        extras->setSpacing(6);
+        if (kind == shell::bt::DeviceKind::Audio) {
+            add_btn(extras, tr("Hi-Fi Audio"), tr("Switch %1 to A2DP").arg(name),
+                    shell::theme::secondary_button_style(11),
+                    [this, mac] { manager_->set_audio_profile(mac, false); });
+            add_btn(extras, tr("Calls (HFP)"), tr("Switch %1 to handsfree calls").arg(name),
+                    shell::theme::secondary_button_style(11),
+                    [this, mac] { manager_->set_audio_profile(mac, true); });
+        }
+        if (kind == shell::bt::DeviceKind::Phone || kind == shell::bt::DeviceKind::Computer) {
+            add_btn(extras, tr("Send file"), tr("Send file to %1 over OBEX").arg(name),
+                    shell::theme::action_button_style(11),
+                    [this, mac] { manager_->send_file_obex(mac); });
+        }
+        extras->addStretch(1);
+        outer->addLayout(extras);
+    }
     return row;
 }
 
@@ -295,7 +368,7 @@ void BluetoothPanel::rebuild_devices()
     if (available.empty()) {
         auto *empty = new QLabel(manager_->discovering() ? tr("Looking…") : tr("No new devices found"),
                                  list_container_);
-        empty->setStyleSheet(QStringLiteral("color: rgba(195,234,241,140); font-size: 13px; padding: 8px 4px;"));
+        empty->setStyleSheet(QStringLiteral("color: #64748B; font-size: 13px; padding: 8px 4px;"));
         list_layout_->addWidget(empty);
     }
     for (const auto &d : available)
@@ -303,18 +376,29 @@ void BluetoothPanel::rebuild_devices()
     list_layout_->addStretch(1);
 }
 
-void BluetoothPanel::show_prompt(const QString &title, const QString &code, bool needs_answer)
+void BluetoothPanel::show_prompt(const QString &title, const QString &code, bool needs_answer, bool pin_entry,
+                                 bool numeric_only)
 {
+    pin_mode_ = pin_entry;
     prompt_title_->setText(title);
     prompt_code_->setText(code);
     prompt_code_->setVisible(!code.isEmpty());
+    prompt_pin_edit_->clear();
+    prompt_pin_edit_->setValidator(numeric_only ? new QIntValidator(0, 999999, prompt_pin_edit_) : nullptr);
+    prompt_pin_edit_->setPlaceholderText(numeric_only ? tr("6-digit passkey") : tr("Enter PIN (e.g. 0000)"));
+    prompt_pin_edit_->setVisible(pin_entry);
     prompt_accept_->setVisible(needs_answer);
+    prompt_accept_->setText(pin_entry ? tr("Confirm") : tr("Pair"));
     prompt_reject_->setText(needs_answer ? tr("Cancel") : tr("Close"));
     prompt_->show();
+    if (pin_entry)
+        prompt_pin_edit_->setFocus();
 }
 
 void BluetoothPanel::hide_prompt()
 {
+    pin_mode_ = false;
+    prompt_pin_edit_->hide();
     prompt_->hide();
 }
 

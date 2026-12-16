@@ -1,0 +1,45 @@
+# Pardus Mobile Qualcomm Mainline Multi-SoC Kernel Fragment (A3.02 / A2.21 / A2.25)
+# Targets upstream Linux 6.12+ for sm7225 / qcm6490 (Fairphone 4/5),
+# sm8250 (Poco F3, Xiaomi Pad 5), and sm7125 (Redmi Note 9S/Pro mainline).
+
+--set-str LOCALVERSION -pardusm-qcom
+--disable LOCALVERSION_AUTO
+
+# Memory & scheduler optimizations for mobile workloads
+--enable LRU_GEN
+--enable LRU_GEN_ENABLED
+--enable PSI
+--enable SCHED_UTIL_CLAMP
+--module TCP_CONG_BBR
+
+# Qualcomm RPMh power, interconnect, remoteproc SSR & QRTR/QMI modem transport
+--enable QCOM_RPMH
+--enable QCOM_RPMHPD
+--enable INTERCONNECT_QCOM
+--enable QCOM_Q6V5_MSS
+--enable QCOM_Q6V5_ADSP
+--enable QCOM_Q6V5_PAS
+--enable QCOM_SYSMON
+--module QRTR
+--module QRTR_SMD
+--module QRTR_MHI
+--module MHI_BUS
+--module MHI_NET
+
+# Freedreno DRM/KMS GPU, Venus V4L2 video & CAMSS libcamera SoftISP
+--module DRM_MSM
+--enable DRM_MSM_KMS
+--module VIDEO_QCOM_VENUS
+--module VIDEO_QCOM_CAMSS
+
+# Connectivity (ath10k/ath11k Wi-Fi + Qualcomm HCI Bluetooth + Type-C)
+--module ATH10K_SNOC
+--module ATH11K_AHB
+--module BT_QCA
+--module BT_HCIUART_QCA
+--module TYPEC
+--module TYPEC_UCSI
+
+# Optional mainline container isolation (binderfs/cgroups v2 without Halium)
+--enable ANDROID_BINDERFS
+--enable MEMFD_CREATE

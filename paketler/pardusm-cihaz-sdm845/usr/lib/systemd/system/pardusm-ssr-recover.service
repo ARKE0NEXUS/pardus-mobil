@@ -1,0 +1,14 @@
+[Unit]
+Description=Pardus Mobile Qualcomm remoteproc SSR crash recovery (MC1.21)
+ConditionPathExists=/sys/class/remoteproc
+After=rmtfs.service ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/pardusm/ssr-recover --recover
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

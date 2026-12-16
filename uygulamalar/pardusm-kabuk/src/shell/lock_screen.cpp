@@ -12,6 +12,7 @@
 #include "platform/pam_auth.h"
 #include "platform/power_key.h"
 #include "platform/system_controls.h"
+#include "shell/camera_panel.h"
 #include "shell/emergency_panel.h"
 
 #include <QCloseEvent>
@@ -29,7 +30,6 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QPushButton>
-#include <QRadialGradient>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -41,6 +41,19 @@ namespace {
 constexpr qint64 POWER_OFF_HOLD_MS = 2000;
 constexpr int LOCK_DIM_SEC = 20;
 constexpr int LOCK_MAX_SEC = 60;
+
+const char *keypad_sublabel(const QString &digit)
+{
+    if (digit == QLatin1String("2")) return "ABC";
+    if (digit == QLatin1String("3")) return "DEF";
+    if (digit == QLatin1String("4")) return "GHI";
+    if (digit == QLatin1String("5")) return "JKL";
+    if (digit == QLatin1String("6")) return "MNO";
+    if (digit == QLatin1String("7")) return "PQRS";
+    if (digit == QLatin1String("8")) return "TUV";
+    if (digit == QLatin1String("9")) return "WXYZ";
+    return nullptr;
+}
 
 class PinDotsIndicator : public QWidget
 {
@@ -68,10 +81,10 @@ protected:
             const QRectF r(x, (height() - dot_size) / 2.0, dot_size, dot_size);
             if (i < count_) {
                 painter.setPen(Qt::NoPen);
-                painter.setBrush(shell::theme::TEXT_PRIMARY);
+                painter.setBrush(shell::theme::ACCENT);
             } else {
-                painter.setPen(QPen(QColor(195, 234, 241, 110), 1.5));
-                painter.setBrush(Qt::NoBrush);
+                painter.setPen(QPen(QColor(0x13, 0x22, 0x2B, 68), 1.6));
+                painter.setBrush(QColor(255, 255, 255, 95));
             }
             painter.drawEllipse(r);
             x += dot_size + gap;
@@ -91,6 +104,7 @@ KeypadButton::KeypadButton(const QString &label, const char *glyph_path, int dia
     setText(label);
     setAccessibleName(label);
     setFocusPolicy(Qt::NoFocus);
+    setAttribute(Qt::WA_InputMethodEnabled, false);
     setFixedSize(diameter, diameter);
     timer_.setTimerType(Qt::PreciseTimer);
     timer_.setInterval(16);
@@ -113,7 +127,7 @@ KeypadButton::KeypadButton(const QString &label, const char *glyph_path, int dia
 void KeypadButton::set_diameter(int diameter)
 {
     diameter_ = diameter;
-    setFixedSize(diameter, diameter);
+    setFixedSize(qRound(diameter * 1.24), qRound(diameter * 0.72));
     update();
 }
 
@@ -126,24 +140,62 @@ void KeypadButton::paintEvent(QPaintEvent *)
     painter.scale(scale_.value, scale_.value);
     painter.translate(-center);
 
-    const QRectF bounds = QRectF(rect()).adjusted(1, 1, -1, -1);
-    painter.setPen(QPen(QColor(195, 234, 241, isEnabled() ? 46 : 20), 1.0));
-    painter.setBrush(QColor(237, 245, 247, isDown() ? 70 : 20));
-    painter.drawEllipse(bounds);
+    const QRectF bounds = QRectF(rect()).adjusted(2, 2, -2, -2);
+    const bool is_confirm = (glyph_path_ == shell::layout::CONFIRM_GLYPH);
+    const bool is_delete = (glyph_path_ == shell::layout::BACKSPACE_GLYPH);
 
-    const QColor fg = isEnabled() ? shell::theme::TEXT_PRIMARY : QColor(237, 245, 247, 90);
+    // Subtle elevation underneath architectural rectangular keycap (no iOS circles!)
+    if (isEnabled() && !isDown()) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(0x0F, 0x17, 0x2A, is_confirm ? 28 : 14));
+        painter.drawRoundedRect(bounds.translated(0, 1.5), 14.0, 14.0);
+    }
+
+    if (is_confirm) {
+        QLinearGradient fill(bounds.topLeft(), bounds.bottomRight());
+        fill.setColorAt(0.0, isDown() ? QColor(0x03, 0x69, 0xA1) : QColor(0x0E, 0xA5, 0xE9));
+        fill.setColorAt(1.0, isDown() ? QColor(0x07, 0x59, 0x85) : QColor(0x02, 0x84, 0xC7));
+        painter.setPen(QPen(QColor(255, 255, 255, 130), 1.0));
+        painter.setBrush(isEnabled() ? QBrush(fill) : QBrush(QColor(0x02, 0x84, 0xC7, 90)));
+    } else if (is_delete) {
+        painter.setPen(QPen(QColor(15, 23, 42, 20), 1.0));
+        painter.setBrush(QColor(255, 255, 255, isDown() ? 235 : 185));
+    } else {
+        painter.setPen(QPen(QColor(15, 23, 42, 16), 1.0));
+        painter.setBrush(isDown() ? QColor(0xE0, 0xF2, 0xFE, 245)
+                                  : QColor(255, 255, 255, isEnabled() ? 232 : 130));
+    }
+    painter.drawRoundedRect(bounds, 14.0, 14.0);
+
+    const QColor fg = is_confirm ? Qt::white
+                                 : (isEnabled() ? (is_delete ? shell::theme::TEXT_SECONDARY : shell::theme::TEXT_PRIMARY)
+                                                : QColor(0x0F, 0x17, 0x2A, 90));
     if (glyph_path_) {
-        const double glyph_sz = diameter_ * 0.36;
+        const double glyph_sz = std::min(bounds.width(), bounds.height()) * 0.44;
         shell::gfx::draw_glyph(
             painter, glyph_path_,
-            QRectF(center.x() - glyph_sz / 2.0, center.y() - glyph_sz / 2.0, glyph_sz, glyph_sz), fg, 2.0);
+            QRectF(center.x() - glyph_sz / 2.0, center.y() - glyph_sz / 2.0, glyph_sz, glyph_sz), fg, 2.2);
     } else {
+        const char *sub = keypad_sublabel(text());
         QFont f = font();
-        f.setPixelSize(qRound(diameter_ * 0.4));
-        f.setWeight(QFont::Light);
+        f.setPixelSize(qRound(bounds.height() * 0.48));
+        f.setWeight(QFont::DemiBold);
         painter.setFont(f);
         painter.setPen(fg);
-        painter.drawText(bounds, Qt::AlignCenter, text());
+        if (sub) {
+            painter.drawText(bounds.adjusted(14, 0, -bounds.width() * 0.36, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                             text());
+            QFont sf = font();
+            sf.setPixelSize(std::max(9, qRound(bounds.height() * 0.21)));
+            sf.setWeight(QFont::Bold);
+            sf.setLetterSpacing(QFont::AbsoluteSpacing, 0.8);
+            painter.setFont(sf);
+            painter.setPen(shell::theme::TEXT_MUTED);
+            painter.drawText(bounds.adjusted(bounds.width() * 0.42, 0, -12, 0), Qt::AlignRight | Qt::AlignVCenter,
+                             QLatin1String(sub));
+        } else {
+            painter.drawText(bounds, Qt::AlignCenter, text());
+        }
     }
 }
 
@@ -158,6 +210,7 @@ LockScreen::LockScreen(QWidget *parent)
     setWindowTitle(tr("Pardus Mobile lock screen"));
     setAttribute(Qt::WA_OpaquePaintEvent);
     setAttribute(Qt::WA_AcceptTouchEvents);
+    setAttribute(Qt::WA_InputMethodEnabled, false);
     resize(390, 844);
 
     QPalette pal = palette();
@@ -165,37 +218,43 @@ LockScreen::LockScreen(QWidget *parent)
     setPalette(pal);
 
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(24, 90, 24, 36);
+    root->setContentsMargins(24, 48, 24, 20);
     root->setSpacing(0);
 
-    clock_label_ = new QLabel(this);
-    clock_label_->setAlignment(Qt::AlignHCenter);
-    QFont clock_font = font();
-    clock_font.setPixelSize(76);
-    clock_font.setWeight(QFont::Light);
-    clock_font.setLetterSpacing(QFont::AbsoluteSpacing, -2);
-    clock_label_->setFont(clock_font);
-
     date_label_ = new QLabel(this);
-    date_label_->setAlignment(Qt::AlignHCenter);
+    date_label_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     QFont date_font = font();
-    date_font.setPixelSize(17);
+    date_font.setPixelSize(16);
+    date_font.setWeight(QFont::DemiBold);
+    date_font.setLetterSpacing(QFont::AbsoluteSpacing, 0.3);
     date_label_->setFont(date_font);
     QPalette date_pal = date_label_->palette();
-    date_pal.setColor(QPalette::WindowText, shell::theme::TEXT_SECONDARY);
+    date_pal.setColor(QPalette::WindowText, QColor(0x02, 0x84, 0xC7));
     date_label_->setPalette(date_pal);
 
+    clock_label_ = new QLabel(this);
+    clock_label_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    QFont clock_font = font();
+    clock_font.setPixelSize(68);
+    clock_font.setWeight(QFont::Bold);
+    clock_font.setLetterSpacing(QFont::AbsoluteSpacing, -2.0);
+    clock_label_->setFont(clock_font);
+
     root->addWidget(clock_label_);
-    root->addSpacing(8);
+    root->addSpacing(2);
     root->addWidget(date_label_);
     root->addStretch(1);
 
     status_label_ = new QLabel(this);
-    status_label_->setAlignment(Qt::AlignHCenter);
+    status_label_->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
     QFont status_font = font();
-    status_font.setPixelSize(15);
+    status_font.setPixelSize(14);
+    status_font.setWeight(QFont::DemiBold);
     status_label_->setFont(status_font);
-    root->addWidget(status_label_);
+    status_label_->setStyleSheet(QStringLiteral(
+        "QLabel { color: #0F172A; background: rgba(255,255,255,175);"
+        " border: 1px solid rgba(255,255,255,240); border-radius: 14px; padding: 5px 16px; }"));
+    root->addWidget(status_label_, 0, Qt::AlignHCenter);
     root->addSpacing(14);
 
     pin_dots_ = new PinDotsIndicator(this);
@@ -221,14 +280,15 @@ LockScreen::LockScreen(QWidget *parent)
     pw_row->addWidget(password_input_, 1);
     pw_row->addStretch(1);
     root->addLayout(pw_row);
-    root->addSpacing(24);
+    root->addSpacing(20);
 
     keypad_widget_ = new QWidget(this);
+    keypad_widget_->setAttribute(Qt::WA_InputMethodEnabled, false);
     auto *pad_grid = new QGridLayout(keypad_widget_);
     pad_grid->setContentsMargins(0, 0, 0, 0);
-    pad_grid->setHorizontalSpacing(22);
-    pad_grid->setVerticalSpacing(16);
-    constexpr int KEY_DIAMETER = 76;
+    pad_grid->setHorizontalSpacing(10);
+    pad_grid->setVerticalSpacing(10);
+    constexpr int KEY_DIAMETER = 74;
     for (int digit = 1; digit <= 9; ++digit) {
         auto *key_btn = new KeypadButton(QString::number(digit), nullptr, KEY_DIAMETER, keypad_widget_);
         key_btn->setAccessibleName(tr("Key %1").arg(digit));
@@ -263,13 +323,31 @@ LockScreen::LockScreen(QWidget *parent)
     emg_row->addStretch(1);
     root->addLayout(emg_row);
 
+    camera_panel_ = new CameraPanel(true, this);
+    camera_panel_->setMaximumWidth(460);
+    camera_panel_->hide();
+    connect(camera_panel_, &CameraPanel::back_requested, this, [this] { set_camera_mode(false); });
+    auto *cam_row = new QHBoxLayout;
+    cam_row->addStretch(1);
+    cam_row->addWidget(camera_panel_, 1);
+    cam_row->addStretch(1);
+    root->addLayout(cam_row);
+
     auto *bottom_row = new QHBoxLayout;
-    bottom_row->setSpacing(18);
+    bottom_row->setContentsMargins(10, 0, 10, 0);
+    bottom_row->setSpacing(10);
+    const bool show_alpha_toggle = shell::lock::is_alpha_password_enabled();
     mode_toggle_label_ = new QLabel(
-        QStringLiteral("<a href='#' style='color:#C3EAF1; text-decoration:none'>%1</a>").arg(tr("Use password")),
+        QStringLiteral("<a href='#' style='color:#007AFF; font-weight:600; text-decoration:none'>%1</a>")
+            .arg(tr("Use password")),
         this);
-    mode_toggle_label_->setAlignment(Qt::AlignHCenter);
+    mode_toggle_label_->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
     mode_toggle_label_->setFont(status_font);
+    mode_toggle_label_->setMinimumHeight(36);
+    mode_toggle_label_->setStyleSheet(QStringLiteral(
+        "QLabel { background: rgba(255,255,255,215); border: 1px solid rgba(255,255,255,245);"
+        " border-radius: 18px; padding: 6px 16px; font-size: 13px; }"));
+    mode_toggle_label_->setVisible(show_alpha_toggle);
     connect(mode_toggle_label_, &QLabel::linkActivated, this, [this] {
         notify_user_activity();
         set_password_mode(!password_mode_);
@@ -278,16 +356,36 @@ LockScreen::LockScreen(QWidget *parent)
     emergency_button_ = new QPushButton(tr("Emergency (112)"), this);
     emergency_button_->setAccessibleName(tr("Emergency and medical info"));
     emergency_button_->setFocusPolicy(Qt::NoFocus);
-    emergency_button_->setMinimumHeight(34);
+    emergency_button_->setMinimumHeight(36);
     emergency_button_->setStyleSheet(shell::theme::danger_pill_style());
     connect(emergency_button_, &QPushButton::clicked, this, [this] {
         notify_user_activity();
         set_emergency_mode(!emergency_active_);
     });
-    bottom_row->addStretch(1);
-    bottom_row->addWidget(mode_toggle_label_);
+
+    camera_quick_btn_ = new QPushButton(this);
+    camera_quick_btn_->setAccessibleName(tr("Quick camera"));
+    camera_quick_btn_->setToolTip(tr("Quick camera"));
+    camera_quick_btn_->setFocusPolicy(Qt::NoFocus);
+    camera_quick_btn_->setFixedSize(40, 40);
+    camera_quick_btn_->setIcon(shell::gfx::glyph_icon(shell::layout::CAMERA_GLYPH, 19, shell::theme::TEXT_PRIMARY));
+    camera_quick_btn_->setIconSize(QSize(19, 19));
+    camera_quick_btn_->setStyleSheet(QStringLiteral(
+        "QPushButton { background: rgba(255,255,255,232); border: 1px solid rgba(15,23,42,16);"
+        " border-radius: 12px; }"
+        "QPushButton:pressed { background: #E0F2FE; }"));
+    connect(camera_quick_btn_, &QPushButton::clicked, this, [this] {
+        notify_user_activity();
+        set_camera_mode(!camera_active_);
+    });
+
     bottom_row->addWidget(emergency_button_);
     bottom_row->addStretch(1);
+    if (show_alpha_toggle) {
+        bottom_row->addWidget(mode_toggle_label_);
+        bottom_row->addStretch(1);
+    }
+    bottom_row->addWidget(camera_quick_btn_);
     root->addLayout(bottom_row);
 
     system_controls_ = new SystemControls(this);
@@ -308,7 +406,7 @@ LockScreen::LockScreen(QWidget *parent)
     connect(&shake_timer_, &QTimer::timeout, this, [this] {
         if (shake_spring_.advance(shake_offset_, static_cast<double>(shake_clock_.restart()) / 1000.0, 0.4))
             shake_timer_.stop();
-        static_cast<PinDotsIndicator *>(pin_dots_)->set_state(pin_buffer_.size(), shake_offset_.value);
+        static_cast<PinDotsIndicator *>(pin_dots_)->set_state(static_cast<int>(pin_buffer_.size()), shake_offset_.value);
     });
 
     power_key_ = new PowerKeyListener(this);
@@ -471,6 +569,7 @@ void LockScreen::kilitle()
     dimmed_by_idle_ = false;
     idle_manager_.record_activity(monotonic_clock_.elapsed());
     idle_timer_.start();
+    set_camera_mode(false);
     set_emergency_mode(false);
     set_password_mode(false);
     set_inputs_enabled(penalty_sec_ == 0);
@@ -480,6 +579,8 @@ void LockScreen::kilitle()
     raise();
     activateWindow();
     setFocus();
+    if (system_controls_)
+        system_controls_->set_osk_visible(false);
     update_locked_hint(true);
     Q_EMIT KilitDegisti(true);
     shell::log_line(QStringLiteral("PARDUSM-LOCK locked"));
@@ -518,7 +619,7 @@ void LockScreen::append_digit(QChar digit)
     if (!locked_ || checking_auth_ || penalty_sec_ > 0 || pin_buffer_.size() >= 32)
         return;
     pin_buffer_.append(digit);
-    static_cast<PinDotsIndicator *>(pin_dots_)->set_state(pin_buffer_.size(), shake_offset_.value);
+    static_cast<PinDotsIndicator *>(pin_dots_)->set_state(static_cast<int>(pin_buffer_.size()), shake_offset_.value);
 }
 
 void LockScreen::backspace()
@@ -527,7 +628,7 @@ void LockScreen::backspace()
     if (checking_auth_ || pin_buffer_.isEmpty())
         return;
     pin_buffer_.chop(1);
-    static_cast<PinDotsIndicator *>(pin_dots_)->set_state(pin_buffer_.size(), shake_offset_.value);
+    static_cast<PinDotsIndicator *>(pin_dots_)->set_state(static_cast<int>(pin_buffer_.size()), shake_offset_.value);
 }
 
 void LockScreen::submit_pin()
@@ -620,9 +721,12 @@ void LockScreen::set_password_mode(bool active)
     keypad_widget_->setVisible(!active);
     pin_dots_->setVisible(!active);
     password_input_->setVisible(active);
+    setAttribute(Qt::WA_InputMethodEnabled, active);
+    if (system_controls_)
+        system_controls_->set_osk_visible(active);
     if (mode_toggle_label_) {
         mode_toggle_label_->setText(
-            QStringLiteral("<a href='#' style='color:#C3EAF1; text-decoration:none'>%1</a>")
+            QStringLiteral("<a href='#' style='color:#007AFF; font-weight:600; text-decoration:none'>%1</a>")
                 .arg(active ? tr("Use PIN pad") : tr("Use password")));
     }
     if (active && penalty_sec_ == 0 && !checking_auth_)
@@ -637,13 +741,38 @@ void LockScreen::set_emergency_mode(bool active)
 {
     emergency_active_ = active;
     if (active) {
+        camera_active_ = false;
+        camera_panel_->hide();
         emergency_panel_->refresh();
+        status_label_->hide();
         keypad_widget_->hide();
         pin_dots_->hide();
         password_input_->hide();
         emergency_panel_->show();
     } else {
         emergency_panel_->hide();
+        status_label_->show();
+        keypad_widget_->setVisible(!password_mode_);
+        pin_dots_->setVisible(!password_mode_);
+        password_input_->setVisible(password_mode_);
+    }
+}
+
+void LockScreen::set_camera_mode(bool active)
+{
+    camera_active_ = active;
+    if (active) {
+        emergency_active_ = false;
+        emergency_panel_->hide();
+        status_label_->hide();
+        keypad_widget_->hide();
+        pin_dots_->hide();
+        password_input_->hide();
+        camera_panel_->set_locked_mode(true);
+        camera_panel_->show();
+    } else {
+        camera_panel_->hide();
+        status_label_->show();
         keypad_widget_->setVisible(!password_mode_);
         pin_dots_->setVisible(!password_mode_);
         password_input_->setVisible(password_mode_);
@@ -663,9 +792,13 @@ void LockScreen::update_clock()
 void LockScreen::set_status_message(const QString &text, bool is_error)
 {
     status_label_->setText(text);
-    QPalette pal = status_label_->palette();
-    pal.setColor(QPalette::WindowText, is_error ? shell::theme::DANGER_TEXT : shell::theme::TEXT_SECONDARY);
-    status_label_->setPalette(pal);
+    status_label_->setStyleSheet(
+        is_error ? QStringLiteral(
+                       "QLabel { color: #DC2626; background: rgba(254,240,238,242);"
+                       " border: 1px solid rgba(239,68,68,180); border-radius: 14px; padding: 5px 16px; }")
+                 : QStringLiteral(
+                       "QLabel { color: #0F172A; background: rgba(255,255,255,180);"
+                       " border: 1px solid rgba(255,255,255,245); border-radius: 14px; padding: 5px 16px; }"));
 }
 
 bool LockScreen::event(QEvent *ev)
@@ -702,14 +835,20 @@ void LockScreen::resizeEvent(QResizeEvent *ev)
 {
     QWidget::resizeEvent(ev);
     const int short_side = std::min(width(), height());
-    const int diameter = short_side >= 900 ? 104 : (short_side >= 600 ? 90 : 76);
+    const int by_short = short_side >= 900 ? 100 : (short_side >= 600 ? 84 : 70);
+    const int by_height = std::max(54, (height() - 250) / 5);
+    const int diameter = std::min(by_short, by_height);
     for (KeypadButton *btn : keypad_widget_->findChildren<KeypadButton *>())
         btn->set_diameter(diameter);
+    if (auto *grid = qobject_cast<QGridLayout *>(keypad_widget_->layout())) {
+        grid->setVerticalSpacing(diameter < 68 ? 8 : 10);
+        grid->setHorizontalSpacing(diameter < 68 ? 8 : 12);
+    }
     QFont clock_font = clock_label_->font();
-    clock_font.setPixelSize(short_side >= 900 ? 112 : (short_side >= 600 ? 92 : 76));
+    clock_font.setPixelSize(short_side >= 900 ? 96 : (height() < 700 ? 54 : 68));
     clock_label_->setFont(clock_font);
     if (auto *vbox = qobject_cast<QVBoxLayout *>(layout()))
-        vbox->setContentsMargins(24, std::max(40, height() * 11 / 100), 24, std::max(24, height() * 4 / 100));
+        vbox->setContentsMargins(24, std::max(38, height() * 6 / 100), 24, std::max(16, height() * 3 / 100));
 }
 
 void LockScreen::closeEvent(QCloseEvent *ev)
@@ -724,23 +863,19 @@ void LockScreen::closeEvent(QCloseEvent *ev)
 void LockScreen::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
+    shell::gfx::paint_daylight_wallpaper(painter, size(), true);
+    painter.setRenderHint(QPainter::Antialiasing);
+
     const double w = width();
     const double h = height();
-    painter.fillRect(rect(), shell::theme::BACKGROUND);
-
-    QRadialGradient glow(QPointF(0, 0), 1.0);
-    glow.setColorAt(0.0, QColor(0x24, 0x52, 0x58));
-    glow.setColorAt(0.55, QColor(0x0E, 0x21, 0x23));
-    glow.setColorAt(1.0, shell::theme::BACKGROUND);
-    QBrush brush(glow);
-    QTransform xf = QTransform::fromTranslate(0.5 * w, 0.0);
-    xf.scale(1.1 * w, 0.75 * h);
-    brush.setTransform(xf);
-    painter.fillRect(rect(), brush);
-
+    const double cy = std::max(28.0, h * 0.052);
+    const QRectF pill(w - 58.0, cy - 16.0, 34.0, 34.0);
+    painter.setBrush(QColor(255, 255, 255, 212));
+    painter.setPen(QPen(QColor(15, 23, 42, 18), 1.0));
+    painter.drawRoundedRect(pill, 10.0, 10.0);
     shell::gfx::draw_glyph(painter, shell::layout::LOCK_GLYPH,
-                           QRectF(w / 2.0 - 10.0, std::max(14.0, h * 0.06) - 10.0, 20.0, 20.0),
-                           shell::theme::TEXT_SECONDARY, 1.8);
+                           QRectF(pill.center().x() - 8.5, pill.center().y() - 8.5, 17.0, 17.0),
+                           shell::theme::ACCENT, 2.0);
 }
 
 void LockScreen::log_ready_status()

@@ -1,16 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- Pardus Mobil kabuğu: süperelips kutuda ana ekran ızgarası -->
+  <!-- Pardus Mobile Shell icon: coastal turquoise squircle with porcelain grid -->
   <defs>
-    <linearGradient id="zemin" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3E8A93"/>
-      <stop offset="1" stop-color="#12292C"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#2FA6B2"/>
+      <stop offset="1" stop-color="#0B6B74"/>
     </linearGradient>
   </defs>
-  <path fill="url(#zemin)" d="M64 6C17 6 6 17 6 64s11 58 58 58 58-11 58-58S111 6 64 6z"/>
-  <g fill="#EDF5F7">
-    <rect x="34" y="34" width="24" height="24" rx="8"/>
-    <rect x="70" y="34" width="24" height="24" rx="8" opacity="0.85"/>
-    <rect x="34" y="70" width="24" height="24" rx="8" opacity="0.85"/>
-    <rect x="70" y="70" width="24" height="24" rx="8" opacity="0.7"/>
+  <path fill="url(#bg)" d="M64 6C17 6 6 17 6 64s11 58 58 58 58-11 58-58S111 6 64 6z"/>
+  <path fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" d="M64 7.5C18.5 7.5 7.5 18.5 7.5 64s11 56.5 56.5 56.5 56.5-11 56.5-56.5S109.5 7.5 64 7.5z"/>
+  <g fill="#FFFFFF">
+    <rect x="33" y="33" width="26" height="26" rx="9"/>
+    <rect x="69" y="33" width="26" height="26" rx="9" opacity="0.88"/>
+    <rect x="33" y="69" width="26" height="26" rx="9" opacity="0.88"/>
+    <rect x="69" y="69" width="26" height="26" rx="9" opacity="0.72"/>
   </g>
 </svg>

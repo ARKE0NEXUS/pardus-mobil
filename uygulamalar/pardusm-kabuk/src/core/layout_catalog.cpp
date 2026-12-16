@@ -76,6 +76,25 @@ std::string icon_path(const std::string &desktop_id)
     return idx ? pinned_apps()[*idx].svg_path : std::string();
 }
 
+bool is_light_ceramic_tile(const std::string &desktop_id)
+{
+    const auto idx = find_pinned(desktop_id);
+    if (!idx)
+        return false;
+    // Clocks (4), Files (5), Camera (6), Calendar (8), Calculator (10), Weather (11)
+    switch (*idx) {
+    case 4:
+    case 5:
+    case 6:
+    case 8:
+    case 10:
+    case 11:
+        return true;
+    default:
+        return false;
+    }
+}
+
 std::vector<std::string> all_glyphs()
 {
     std::vector<std::string> out;
@@ -84,7 +103,9 @@ std::vector<std::string> all_glyphs()
     out.emplace_back(SEARCH_GLYPH);
     out.emplace_back(CLEAR_GLYPH);
     for (const char *g : {WIFI_GLYPH, WIRED_GLYPH, NO_NET_GLYPH, CHARGING_GLYPH, LOCK_GLYPH, BACKSPACE_GLYPH, CONFIRM_GLYPH,
-                          BLUETOOTH_GLYPH})
+                          BLUETOOTH_GLYPH, AIRPLANE_GLYPH, MOON_GLYPH, THEME_GLYPH, TORCH_GLYPH, SUN_GLYPH, SPEAKER_GLYPH,
+                          CELLULAR_GLYPH, SETTINGS_GLYPH, HOTSPOT_GLYPH, QR_SCAN_GLYPH, CAMERA_GLYPH, PHONE_INFO_GLYPH,
+                          UPDATE_ARROW_GLYPH, SHIELD_GLYPH, MEDIA_PREV_GLYPH, MEDIA_PLAY_GLYPH, MEDIA_NEXT_GLYPH})
         out.emplace_back(g);
     return out;
 }

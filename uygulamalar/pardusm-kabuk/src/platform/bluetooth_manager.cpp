@@ -57,12 +57,12 @@ void BluetoothAgent::Release() {}
 
 QString BluetoothAgent::RequestPinCode(const QDBusObjectPath &device)
 {
-    // Legacy (pre-2.1) audio accessories use a fixed PIN; only answer pairings we started.
-    const shell::bt::Device *d = manager_->devices().find(device.path().toStdString());
-    if (!manager_->locked() && d && manager_->busy(device.path())
-        && shell::bt::kind_from_icon(d->icon) == shell::bt::DeviceKind::Audio)
-        return QStringLiteral("0000");
-    reject(QStringLiteral("PIN entry is not supported"));
+    if (manager_->locked()) {
+        reject(QStringLiteral("Screen locked"));
+        return {};
+    }
+    setDelayedReply(true);
+    manager_->begin_pin_request(message(), device.path(), false);
     return {};
 }
 
@@ -75,9 +75,14 @@ void BluetoothAgent::DisplayPinCode(const QDBusObjectPath &device, const QString
     Q_EMIT manager_->pairing_display(manager_->device_name(device.path()), pincode);
 }
 
-uint BluetoothAgent::RequestPasskey(const QDBusObjectPath &)
+uint BluetoothAgent::RequestPasskey(const QDBusObjectPath &device)
 {
-    reject(QStringLiteral("Passkey entry is not supported"));
+    if (manager_->locked()) {
+        reject(QStringLiteral("Screen locked"));
+        return 0;
+    }
+    setDelayedReply(true);
+    manager_->begin_pin_request(message(), device.path(), true);
     return 0;
 }
 
@@ -274,11 +279,32 @@ void BluetoothManager::apply_device(const QString &path, const QVariantMap &prop
             device.connected = v.toBool();
         } else if (name == QLatin1String("Trusted")) {
             device.trusted = v.toBool();
+        } else if (name == QLatin1String("AddressType")) {
+            device.low_energy = (v.toString() == QLatin1String("random"));
+        } else if (name == QLatin1String("UUIDs")) {
+            const QStringList uuids = v.toStringList();
+            const bool has_gatt = std::any_of(uuids.cbegin(), uuids.cend(), [](const QString &u) {
+                return u.startsWith(QLatin1String("0000180"), Qt::CaseInsensitive);
+            });
+            const bool has_classic = std::any_of(uuids.cbegin(), uuids.cend(), [](const QString &u) {
+                return u.startsWith(QLatin1String("0000110"), Qt::CaseInsensitive)
+                       || u.startsWith(QLatin1String("0000111"), Qt::CaseInsensitive);
+            });
+            if (has_gatt && !has_classic)
+                device.low_energy = true;
         } else if (name == QLatin1String("RSSI")) {
             device.rssi = v.toInt();
         }
     }
     devices_.upsert(device);
+    if (device.connected && shell::bt::is_low_battery(device)) {
+        if (!low_battery_notified_.contains(path)) {
+            low_battery_notified_.insert(path);
+            Q_EMIT low_battery_warning(QString::fromStdString(shell::bt::display_name(device)), device.battery);
+        }
+    } else if (device.battery > 20 || !device.connected) {
+        low_battery_notified_.remove(path);
+    }
 }
 
 void BluetoothManager::on_interfaces_added(const QDBusMessage &msg)
@@ -501,6 +527,24 @@ void BluetoothManager::forget(const QString &device_path)
          {QVariant::fromValue(QDBusObjectPath(device_path))}, device_path, 10000);
 }
 
+void BluetoothManager::set_audio_profile(const QString &address, bool handsfree)
+{
+    if (locked_ || address.isEmpty())
+        return;
+    QString card = address;
+    card.replace(QLatin1Char(':'), QLatin1Char('_'));
+    const QString profile = handsfree ? QStringLiteral("headset-head-unit") : QStringLiteral("a2dp-sink");
+    QProcess::startDetached(QStringLiteral("pactl"),
+                            {QStringLiteral("set-card-profile"), QStringLiteral("bluez_card.") + card, profile});
+}
+
+void BluetoothManager::send_file_obex(const QString &address)
+{
+    if (locked_ || address.isEmpty())
+        return;
+    QProcess::startDetached(QStringLiteral("bluetooth-sendto"), {QStringLiteral("--device=") + address});
+}
+
 // ------------------------------------------------------------------ agent plumbing
 
 void BluetoothManager::enable_agent()
@@ -525,7 +569,7 @@ void BluetoothManager::register_agent()
     const QString manager_path = QStringLiteral("/org/bluez");
     QDBusMessage reg = QDBusMessage::createMethodCall(BLUEZ, manager_path, AGENT_MANAGER_IFACE,
                                                       QStringLiteral("RegisterAgent"));
-    reg << QVariant::fromValue(QDBusObjectPath(AGENT_PATH)) << QStringLiteral("DisplayYesNo");
+    reg << QVariant::fromValue(QDBusObjectPath(AGENT_PATH)) << QStringLiteral("KeyboardDisplay");
     watch(bus.asyncCall(reg, 5000), [this, manager_path](const QDBusMessage &reply) {
         const bool already = reply.errorName() == QLatin1String("org.bluez.Error.AlreadyExists");
         if (reply.type() == QDBusMessage::ErrorMessage && !already) {
@@ -544,8 +588,18 @@ void BluetoothManager::begin_agent_request(const QDBusMessage &msg, const QStrin
 {
     drop_agent_request(false);  // one prompt at a time; a new request supersedes the old one
     pending_request_ = msg;
+    reply_mode_ = ReplyMode::Confirm;
     has_pending_request_ = true;
     Q_EMIT pairing_request(device_name(device_path), passkey);
+}
+
+void BluetoothManager::begin_pin_request(const QDBusMessage &msg, const QString &device_path, bool numeric_passkey)
+{
+    drop_agent_request(false);
+    pending_request_ = msg;
+    reply_mode_ = numeric_passkey ? ReplyMode::Passkey : ReplyMode::PinCode;
+    has_pending_request_ = true;
+    Q_EMIT pairing_pin_request(device_name(device_path), numeric_passkey);
 }
 
 void BluetoothManager::drop_agent_request(bool accept)
@@ -553,8 +607,10 @@ void BluetoothManager::drop_agent_request(bool accept)
     if (!has_pending_request_)
         return;
     has_pending_request_ = false;
+    const ReplyMode mode = reply_mode_;
+    reply_mode_ = ReplyMode::None;
     QDBusConnection bus = QDBusConnection::systemBus();
-    if (accept)
+    if (accept && mode == ReplyMode::Confirm)
         bus.send(pending_request_.createReply());
     else
         bus.send(pending_request_.createErrorReply(REJECTED, QStringLiteral("Rejected by user")));
@@ -565,4 +621,32 @@ void BluetoothManager::drop_agent_request(bool accept)
 void BluetoothManager::answer_pairing(bool accept)
 {
     drop_agent_request(accept && !locked_);
+}
+
+void BluetoothManager::answer_pin(const QString &text)
+{
+    if (!has_pending_request_ || locked_) {
+        drop_agent_request(false);
+        return;
+    }
+    const std::string utf8 = text.toStdString();
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (reply_mode_ == ReplyMode::PinCode && shell::bt::is_valid_pin_input(utf8)) {
+        has_pending_request_ = false;
+        reply_mode_ = ReplyMode::None;
+        bus.send(pending_request_.createReply(text.trimmed()));
+        pending_request_ = QDBusMessage();
+        Q_EMIT pairing_finished();
+        return;
+    }
+    std::uint32_t passkey = 0;
+    if (reply_mode_ == ReplyMode::Passkey && shell::bt::parse_passkey_input(utf8, passkey)) {
+        has_pending_request_ = false;
+        reply_mode_ = ReplyMode::None;
+        bus.send(pending_request_.createReply(static_cast<quint32>(passkey)));
+        pending_request_ = QDBusMessage();
+        Q_EMIT pairing_finished();
+        return;
+    }
+    drop_agent_request(false);
 }

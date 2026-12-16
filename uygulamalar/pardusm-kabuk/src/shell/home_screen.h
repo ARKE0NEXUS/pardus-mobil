@@ -14,7 +14,9 @@
 
 class AppIconButton;
 class QAction;
+class QFrame;
 class QGridLayout;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QScrollArea;
@@ -81,13 +83,20 @@ private:
 
     ToplevelTracker *tracker_ = nullptr;
     QVBoxLayout *root_layout_ = nullptr;
-    QLabel *clock_label_ = nullptr;
-    QLabel *date_label_ = nullptr;
+    QWidget *widgets_strip_ = nullptr;
+    QFrame *calendar_widget_ = nullptr;
+    QFrame *watch_widget_ = nullptr;
+    QLabel *weekday_label_ = nullptr;
+    QLabel *day_num_label_ = nullptr;
+    QLabel *month_label_ = nullptr;
     QLineEdit *search_input_ = nullptr;
     QAction *clear_action_ = nullptr;
     QScrollArea *scroll_area_ = nullptr;
     QWidget *grid_container_ = nullptr;
     QGridLayout *grid_layout_ = nullptr;
+    QWidget *page_dots_ = nullptr;
+    QFrame *dock_frame_ = nullptr;
+    QHBoxLayout *dock_layout_ = nullptr;
     QLabel *empty_label_ = nullptr;
     QLabel *toast_label_ = nullptr;
     LaunchOverlay *launch_overlay_ = nullptr;
@@ -103,4 +112,8 @@ private:
     bool first_show_ = true;
     double ui_scale_ = 1.0;
     int columns_ = 4;
+    int rows_per_page_ = 3;
+    int page_index_ = 0;
+    double swipe_start_x_ = -1.0;
+    double swipe_start_y_ = -1.0;
 };

@@ -7,8 +7,10 @@
 #include "core/emergency_info.h"
 #include "core/lock_state.h"
 #include "core/notification_store.h"
+#include "core/qr_payload.h"
 #include "core/svg_path.h"
 #include "core/text_util.h"
+#include "core/wifi_model.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -117,6 +119,16 @@ inline void fuzz_brightness(const std::uint8_t *data, std::size_t size)
         const int raw = shell::brightness::percent_to_raw(pct, max_raw);
         (void)shell::brightness::raw_to_percent(raw, max_raw);
     }
+}
+
+inline void fuzz_wifi_and_qr(const std::uint8_t *data, std::size_t size)
+{
+    const std::string s(reinterpret_cast<const char *>(data), size);
+    (void)shell::wifi::parse_nmcli_scan(s);
+    (void)shell::wifi::build_hotspot_qr_payload(s, s, (size & 1U) != 0);
+    if (size <= 96)
+        (void)shell::wifi::encode_qr_code(s);
+    (void)shell::qr::parse_qr_payload(s);
 }
 
 }  // namespace shell::fuzz

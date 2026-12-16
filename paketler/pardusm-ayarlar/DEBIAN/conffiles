@@ -1,1 +1,2 @@
 /etc/geoclue/conf.d/90-pardusm.conf
+/etc/pardusm/charge.conf

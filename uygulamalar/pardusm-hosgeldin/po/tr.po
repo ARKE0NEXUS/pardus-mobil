@@ -16,6 +16,24 @@ msgstr "Pardus Mobil'e Hoş Geldiniz"
 msgid "Let's prepare your phone in a few simple steps."
 msgstr "Telefonunuzu birkaç adımda kullanıma hazırlayalım."
 
+msgid "Built on Pardus 25"
+msgstr "Pardus 25 Güvenliği"
+
+msgid "Firewall protection, automatic security updates, and full-disk encryption."
+msgstr "Güvenlik duvarı, otomatik güncellemeler ve şifreli disk koruması."
+
+msgid "Refined Daylight Interface"
+msgstr "Özgün ve Akıcı Arayüz"
+
+msgid "Clean spatial layout with seamless light and dark appearance modes."
+msgstr "Açık ve koyu temayla uyumlu sade mobil deneyim."
+
+msgid "Zero Telemetry"
+msgstr "Tam Veri Egemenliği"
+
+msgid "Complete local control over connectivity, permissions, and diagnostics."
+msgstr "Sıfır telemetri ile bağlantılar ve izinler tamamen sizde."
+
 msgid "Wi-Fi Settings"
 msgstr "Wi-Fi Ayarları"
 

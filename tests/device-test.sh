@@ -42,8 +42,16 @@ assert_ok "sdm845: generated boot table matches sdm845.conf" \
 
 assert_ok "qemu: generates phoc config (720x1440 scale=2)" \
     bash -c 'python3 "$1" --gen-phoc "$2" | grep -q "mode = 720x1440"' _ "$GEN" "$ROOT_DIR/cihazlar/qemu/cihaz.yaml"
-assert_ok "summary table lists sdm845 and amd64-uefi" \
-    bash -c 'out=$(python3 "$1" --gen-summary); grep -q "sdm845" <<< "$out" && grep -q "amd64-uefi" <<< "$out"' _ "$GEN"
+assert_ok "summary table lists sdm845, sm7225, and amd64-uefi" \
+    bash -c 'out=$(python3 "$1" --gen-summary); grep -q "sdm845" <<< "$out" && grep -q "sm7225" <<< "$out" && grep -q "amd64-uefi" <<< "$out"' _ "$GEN"
+assert_ok "sdm845: generates udev rules (charge guard + ssr)" \
+    bash -c 'out=$(python3 "$1" --gen-udev "$2"); grep -q "pardusm-charge-guard" <<< "$out" && grep -q "pardusm-ssr-recover" <<< "$out"' _ "$GEN" "$ROOT_DIR/cihazlar/sdm845/cihaz.yaml"
+assert_ok "sm7225: generates UCM2 audio routing (VoiceCall)" \
+    bash -c 'out=$(python3 "$1" --gen-ucm2 "$2"); grep -q "SectionUseCase.\"VoiceCall\"" <<< "$out"' _ "$GEN" "$ROOT_DIR/cihazlar/sm7225/cihaz.yaml"
+assert_ok "sdm845: generates thermal/s2idle profile" \
+    bash -c 'out=$(python3 "$1" --gen-thermal "$2"); grep -q "sleep_mode=s2idle" <<< "$out"' _ "$GEN" "$ROOT_DIR/cihazlar/sdm845/cihaz.yaml"
+assert_ok "sdm845: generates valid JSON capability matrix" \
+    bash -c 'python3 "$1" --gen-capabilities "$2" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"id\"]==\"sdm845\" and \"freedreno\" in str(d)"' _ "$GEN" "$ROOT_DIR/cihazlar/sdm845/cihaz.yaml"
 
 cat > "$TMP/missing.yaml" <<'EOF'
 sema_surumu: 1

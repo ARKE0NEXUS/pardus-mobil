@@ -5,11 +5,103 @@ use std::path::Path;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::glib;
+use gtk::{gdk, glib};
 
 use crate::i18n::tr;
 use crate::logic;
 use crate::system;
+
+const LIGHT_THEME_CSS: &str = r#"
+@define-color accent_bg_color #0E818B;
+@define-color accent_fg_color #FFFFFF;
+@define-color accent_color #0C6F78;
+@define-color window_bg_color #F2F5F7;
+@define-color window_fg_color #13222B;
+@define-color view_bg_color #FFFFFF;
+@define-color view_fg_color #13222B;
+@define-color card_bg_color #FFFFFF;
+@define-color card_fg_color #13222B;
+@define-color headerbar_bg_color #EEF3F6;
+@define-color headerbar_fg_color #13222B;
+
+window, .background {
+    background-color: #F2F5F7;
+}
+preferencesgroup box.card, list.boxed-list, .card {
+    border-radius: 16px;
+    border: 1px solid rgba(19, 34, 43, 0.05);
+    box-shadow: 0 2px 10px rgba(16, 36, 48, 0.035);
+}
+switch:checked {
+    background-color: #0E818B;
+}
+button.pill {
+    border-radius: 999px;
+    font-weight: 600;
+}
+.row-badge {
+    border-radius: 9px;
+    color: #FFFFFF;
+    padding: 5px;
+}
+.badge-teal { background-color: #0E818B; }
+.badge-blue { background-color: #1E74DC; }
+.badge-green { background-color: #139E54; }
+"#;
+
+const DARK_THEME_CSS: &str = r#"
+@define-color accent_bg_color #289AA5;
+@define-color accent_fg_color #FFFFFF;
+@define-color accent_color #5CC6D0;
+
+preferencesgroup box.card, list.boxed-list, .card {
+    border-radius: 16px;
+}
+switch:checked {
+    background-color: #289AA5;
+}
+button.pill {
+    border-radius: 999px;
+    font-weight: 600;
+}
+.row-badge {
+    border-radius: 9px;
+    color: #FFFFFF;
+    padding: 5px;
+}
+.badge-teal { background-color: #179BA6; }
+.badge-blue { background-color: #3688EC; }
+.badge-green { background-color: #22B266; }
+"#;
+
+fn load_theme_css(provider: &gtk::CssProvider, is_dark: bool) {
+    provider.load_from_data(if is_dark { DARK_THEME_CSS } else { LIGHT_THEME_CSS });
+}
+
+fn apply_branding_theme() {
+    let style = adw::StyleManager::default();
+    let prefer_dark = system::gsettings_if_present(system::INTERFACE_SCHEMA)
+        .is_some_and(|s| s.string("color-scheme") == "prefer-dark");
+    style.set_color_scheme(if prefer_dark {
+        adw::ColorScheme::PreferDark
+    } else {
+        adw::ColorScheme::ForceLight
+    });
+
+    if let Some(display) = gdk::Display::default() {
+        let provider = gtk::CssProvider::new();
+        load_theme_css(&provider, style.is_dark());
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        let p = provider.clone();
+        style.connect_dark_notify(move |mgr| {
+            load_theme_css(&p, mgr.is_dark());
+        });
+    }
+}
 
 fn pill_button(label: &str, suggested: bool, on_click: impl Fn() + 'static) -> gtk::Button {
     let btn = gtk::Button::builder()
@@ -43,14 +135,61 @@ fn status_page(
     page
 }
 
+fn feature_row(title: &str, subtitle: &str, icon_name: &str, badge_class: &str) -> adw::ActionRow {
+    let icon = gtk::Image::builder()
+        .icon_name(icon_name)
+        .pixel_size(16)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .hexpand(true)
+        .vexpand(true)
+        .build();
+    let badge = gtk::Box::builder()
+        .width_request(30)
+        .height_request(30)
+        .valign(gtk::Align::Center)
+        .halign(gtk::Align::Center)
+        .build();
+    badge.add_css_class("row-badge");
+    badge.add_css_class(badge_class);
+    badge.append(&icon);
+
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .subtitle(subtitle)
+        .build();
+    row.add_prefix(&badge);
+    row
+}
+
 fn welcome_page() -> adw::StatusPage {
     let icon = system::first_available_icon(&[
+        "tr.org.pardus.mobil.Hosgeldin",
         "distributor-logo-pardus",
         "pardus",
         "pardus-about",
         "start-here",
         "phone-symbolic",
     ]);
+    let highlights = adw::PreferencesGroup::new();
+    highlights.add(&feature_row(
+        tr("Built on Pardus 25"),
+        tr("Firewall protection, automatic security updates, and full-disk encryption."),
+        "security-high-symbolic",
+        "badge-teal",
+    ));
+    highlights.add(&feature_row(
+        tr("Refined Daylight Interface"),
+        tr("Clean spatial layout with seamless light and dark appearance modes."),
+        "emblem-system-symbolic",
+        "badge-blue",
+    ));
+    highlights.add(&feature_row(
+        tr("Zero Telemetry"),
+        tr("Complete local control over connectivity, permissions, and diagnostics."),
+        "channel-secure-symbolic",
+        "badge-green",
+    ));
     status_page(
         icon,
         tr("Welcome to Pardus Mobile"),
@@ -59,7 +198,7 @@ fn welcome_page() -> adw::StatusPage {
             system::base_package_version(),
             tr("Let's prepare your phone in a few simple steps.")
         ),
-        None,
+        Some(highlights.upcast_ref()),
     )
 }
 
@@ -95,11 +234,13 @@ fn appearance_page() -> adw::StatusPage {
             dark_row.set_active(settings.string("color-scheme") == "prefer-dark");
             let s = settings.clone();
             dark_row.connect_active_notify(move |row| {
-                let val = if row.is_active() {
-                    "prefer-dark"
+                let dark = row.is_active();
+                let val = if dark { "prefer-dark" } else { "prefer-light" };
+                adw::StyleManager::default().set_color_scheme(if dark {
+                    adw::ColorScheme::PreferDark
                 } else {
-                    "default"
-                };
+                    adw::ColorScheme::ForceLight
+                });
                 if let Err(err) = s.set_string("color-scheme", val) {
                     eprintln!("pardusm-hosgeldin: failed to set theme: {err}");
                 }
@@ -215,6 +356,7 @@ pub fn ensure_window(
 
 impl WelcomeWindow {
     fn build(app: &adw::Application) -> Rc<Self> {
+        apply_branding_theme();
         let carousel = adw::Carousel::builder()
             .hexpand(true)
             .vexpand(true)

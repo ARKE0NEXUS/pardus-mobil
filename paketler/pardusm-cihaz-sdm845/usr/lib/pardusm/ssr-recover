@@ -1,0 +1,33 @@
+#!/bin/sh
+# Handles non-reboot Qualcomm mainline subsystem crash recovery (MC1.21 / CK1.09).
+# Restarts rmtfs / protection-domain-mapper / ModemManager when a remoteproc DSP/modem resets.
+set -eu
+
+SYSFS_RPROC="${PARDUSM_RPROC_SYSFS:-/sys/class/remoteproc}"
+ACTION="${1:---check}"
+
+if [ "$ACTION" = "--help" ] || [ "$ACTION" = "-h" ]; then
+    echo "Usage: $0 [--check | --recover]"
+    exit 0
+fi
+
+unhealthy=""
+for rp in "$SYSFS_RPROC"/remoteproc*; do
+    [ -r "$rp/state" ] || continue
+    st=$(cat "$rp/state" 2>/dev/null || echo unknown)
+    name=$(cat "$rp/name" 2>/dev/null || basename "$rp")
+    case "$st" in
+        offline|crashed|suspended)
+            unhealthy="${unhealthy:+$unhealthy }$name($st)"
+            if [ "$ACTION" = "--recover" ] && [ -w "$rp/state" ]; then
+                printf 'start\n' > "$rp/state" 2>/dev/null || true
+            fi ;;
+    esac
+done
+
+if [ -n "$unhealthy" ]; then
+    echo "pardusm-ssr-recover: detected $unhealthy" >&2
+    if [ "$ACTION" = "--recover" ] && command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+        systemctl try-restart rmtfs.service ModemManager.service >/dev/null 2>&1 || true
+    fi
+fi

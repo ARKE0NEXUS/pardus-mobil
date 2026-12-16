@@ -17,7 +17,7 @@ class AppIconButton : public QAbstractButton
     Q_OBJECT
 
 public:
-    static constexpr int TILE_SIZE = 60;     // Logical px at 1x phone scale
+    static constexpr int TILE_SIZE = 62;     // Logical px at 1x phone scale
     static constexpr int SHADOW_PAD = 12;    // Shadow padding in cached pixmap
 
     explicit AppIconButton(shell::desktop::AppEntry app, QWidget *parent = nullptr);
@@ -31,23 +31,22 @@ public:
     void animate_entrance(int delay_ms);
     void set_scale_factor(double factor);
     double scale_factor() const { return ui_scale_; }
+    void set_show_label(bool show);
+    bool show_label() const { return show_label_; }
 
 protected:
     void paintEvent(QPaintEvent *) override;
 
 private:
-    enum class IconKind { BuiltinSvg, SymbolicTheme, ColorTheme, InitialLetter };
-
     QPixmap cached_tile(qreal dpr) const;
-    void draw_foreground(QPainter &painter, const QRectF &tile, qreal dpr) const;
     void start_animation();
     void step_animation();
 
     shell::desktop::AppEntry app_;
     QString title_;
     QColor accent_;
-    IconKind kind_ = IconKind::InitialLetter;
-    std::string glyph_path_;
+    bool symbolic_theme_ = false;
+    bool show_label_ = true;
     QIcon theme_icon_;
     mutable QPixmap cache_;
     mutable qreal cache_dpr_ = 0.0;

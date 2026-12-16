@@ -1,0 +1,64 @@
+# Pardus Mobile device definition (A2.21 / CK1.03): Qualcomm sm7225 / qcm6490 family
+sema_surumu: 1
+kimlik: sm7225
+ad: "Fairphone 4 / Shiftphone 8 (Qualcomm sm7225/qcm6490 mainline)"
+aile: sm7225
+mimari: arm64
+destek: deneysel
+cikti_turu: android
+cihaz_paketi: pardusm-cihaz-sm7225
+uyumlu: "qcom,sm7225"
+eol: null
+
+cekirdek:
+  paket: linux-image-6.12-qcom-mainline
+  ek: config/cekirdek/qcom-mainline.ek
+  dtb: qcom/sm7225-fairphone-fp4.dtb
+
+acilis:
+  bicim: android-bootimg
+  surum: 2
+  dtb_ekle: true
+  sayfa: 4096
+  taban: 0x0
+  cekirdek_ofset: 0x8000
+  ramdisk_ofset: 0x1000000
+  ikincil_ofset: 0x0
+  etiket_ofset: 0x100
+  cmdline: "root=LABEL=pardusm-root rw quiet splash"
+  ab: true
+  araclar: [pardusm-bootimg, qbootctl]
+
+ekran:
+  tip: lcd
+  cozunurluk: [1080, 2340]
+  olcek: 2.5
+  yenileme_hz: [60]
+  koseler: 24
+
+modeller:
+  - kisa_ad: fp4
+    uyumlu: "fairphone,fp4"
+    dtb: qcom/sm7225-fairphone-fp4.dtb
+    ek_cmdline: "console=ttyMSM0,115200"
+  - kisa_ad: otter
+    uyumlu: "shift,otter"
+    dtb: qcom/qcm6490-shift-otter.dtb
+    ek_cmdline: "console=ttyMSM0,115200"
+
+dokunmatik: {donus: 0, avuc_reddi: true, kenar_olu_bolge: 6}
+gpu: {surucu: freedreno, vulkan: turnip}
+ses: {ucm: "qcm6490/Fairphone4", arama_yolu: "audioreach", aec_profil: "mobil-varsayilan"}
+kamera: {boru_hatti: "libcamera-softisp"}
+video: {v4l2_cozucu: "qcom-venus", kodekler: [h264, hevc, vp8, vp9]}
+modem: {bicim: qmi-qrtr, cift_sim: true, ims: arastirilacak, ssr: true}
+sensorler: {yakinlik: true, isik: true}
+haptik: {tip: lra, profil: "qcom-mainline"}
+usb: {pd: true, otg: true, dp_alt: true, bilesik_gadget: [ncm, mtp]}
+guc: {pil_kapasite_mah: 3905, sarj_sinir_ma: 3000, termal_profil: "sm7225-varsayilan"}
+firmware: {kaynak: linux-firmware}
+
+bilinen_sorunlar:
+  - "Mainline kernel definition prepared for community device bringup (A2.21)"
+  - "Camera relies on libcamera SoftISP GPU pipeline (A3.04)"
+  - "VoLTE/IMS validation pending carrier testing (MS1.04)"

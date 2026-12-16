@@ -2,7 +2,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use crate::i18n::{is_turkish_locale, tr};
-use crate::pages::{bind_privileged_switch, info_row, pill_button};
+use crate::pages::{badged_info_row, bind_privileged_switch, icon_badge, pill_button};
 use crate::system;
 
 pub fn build() -> adw::PreferencesPage {
@@ -34,7 +34,16 @@ fn build_posture_group() -> adw::PreferencesGroup {
         .title(tr("Security posture"))
         .description(tr("Overall device protection readiness"))
         .build();
-    let row = info_row(&score, tr("Protection"));
+    let row = if posture.passed == posture.total {
+        badged_info_row(&score, tr("Protection"), "emblem-ok-symbolic", "badge-green")
+    } else {
+        badged_info_row(
+            &score,
+            tr("Protection"),
+            "emblem-important-symbolic",
+            "badge-amber",
+        )
+    };
     if posture.passed == posture.total {
         row.add_css_class("success");
     } else {
@@ -55,6 +64,7 @@ fn build_protection_group() -> adw::PreferencesGroup {
             "Blocks incoming connections from outside. Internet access, calls, and tethering remain unaffected.",
         ))
         .build();
+    firewall_row.add_prefix(&icon_badge("security-high-symbolic", "badge-green"));
     bind_privileged_switch(
         &firewall_row,
         "firewall-enable",
@@ -69,6 +79,10 @@ fn build_protection_group() -> adw::PreferencesGroup {
             "Automatically installs Pardus security updates while charging on Wi-Fi.",
         ))
         .build();
+    updates_row.add_prefix(&icon_badge(
+        "software-update-available-symbolic",
+        "badge-teal",
+    ));
     bind_privileged_switch(
         &updates_row,
         "auto-updates-enable",
@@ -84,14 +98,20 @@ fn build_password_status_group() -> adw::PreferencesGroup {
         .title(tr("Password"))
         .build();
     let row = if system::is_default_password_active() {
-        info_row(
+        let r = badged_info_row(
             tr("Using default password"),
             tr("Replace the well-known 147147 default password with a custom PIN below."),
-        )
+            "dialog-password-symbolic",
+            "badge-coral",
+        );
+        r.add_css_class("warning");
+        r
     } else {
-        info_row(
+        badged_info_row(
             tr("Custom password set"),
             tr("Default password is no longer active."),
+            "dialog-password-symbolic",
+            "badge-blue",
         )
     };
     group.add(&row);
@@ -178,13 +198,20 @@ fn build_disk_group() -> Option<adw::PreferencesGroup> {
         .build();
 
     let key_row = if system::is_disk_key_rotated() {
-        info_row(tr("Volume key"), tr("Unique to this device (rotated)."))
+        badged_info_row(
+            tr("Volume key"),
+            tr("Unique to this device (rotated)."),
+            "drive-harddisk-symbolic",
+            "badge-green",
+        )
     } else {
-        info_row(
+        badged_info_row(
             tr("Default volume key active"),
             tr(
                 "All Pardus Mobile images ship with the same master volume key; changing the passphrase alone is not enough. Rotate the volume key first (takes a few minutes; keep power connected).",
             ),
+            "drive-harddisk-symbolic",
+            "badge-amber",
         )
     };
     group.add(&key_row);

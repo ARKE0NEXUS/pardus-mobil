@@ -1,7 +1,7 @@
 use adw::prelude::*;
 
 use crate::i18n::{is_turkish_locale, tr};
-use crate::pages::info_row;
+use crate::pages::badged_info_row;
 use crate::system;
 
 pub fn build() -> adw::PreferencesPage {
@@ -11,11 +11,36 @@ pub fn build() -> adw::PreferencesPage {
         .title(tr("This phone"))
         .build();
     let info = system::collect_device_info(is_turkish_locale(), tr("Unknown"));
-    info_group.add(&info_row(tr("System"), &info.os_name));
-    info_group.add(&info_row(tr("Device"), &info.device_model));
-    info_group.add(&info_row(tr("Kernel"), &info.kernel));
-    info_group.add(&info_row(tr("Memory"), &info.memory));
-    info_group.add(&info_row(tr("Storage"), &info.storage));
+    info_group.add(&badged_info_row(
+        tr("System"),
+        &info.os_name,
+        "computer-symbolic",
+        "badge-teal",
+    ));
+    info_group.add(&badged_info_row(
+        tr("Device"),
+        &info.device_model,
+        "system-run-symbolic",
+        "badge-blue",
+    ));
+    info_group.add(&badged_info_row(
+        tr("Kernel"),
+        &info.kernel,
+        "applications-system-symbolic",
+        "badge-slate",
+    ));
+    info_group.add(&badged_info_row(
+        tr("Memory"),
+        &info.memory,
+        "emblem-system-symbolic",
+        "badge-green",
+    ));
+    info_group.add(&badged_info_row(
+        tr("Storage"),
+        &info.storage,
+        "drive-harddisk-symbolic",
+        "badge-amber",
+    ));
     page.add(&info_group);
 
     page.add(&build_emergency_card_group());

@@ -33,4 +33,8 @@ LockPenaltyState read_from_file(const std::string &path);
 bool write_to_file(const std::string &path, const LockPenaltyState &state);
 void clear_file(const std::string &path);
 
+// Returns true only when alphanumeric/letter unlock mode is explicitly configured
+// in $XDG_CONFIG_HOME/pardusm/lock.conf, ~/.config/pardusm/lock.conf, or /etc/pardusm/lock.conf.
+bool is_alpha_password_enabled();
+
 }  // namespace shell::lock

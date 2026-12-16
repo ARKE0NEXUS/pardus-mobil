@@ -10,6 +10,28 @@ use gtk::glib;
 use crate::i18n::tr;
 use crate::system;
 
+/// Builds a squircle iOS-Settings-style colored icon badge for PreferencesRow prefixes.
+pub fn icon_badge(icon_name: &str, badge_class: &str) -> gtk::Box {
+    let icon = gtk::Image::builder()
+        .icon_name(icon_name)
+        .pixel_size(16)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .hexpand(true)
+        .vexpand(true)
+        .build();
+    let frame = gtk::Box::builder()
+        .width_request(30)
+        .height_request(30)
+        .valign(gtk::Align::Center)
+        .halign(gtk::Align::Center)
+        .build();
+    frame.add_css_class("row-badge");
+    frame.add_css_class(badge_class);
+    frame.append(&icon);
+    frame
+}
+
 /// Builds a copyable read-only property row.
 pub fn info_row(title: &str, value: &str) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
@@ -18,6 +40,13 @@ pub fn info_row(title: &str, value: &str) -> adw::ActionRow {
         .subtitle_selectable(true)
         .build();
     row.add_css_class("property");
+    row
+}
+
+/// Builds a copyable property row prefixed with a colored squircle badge.
+pub fn badged_info_row(title: &str, value: &str, icon_name: &str, badge_class: &str) -> adw::ActionRow {
+    let row = info_row(title, value);
+    row.add_prefix(&icon_badge(icon_name, badge_class));
     row
 }
 

@@ -65,7 +65,17 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexiste
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 fi
 
-log_msg "starting phoc (XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-none}, session=${XDG_SESSION_ID:-?}, tty=$(tty 2>/dev/null || echo none))"
+# Wait briefly for DRM device node at boot before starting wlroots/phoc.
+i=0
+while [ "$i" -lt 25 ] && [ ! -e /dev/dri/card0 ]; do
+    sleep 0.2
+    i=$((i + 1))
+done
+if [ -n "${XDG_SESSION_ID:-}" ] && command -v loginctl >/dev/null 2>&1; then
+    loginctl activate "$XDG_SESSION_ID" 2>/dev/null || :
+fi
+
+log_msg "starting phoc (XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-none}, session=${XDG_SESSION_ID:-?}, tty=$(tty 2>/dev/null || echo none), dri=$(ls /dev/dri/ 2>/dev/null | tr '\n' ',' || echo none))"
 gsettings set sm.puri.phoc auto-maximize true 2>/dev/null || log_msg "warning: failed to set phoc auto-maximize"
 
 PHOC_CFG=""
@@ -83,6 +93,9 @@ else
     phoc -E "/usr/libexec/pardusm-kabuk-oturum --inside"
 fi
 rc=$?
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -s "$XDG_RUNTIME_DIR/pardusm-kabuk.log" ]; then
+    log_msg "phoc stderr: $(tail -n 10 "$XDG_RUNTIME_DIR/pardusm-kabuk.log" | tr '\n' '|')"
+fi
 log_msg "phoc exited (status $rc)"
 [ "$rc" -eq 0 ] && rc=1
 exit "$rc"

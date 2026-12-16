@@ -59,6 +59,14 @@ SystemControls::SystemControls(QObject *parent) : QObject(parent)
     find_logind_session();
 }
 
+SystemControls::~SystemControls()
+{
+    if (volume_probe_ && volume_probe_->state() != QProcess::NotRunning) {
+        volume_probe_->kill();
+        volume_probe_->waitForFinished(100);
+    }
+}
+
 int SystemControls::current_brightness_percent() const
 {
     if (backlight_path_.isEmpty() || max_brightness_ <= 0)
@@ -69,7 +77,8 @@ int SystemControls::current_brightness_percent() const
 
 void SystemControls::refresh_states()
 {
-    query_wifi();
+    query_nm_bool(QStringLiteral("WirelessEnabled"), false);
+    query_nm_bool(QStringLiteral("WwanEnabled"), true);
     query_volume();
 }
 
@@ -93,23 +102,39 @@ void SystemControls::find_logind_session()
     });
 }
 
-void SystemControls::query_wifi()
+void SystemControls::query_nm_bool(const QString &property, bool cellular)
 {
     QDBusConnection sys_bus = QDBusConnection::systemBus();
     if (!sys_bus.isConnected())
         return;
     QDBusMessage msg = QDBusMessage::createMethodCall(
         shell::dbus::NM_SERVICE, shell::dbus::NM_PATH, shell::dbus::DBUS_PROPERTIES, QStringLiteral("Get"));
-    msg << shell::dbus::NM_SERVICE << QStringLiteral("WirelessEnabled");
+    msg << shell::dbus::NM_SERVICE << property;
     auto *watcher = new QDBusPendingCallWatcher(sys_bus.asyncCall(msg, 2000), this);
     pending_calls_.push_back(watcher);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, cellular](QDBusPendingCallWatcher *w) {
         pending_calls_.erase(std::remove(pending_calls_.begin(), pending_calls_.end(), w), pending_calls_.end());
         const QDBusPendingReply<QDBusVariant> reply = *w;
-        if (!reply.isError())
-            Q_EMIT wifi_state_changed(reply.value().variant().toBool());
+        if (!reply.isError()) {
+            const bool val = reply.value().variant().toBool();
+            if (cellular)
+                Q_EMIT wwan_state_changed(val);
+            else
+                Q_EMIT wifi_state_changed(val);
+        }
         w->deleteLater();
     });
+}
+
+void SystemControls::set_nm_bool(const QString &property, bool enabled)
+{
+    QDBusConnection sys_bus = QDBusConnection::systemBus();
+    if (!sys_bus.isConnected())
+        return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        shell::dbus::NM_SERVICE, shell::dbus::NM_PATH, shell::dbus::DBUS_PROPERTIES, QStringLiteral("Set"));
+    msg << shell::dbus::NM_SERVICE << property << QVariant::fromValue(QDBusVariant(enabled));
+    sys_bus.asyncCall(msg);
 }
 
 void SystemControls::query_volume()
@@ -133,13 +158,12 @@ void SystemControls::query_volume()
 
 void SystemControls::set_wifi(bool enabled)
 {
-    QDBusConnection sys_bus = QDBusConnection::systemBus();
-    if (!sys_bus.isConnected())
-        return;
-    QDBusMessage msg = QDBusMessage::createMethodCall(
-        shell::dbus::NM_SERVICE, shell::dbus::NM_PATH, shell::dbus::DBUS_PROPERTIES, QStringLiteral("Set"));
-    msg << shell::dbus::NM_SERVICE << QStringLiteral("WirelessEnabled") << QVariant::fromValue(QDBusVariant(enabled));
-    sys_bus.asyncCall(msg);
+    set_nm_bool(QStringLiteral("WirelessEnabled"), enabled);
+}
+
+void SystemControls::set_wwan(bool enabled)
+{
+    set_nm_bool(QStringLiteral("WwanEnabled"), enabled);
 }
 
 void SystemControls::set_airplane_mode(bool enabled)
@@ -154,7 +178,7 @@ void SystemControls::set_dark_theme(bool enabled)
     QProcess::startDetached(QStringLiteral("gsettings"),
                             {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.interface"),
                              QStringLiteral("color-scheme"),
-                             enabled ? QStringLiteral("prefer-dark") : QStringLiteral("default")});
+                             enabled ? QStringLiteral("prefer-dark") : QStringLiteral("prefer-light")});
 }
 
 void SystemControls::set_flashlight(bool enabled)
@@ -194,4 +218,36 @@ void SystemControls::set_volume(int percent)
     QProcess::startDetached(QStringLiteral("wpctl"),
                             {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@"),
                              QStringLiteral("%1%").arg(std::clamp(percent, 0, 100))});
+}
+
+void SystemControls::set_osk_visible(bool visible)
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("sm.puri.OSK0"), QStringLiteral("/sm/puri/OSK0"),
+        QStringLiteral("sm.puri.OSK0"), QStringLiteral("SetVisible"));
+    msg << visible;
+    bus.asyncCall(msg);
+}
+
+void SystemControls::media_control(const QString &action)
+{
+    QProcess::startDetached(QStringLiteral("playerctl"), {action});
+}
+
+void SystemControls::open_app(const QString &program, const QStringList &args)
+{
+    QProcess::startDetached(program, args);
+}
+
+void SystemControls::request_lock()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        shell::dbus::LOCK_SERVICE, shell::dbus::LOCK_PATH, shell::dbus::LOCK_SERVICE, QStringLiteral("kilitle"));
+    bus.asyncCall(msg);
 }

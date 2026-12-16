@@ -134,6 +134,14 @@ int main()
                    std::string("\x00\xff\xff\x01", 4)},
                   rng);
 
-    std::printf("FUZZ SMOKE RESULT: 7 targets passed\n");
+    run_mutations("wifi_and_qr", shell::fuzz::fuzz_wifi_and_qr,
+                  {"",
+                   "WIFI:T:WPA;S:Pardus\\;Mobil;P:parola\\:123;;",
+                   "https://giris.turkiye.gov.tr/Giris/qr?code=1234",
+                   "otpauth://totp/Pardus:egemen?secret=JBSWY3DPEHPK3PXP&issuer=Pardus",
+                   "*:eduroam:AA\\:BB\\:CC:78:5180 MHz:WPA2 802.1X\n :Cafe:11\\:22:45:2412 MHz:--\n"},
+                  rng);
+
+    std::printf("FUZZ SMOKE RESULT: 8 targets passed\n");
     return 0;
 }

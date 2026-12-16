@@ -8,6 +8,7 @@
 class BluetoothManager;
 class QFrame;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 
@@ -35,7 +36,8 @@ protected:
 
 private:
     void rebuild_devices();
-    void show_prompt(const QString &title, const QString &code, bool needs_answer);
+    void show_prompt(const QString &title, const QString &code, bool needs_answer, bool pin_entry = false,
+                     bool numeric_only = false);
     void hide_prompt();
     QWidget *make_row(const QString &path);
     QLabel *make_section(const QString &text);
@@ -47,9 +49,11 @@ private:
     QFrame *prompt_ = nullptr;
     QLabel *prompt_title_ = nullptr;
     QLabel *prompt_code_ = nullptr;
+    QLineEdit *prompt_pin_edit_ = nullptr;
     QPushButton *prompt_accept_ = nullptr;
     QPushButton *prompt_reject_ = nullptr;
     QWidget *list_container_ = nullptr;
     QVBoxLayout *list_layout_ = nullptr;
     QString last_error_;
+    bool pin_mode_ = false;
 };

@@ -1,0 +1,74 @@
+#!/bin/sh
+# Configures Linux mainline power_supply charge_control_end_threshold (MC1.03 / CK1.10).
+# Safely no-ops on virtual machines or kernels without charge_control_end_threshold.
+set -eu
+
+CONF="${PARDUSM_CHARGE_CONF:-/etc/pardusm/charge.conf}"
+SYSFS_BASE="${PARDUSM_POWER_SYSFS:-/sys/class/power_supply}"
+
+enabled=1
+limit_pct=80
+max_temp_c=45
+if [ -r "$CONF" ]; then
+    while IFS='=' read -r k v; do
+        case "$k" in
+            ''|'#'*) continue ;;
+            enabled) enabled="$v" ;;
+            limit_pct) limit_pct="$v" ;;
+            max_temp_c) max_temp_c="$v" ;;
+        esac
+    done < "$CONF"
+fi
+
+action="${1:---apply}"
+case "$action" in
+    --apply) ;;
+    --status)
+        found=0
+        for node in "$SYSFS_BASE"/*/charge_control_end_threshold; do
+            [ -r "$node" ] || continue
+            found=1
+            printf '%s=%s%%\n' "${node%/*}" "$(cat "$node" 2>/dev/null || echo '?')"
+        done
+        [ "$found" -eq 1 ] || echo "charge_control_end_threshold: unsupported on this hardware"
+        exit 0 ;;
+    --set)
+        [ -n "${2:-}" ] || { echo "Usage: $0 --set <50..100>" >&2; exit 2; }
+        case "$2" in
+            *[!0-9]*) echo "ERROR: percentage must be numeric (50..100)" >&2; exit 2 ;;
+        esac
+        if [ "$2" -lt 50 ] || [ "$2" -gt 100 ]; then
+            echo "ERROR: percentage out of safe range (50..100)" >&2; exit 2
+        fi
+        limit_pct="$2" ;;
+    -h|--help)
+        echo "Usage: $0 [--apply | --status | --set <50..100>]"
+        exit 0 ;;
+    *)
+        echo "Unknown option: $action" >&2
+        exit 2 ;;
+esac
+
+[ "$enabled" = "1" ] || exit 0
+
+case "$limit_pct" in
+    *[!0-9]*|'') limit_pct=80 ;;
+esac
+[ "$limit_pct" -ge 50 ] && [ "$limit_pct" -le 100 ] || limit_pct=80
+
+for ps in "$SYSFS_BASE"/*; do
+    [ -d "$ps" ] || continue
+    if [ -r "$ps/temp" ]; then
+        raw_temp=$(cat "$ps/temp" 2>/dev/null || echo 0)
+        # Linux power_supply temp is in tenths of degrees C
+        temp_c=$(( raw_temp / 10 ))
+        if [ "$temp_c" -ge "$max_temp_c" ] 2>/dev/null && [ -w "$ps/input_suspend" ]; then
+            printf '1\n' > "$ps/input_suspend" 2>/dev/null || true
+            echo "pardusm-charge-guard: paused charging at ${temp_c}C (limit ${max_temp_c}C)"
+        fi
+    fi
+    thresh="$ps/charge_control_end_threshold"
+    if [ -w "$thresh" ]; then
+        printf '%s\n' "$limit_pct" > "$thresh" 2>/dev/null || true
+    fi
+done

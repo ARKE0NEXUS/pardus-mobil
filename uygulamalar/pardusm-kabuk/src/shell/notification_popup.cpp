@@ -24,7 +24,7 @@ NotificationPopup::NotificationPopup(QWidget *parent) : QWidget(parent)
 
     auto *top_row = new QHBoxLayout;
     app_label_ = new QLabel(this);
-    app_label_->setStyleSheet(QStringLiteral("color: #8FC8D0; font-size: 12px; font-weight: 600;"));
+    app_label_->setStyleSheet(QStringLiteral("color: #0E818B; font-size: 12px; font-weight: 700;"));
     auto *close_btn = new QPushButton(QStringLiteral("×"), this);
     close_btn->setAccessibleName(tr("Dismiss notification"));
     close_btn->setFixedSize(28, 28);
@@ -41,12 +41,12 @@ NotificationPopup::NotificationPopup(QWidget *parent) : QWidget(parent)
 
     summary_label_ = new QLabel(this);
     summary_label_->setWordWrap(true);
-    summary_label_->setStyleSheet(QStringLiteral("color: #EDF5F7; font-size: 15px; font-weight: 600;"));
+    summary_label_->setStyleSheet(QStringLiteral("color: #13222B; font-size: 15px; font-weight: 600;"));
     root->addWidget(summary_label_);
 
     body_label_ = new QLabel(this);
     body_label_->setWordWrap(true);
-    body_label_->setStyleSheet(QStringLiteral("color: #C3EAF1; font-size: 13px;"));
+    body_label_->setStyleSheet(QStringLiteral("color: #445D6B; font-size: 13px;"));
     root->addWidget(body_label_);
 
     actions_layout_ = new QHBoxLayout;

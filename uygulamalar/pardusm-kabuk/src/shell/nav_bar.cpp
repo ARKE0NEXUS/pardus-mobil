@@ -2,12 +2,15 @@
 
 #include "common/dbus_contract.h"
 #include "common/log.h"
+#include "common/painter_utils.h"
 #include "common/theme.h"
 #include "platform/toplevel_tracker.h"
 
 #include <QEventPoint>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScreen>
 #include <QTouchEvent>
 #include <QWindow>
 
@@ -30,13 +33,16 @@ void NavBar::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.fillRect(rect(), shell::theme::BACKGROUND);
-    const double pill_w = 134.0 + pill_stretch_.value;
-    const double pill_h = 5.0;
+    const QScreen *scr = screen() ? screen() : QGuiApplication::primaryScreen();
+    const QSizeF virt = shell::gfx::virtual_wallpaper_size(width(), scr ? QSizeF(scr->size()) : QSizeF());
+    shell::gfx::paint_wallpaper_slice(painter, virt,
+                                      QRectF(0.0, std::max(0.0, virt.height() - height()), width(), height()), false);
+    const double pill_w = 136.0 + pill_stretch_.value;
+    const double pill_h = 4.5;
     const QRectF pill(width() / 2.0 - pill_w / 2.0 + pill_x_.value, (height() - pill_h) / 2.0 + pill_y_.value,
                       pill_w, pill_h);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(237, 245, 247, tracker_trail_ ? 235 : 190));
+    painter.setBrush(tracker_trail_ ? shell::theme::ACCENT : QColor(0x13, 0x22, 0x2B, 175));
     painter.drawRoundedRect(pill, pill_h / 2.0, pill_h / 2.0);
 }
 

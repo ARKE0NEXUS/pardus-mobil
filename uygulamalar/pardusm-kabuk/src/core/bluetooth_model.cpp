@@ -82,6 +82,31 @@ bool is_valid_address(const std::string &address)
     return true;
 }
 
+bool is_valid_pin_input(const std::string &pin)
+{
+    const std::string trimmed = trim(pin);
+    if (trimmed.empty() || trimmed.size() > 16)
+        return false;
+    return std::all_of(trimmed.begin(), trimmed.end(), [](unsigned char c) { return c >= 0x20 && c <= 0x7E; });
+}
+
+bool parse_passkey_input(const std::string &text, std::uint32_t &out)
+{
+    const std::string trimmed = trim(text);
+    if (trimmed.empty() || trimmed.size() > 6)
+        return false;
+    std::uint32_t val = 0;
+    for (const unsigned char c : trimmed) {
+        if (!std::isdigit(c))
+            return false;
+        val = val * 10U + static_cast<std::uint32_t>(c - '0');
+    }
+    if (val > 999999U)
+        return false;
+    out = val;
+    return true;
+}
+
 std::string display_name(const Device &device)
 {
     std::string name = trim(device.name);

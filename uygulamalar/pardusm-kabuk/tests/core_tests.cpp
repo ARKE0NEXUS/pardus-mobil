@@ -9,10 +9,12 @@
 #include "core/layout_catalog.h"
 #include "core/lock_state.h"
 #include "core/notification_store.h"
+#include "core/qr_payload.h"
 #include "core/recent_apps_model.h"
 #include "core/spring.h"
 #include "core/svg_path.h"
 #include "core/text_util.h"
+#include "core/wifi_model.h"
 #include "core/window_list.h"
 
 #include <algorithm>
@@ -259,9 +261,9 @@ SHELL_TEST(layout_pinned_apps_first_then_alphabetical)
 SHELL_TEST(layout_color_palette_and_hash_bounds)
 {
     CHECK_EQ(std::string(shell::layout::ICON_COLORS[shell::layout::color_index("tr.org.pardus.mobil.Merkez.desktop")]),
-             std::string("#326D75"));
+             std::string("#0284C7"));
     CHECK_EQ(std::string(shell::layout::ICON_COLORS[shell::layout::color_index("org.gnome.Calls.desktop")]),
-             std::string("#2F7F68"));
+             std::string("#22C55E"));
     CHECK_EQ(shell::layout::color_index("sample.desktop"), shell::layout::color_index("sample.desktop"));
     CHECK(shell::layout::color_index("sample.desktop") < shell::layout::ICON_COLORS.size());
 }
@@ -855,6 +857,81 @@ SHELL_TEST(bluetooth_device_list_ordering)
     CHECK(!list.remove(live.path));
     CHECK(list.find(live.path) == nullptr);
     CHECK(list.find(far.path) != nullptr);
+
+    CHECK(is_low_battery(Device{"", "", "", "", true, true, true, 0, 15}));
+    CHECK(!is_low_battery(Device{"", "", "", "", true, true, true, 0, 80}));
+    CHECK(!is_low_battery(Device{"", "", "", "", true, true, true, 0, -1}));
+    CHECK(is_valid_pin_input("0000"));
+    CHECK(!is_valid_pin_input("   "));
+    CHECK(!is_valid_pin_input("12345678901234567"));
+    std::uint32_t pk = 0;
+    CHECK(parse_passkey_input("482910", pk) && pk == 482910U);
+    CHECK(!parse_passkey_input("12ab", pk));
+    CHECK(!parse_passkey_input("1234567", pk));
+}
+
+SHELL_TEST(wifi_nmcli_enterprise_wpa3_and_hotspot_qr)
+{
+    using namespace shell::wifi;
+    CHECK(security_from_nm_flags("WPA3 SAE") == WifiSecurity::Wpa3Sae);
+    CHECK(security_from_nm_flags("WPA2 802.1X") == WifiSecurity::EnterprisePeap);
+    CHECK(security_from_nm_flags("--") == WifiSecurity::Open);
+
+    const std::string scan =
+        " :Kafe:11\\:22\\:33\\:44\\:55\\:66:40:2412 MHz:--\n"
+        "*:eduroam:AA\\:BB\\:CC\\:DD\\:EE\\:FF:88:5180 MHz:WPA2 802.1X\n"
+        " :eduroam:AA\\:BB\\:CC\\:DD\\:EE\\:00:52:2437 MHz:WPA2 802.1X\n";
+    const auto nets = parse_nmcli_scan(scan);
+    CHECK_EQ(nets.size(), std::size_t(2));
+    if (nets.size() == 2) {
+        CHECK_EQ(nets[0].ssid, std::string("eduroam"));
+        CHECK(nets[0].active);
+        CHECK_EQ(nets[0].frequency_mhz, 5180);
+        CHECK_EQ(nets[1].ssid, std::string("Kafe"));
+        CHECK(nets[1].security == WifiSecurity::Open);
+    }
+
+    WifiConnectSpec peap;
+    peap.ssid = "eduroam";
+    peap.security = WifiSecurity::EnterprisePeap;
+    peap.hidden = true;
+    peap.identity = "ogrenci@uni.edu.tr";
+    peap.psk = "sifre";
+    const auto args = build_nmcli_connect_args(peap, "pardus-eduroam");
+    CHECK(std::find(args.begin(), args.end(), std::string("peap")) != args.end());
+    CHECK(std::find(args.begin(), args.end(), std::string("mschapv2")) != args.end());
+    CHECK(std::find(args.begin(), args.end(), std::string("wifi.hidden")) != args.end());
+
+    const std::string qr_text = build_hotspot_qr_payload("Pardus;Net", "pass:1234", true);
+    CHECK_EQ(qr_text, std::string("WIFI:T:SAE;S:Pardus\\;Net;P:pass\\:1234;;"));
+    const QrMatrix qr = encode_qr_code(qr_text);
+    CHECK(qr.size == 29 || qr.size == 33);
+    CHECK(qr.at(0, 0));   // top-left finder outer corner
+    CHECK(!qr.at(1, 1));  // finder separator ring
+    CHECK(qr.at(3, 3));   // finder center square
+}
+
+SHELL_TEST(qr_payload_classification)
+{
+    using namespace shell::qr;
+    const ParsedQr w = parse_qr_payload("WIFI:T:SAE;S:Lab\\:5G;P:secret\\;key;H:true;;");
+    CHECK(w.kind == QrKind::Wifi);
+    CHECK_EQ(w.wifi.ssid, std::string("Lab:5G"));
+    CHECK_EQ(w.wifi.psk, std::string("secret;key"));
+    CHECK(w.wifi.hidden);
+    CHECK(w.wifi.security == shell::wifi::WifiSecurity::Wpa3Sae);
+
+    const ParsedQr ed = parse_qr_payload("https://giris.turkiye.gov.tr/Giris/qr?id=99");
+    CHECK(ed.kind == QrKind::EDevlet);
+    CHECK(ed.open_safe);
+
+    const ParsedQr totp = parse_qr_payload("otpauth://totp/Pardus:ali?secret=SECRET123");
+    CHECK(totp.kind == QrKind::Totp);
+    CHECK_EQ(totp.title, std::string("Pardus:ali"));
+    CHECK(!totp.open_safe);
+
+    // Numeric PIN mode is default when no alphanumeric config flag is set.
+    CHECK(!shell::lock::is_alpha_password_enabled());
 }
 
 }  // namespace

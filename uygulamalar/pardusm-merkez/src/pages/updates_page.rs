@@ -2,7 +2,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use crate::i18n::{is_turkish_locale, tr};
-use crate::pages::info_row;
+use crate::pages::{badged_info_row, icon_badge};
 use crate::system;
 
 pub fn build() -> adw::PreferencesPage {
@@ -15,9 +15,19 @@ pub fn build() -> adw::PreferencesPage {
         .build();
 
     let last = system::last_auto_update().unwrap_or_else(|| tr("Not run yet").to_string());
-    group.add(&info_row(tr("Last automatic update check"), &last));
+    group.add(&badged_info_row(
+        tr("Last automatic update check"),
+        &last,
+        "view-refresh-symbolic",
+        "badge-teal",
+    ));
 
-    let pending_row = info_row(tr("Pending updates"), tr("Checking…"));
+    let pending_row = badged_info_row(
+        tr("Pending updates"),
+        tr("Checking…"),
+        "software-update-available-symbolic",
+        "badge-blue",
+    );
     group.add(&pending_row);
     {
         let pending_row = pending_row.clone();
@@ -40,6 +50,7 @@ pub fn build() -> adw::PreferencesPage {
         .subtitle(tr("Install all updates via GNOME Software"))
         .activatable(true)
         .build();
+    open_software.add_prefix(&icon_badge("emblem-system-symbolic", "badge-green"));
     open_software.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
     open_software.connect_activated(|_| {
         let _ = std::process::Command::new("gnome-software")

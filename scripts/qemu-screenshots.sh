@@ -201,7 +201,7 @@ try:
         def open_keypad():
             qmp.key("ret")
             frame = im_lock1
-            for turn in range(12):
+            for turn in range(18):
                 time.sleep(2.0)
                 frame = qmp.screenshot()
                 d = diff(frame, im_lock1)
@@ -211,7 +211,7 @@ try:
                     time.sleep(0.5)
                     return qmp.screenshot()
                 if turn % 4 == 3:
-                    qmp.key("ret")
+                    qmp.key("space" if turn >= 7 else "ret")
             return frame
 
         def type_pin_and_submit(base_img, code, stage_stem):
@@ -536,6 +536,9 @@ try:
                         "tr.org.pardus.mobil.Bildirim CekmeceAc"
                     )
                     open_line = wait_shell_log("PARDUSM-NOTIFY drawer: open", 15)
+                    if open_line:
+                        time.sleep(1.2)
+                        save_shot(qmp.screenshot(), "10_shell_quick_settings")
                     rc_c, _ = in_session(
                         "busctl --user call tr.org.pardus.mobil.Bildirim /tr/org/pardus/mobil/Bildirim "
                         "tr.org.pardus.mobil.Bildirim CekmeceKapat"
@@ -590,6 +593,9 @@ try:
                             "tr.org.pardus.mobil.Son Ac"
                         )
                         rec_open = wait_shell_log("PARDUSM-RECENTS screen: open", 15)
+                        if rec_open:
+                            time.sleep(1.2)
+                            save_shot(qmp.screenshot(), "11_shell_recent_apps")
                         rc_rc, _ = in_session(
                             "busctl --user call tr.org.pardus.mobil.Son /tr/org/pardus/mobil/Son "
                             "tr.org.pardus.mobil.Son Kapat"

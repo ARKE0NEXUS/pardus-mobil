@@ -1,0 +1,22 @@
+# Pardus Mobile Rockchip Mainline Kernel Fragment (A2.22 / A3.02)
+# Targets upstream Linux 6.12+ for PinePhone Pro (rk3399s), PineTab 2 (rk3566),
+# and open rk3588 devices using pure mainline DRM/Panfrost/Hantro drivers.
+
+--set-str LOCALVERSION -pardusm-rockchip
+--disable LOCALVERSION_AUTO
+
+# Memory & scheduler optimizations
+--enable LRU_GEN
+--enable LRU_GEN_ENABLED
+--enable PSI
+--module TCP_CONG_BBR
+
+# Open GPU & video acceleration + DisplayPort over USB-C
+--module DRM_ROCKCHIP
+--module DRM_PANFROST
+--module VIDEO_HANTRO
+--module VIDEO_ROCKCHIP_VDEC
+--module PHY_ROCKCHIP_TYPEC
+--module TYPEC_TCPM
+--module TYPEC_FUSB302
+--enable ANDROID_BINDERFS

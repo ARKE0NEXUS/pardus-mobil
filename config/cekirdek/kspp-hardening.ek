@@ -1,0 +1,36 @@
+# Pardus Mobile ARM64/Linux 6.12+ KSPP Kernel Hardening Fragment (A2.14 / MC1.15 / MC1.20)
+# Merged cleanly on top of config/cekirdek/<family>.ek via `--hardening`.
+# Uses standard upstream Linux 6.12 Kconfig flags without vendor patches.
+
+# Stack & heap zeroing / randomization
+--enable INIT_STACK_ALL_ZERO
+--enable INIT_ON_ALLOC_DEFAULT_ON
+--enable INIT_ON_FREE_DEFAULT_ON
+--enable SLAB_FREELIST_HARDENED
+--enable SLAB_FREELIST_RANDOM
+--enable SHUFFLE_PAGE_ALLOCATOR
+--enable HARDENED_USERCOPY
+
+# Kernel code integrity, memory protection & fortify
+--enable STRICT_KERNEL_RWX
+--enable STRICT_MODULE_RWX
+--enable RANDOMIZE_BASE
+--enable FORTIFY_SOURCE
+--enable STACKPROTECTOR
+--enable STACKPROTECTOR_STRONG
+--enable SECURITY_LANDLOCK
+--enable SECURITY_LOCKDOWN_LSM
+--enable SECURITY_LOCKDOWN_LSM_EARLY
+--enable LOCK_DOWN_KERNEL_FORCE_INTEGRITY
+
+# BPF & module hardening
+--enable BPF_JIT_ALWAYS_ON
+--enable BPF_UNPRIV_DEFAULT_OFF
+--enable MODULE_SIG_FORMAT
+
+# ARM64 hardware security extensions (gracefully no-op on non-ARM64 olddefconfig)
+--enable ARM64_PTR_AUTH
+--enable ARM64_PTR_AUTH_KERNEL
+--enable ARM64_BTI
+--enable ARM64_BTI_KERNEL
+--enable ARM64_E0PD

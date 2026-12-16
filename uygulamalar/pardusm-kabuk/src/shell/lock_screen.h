@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+class CameraPanel;
 class EmergencyPanel;
 class PowerKeyListener;
 class QCloseEvent;
@@ -61,7 +62,9 @@ public:
     void set_layer_shell(bool enabled) { layer_shell_ = enabled; }
     bool is_locked() const { return locked_; }
     void set_emergency_mode(bool active);
+    void set_camera_mode(bool active);
     bool is_emergency_active() const { return emergency_active_; }
+    bool is_camera_active() const { return camera_active_; }
 
 public Q_SLOTS:
     // Preserved D-Bus slot/signal signatures for logind & IPC compatibility.
@@ -113,6 +116,7 @@ private:
     bool layer_shell_ = false;
     bool password_mode_ = false;
     bool emergency_active_ = false;
+    bool camera_active_ = false;
     bool dimmed_by_idle_ = false;
     int pre_dim_brightness_ = 50;
     int failure_count_ = 0;
@@ -130,7 +134,9 @@ private:
     QWidget *keypad_widget_ = nullptr;
     QLineEdit *password_input_ = nullptr;
     EmergencyPanel *emergency_panel_ = nullptr;
+    CameraPanel *camera_panel_ = nullptr;
     QPushButton *emergency_button_ = nullptr;
+    QPushButton *camera_quick_btn_ = nullptr;
     PowerKeyListener *power_key_ = nullptr;
     SystemControls *system_controls_ = nullptr;
     shell::idle::IdleManager idle_manager_;

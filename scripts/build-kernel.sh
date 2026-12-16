@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the Pardus Mobil kernel from verified Debian/Mobian source inside a
 # Pardus 25 arm64 chroot using `make bindeb-pkg` + config/cekirdek/<family>.ek.
-# Usage: sudo ./scripts/build-kernel.sh [--family <family>] <output-dir>
+# Usage: sudo ./scripts/build-kernel.sh [--family <family>] [--hardening] <output-dir>
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=../config/pardusm.conf
@@ -15,14 +15,17 @@ BUILD_MIRROR="${BUILD_MIRROR:-${DERLEME_AYNASI:-}}"
 PM_DATA_DIR="${PARDUSM_DATA:-$PARDUSM_VERI}"
 
 FAMILY="${PARDUSM_KERNEL_FAMILY:-${PARDUSM_CEKIRDEK_AILE:-sdm845}}"
+HARDENING="${PARDUSM_KERNEL_HARDENING:-0}"
 OUT_DIR=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --family|--aile)
             [ $# -ge 2 ] || { echo "ERROR: --family requires a value" >&2; exit 2; }
             FAMILY="$2"; shift 2 ;;
+        --hardening|--sertlestir)
+            HARDENING=1; shift ;;
         -h|--help|--yardim)
-            echo "Usage: sudo $0 [--family <family>] <output-dir>"
+            echo "Usage: sudo $0 [--family <family>] [--hardening] <output-dir>"
             echo "Available kernel fragments: $(find "$ROOT_DIR/config/cekirdek" -maxdepth 1 -name '*.ek' -printf '%f\n' | sed 's/\.ek$//' | sort | tr '\n' ' ')"
             exit 0 ;;
         -*)
@@ -59,6 +62,12 @@ awk '/^Files:/{f=1;next} /^$/||/^[^ ]/{f=0} f&&NF>=3{print $3}' "$DSC" | while r
 done
 cp "$DSC" "$BIN_DEB" "$WORK/build/"
 grep -vE '^\s*(#|$)' "$FRAG_FILE" > "$WORK/build/fragment.txt"
+if [ "$HARDENING" = "1" ] || [ "$HARDENING" = "true" ]; then
+    KSPP_FRAG="$ROOT_DIR/config/cekirdek/kspp-hardening.ek"
+    [ -f "$KSPP_FRAG" ] || { echo "ERROR: KSPP fragment not found: $KSPP_FRAG" >&2; exit 1; }
+    grep -vE '^\s*(#|$)' "$KSPP_FRAG" >> "$WORK/build/fragment.txt"
+    echo ">> Kernel hardening: enabled (config/cekirdek/kspp-hardening.ek)"
+fi
 
 cat > "$WORK/build-inner.sh" <<'SH'
 #!/bin/sh
@@ -77,7 +86,7 @@ while read -r cfg_arg; do
 done < ../fragment.txt
 make olddefconfig >/dev/null
 echo "Fragment settings:"
-grep -E '^CONFIG_(LOCALVERSION|LRU_GEN|LRU_GEN_ENABLED|PSI|TCP_CONG_BBR)=' .config | sed 's/^/  /'
+grep -E '^CONFIG_(LOCALVERSION|LRU_GEN|LRU_GEN_ENABLED|PSI|TCP_CONG_BBR|SECURITY_LANDLOCK|SLAB_FREELIST_HARDENED|ARM64_PTR_AUTH)=' .config | sed 's/^/  /' || true
 KREL=$(make -s kernelrelease)
 echo ">> Kernel release: $KREL (building with $(nproc) cores)"
 START=$(date +%s)
@@ -117,6 +126,7 @@ ls "$OUT_DIR"/linux-image-*pardusm*.deb >/dev/null 2>&1 || { echo "ERROR: kernel
     echo "Source package: ${DSC##*/} (signature + SHA256 verified)"
     echo "Base config: ${BIN_DEB##*/}"
     echo "Fragment: config/cekirdek/$FAMILY.ek"
+    [ "$HARDENING" = "1" ] || [ "$HARDENING" = "true" ] && echo "Hardening: config/cekirdek/kspp-hardening.ek"
     for d in "$OUT_DIR"/*.deb; do echo "$(basename "$d")  $(sha256sum "$d" | cut -d' ' -f1)"; done
 } > "$OUT_DIR/REPORT.txt"
 cat "$OUT_DIR/REPORT.txt"

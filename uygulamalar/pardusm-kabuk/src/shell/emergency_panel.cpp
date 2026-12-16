@@ -21,12 +21,12 @@ EmergencyPanel::EmergencyPanel(QWidget *parent) : QFrame(parent)
 
     auto *title = new QLabel(tr("Emergency & Medical Info"), this);
     title->setAlignment(Qt::AlignHCenter);
-    title->setStyleSheet(QStringLiteral("color: #F29C8F; font-size: 16px; font-weight: 600; border: none;"));
+    title->setStyleSheet(QStringLiteral("color: #B52B21; font-size: 16px; font-weight: 700; border: none;"));
     layout->addWidget(title);
 
     info_label_ = new QLabel(this);
     info_label_->setWordWrap(true);
-    info_label_->setStyleSheet(QStringLiteral("color: #EDF5F7; font-size: 13px; border: none;"));
+    info_label_->setStyleSheet(QStringLiteral("color: #13222B; font-size: 13px; border: none;"));
     layout->addWidget(info_label_);
 
     dial_button_ = new QPushButton(tr("Call 112 Emergency"), this);

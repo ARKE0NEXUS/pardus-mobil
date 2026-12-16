@@ -2,6 +2,7 @@
 
 [org.gnome.desktop.interface]
 icon-theme='pardus-gnome'
+color-scheme='prefer-light'
 
 [org.gnome.desktop.background]
 picture-uri='file:///usr/share/backgrounds/pardus25-0_default-light.svg'

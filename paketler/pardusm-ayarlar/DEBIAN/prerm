@@ -2,7 +2,7 @@
 set -e
 
 if [ "$1" = "remove" ] && [ -d /run/systemd/system ]; then
-    systemctl stop pardusm-parola-denetle.path pardusm-parola-denetle.service pardusm-genislet.service >/dev/null 2>&1 || true
+    systemctl stop pardusm-parola-denetle.path pardusm-parola-denetle.service pardusm-genislet.service pardusm-charge-guard.service >/dev/null 2>&1 || true
 fi
 
 exit 0

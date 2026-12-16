@@ -10,6 +10,9 @@ msgstr ""
 msgid "Pardus Mobile Center"
 msgstr "Pardus Mobil Merkezi"
 
+msgid "Pardus Center"
+msgstr "Pardus Merkez"
+
 msgid "System"
 msgstr "Sistem"
 
@@ -17,7 +20,7 @@ msgid "Security"
 msgstr "Güvenlik"
 
 msgid "Updates"
-msgstr "Güncelleme"
+msgstr "Güncel"
 
 msgid "Connection"
 msgstr "Bağlantı"

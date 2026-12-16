@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-class QHBoxLayout;
+class QGridLayout;
 class QKeyEvent;
 class QLabel;
 class QMouseEvent;
@@ -86,7 +86,7 @@ private:
     QPushButton *close_all_btn_ = nullptr;
     QScrollArea *scroll_area_ = nullptr;
     QWidget *strip_widget_ = nullptr;
-    QHBoxLayout *strip_layout_ = nullptr;
+    QGridLayout *grid_layout_ = nullptr;
     int card_count_ = 0;
     bool layer_shell_ = false;
     bool dbus_ready_ = false;

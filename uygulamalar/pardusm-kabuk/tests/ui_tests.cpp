@@ -186,6 +186,13 @@ void test_lock_screen_emergency_panel()
     lock.set_emergency_mode(false);
     CHECK(lock.is_locked());
     CHECK(!lock.is_emergency_active());
+
+    lock.set_camera_mode(true);
+    CHECK(lock.is_locked());
+    CHECK(lock.is_camera_active());
+    CHECK(!lock.grab().isNull());
+    lock.set_camera_mode(false);
+    CHECK(!lock.is_camera_active());
 }
 
 void test_bluetooth_page()
@@ -222,6 +229,30 @@ void test_bluetooth_page()
     drawer.show_bluetooth_page();
     drawer.hide();
     CHECK(!drawer.bluetooth_page_visible());
+
+    drawer.show();
+    CHECK(!drawer.settings_page_visible());
+    drawer.show_settings_page();
+    CHECK(drawer.settings_page_visible());
+    drawer.show_wifi_page(true);
+    CHECK(drawer.wifi_page_visible());
+    CHECK(!drawer.grab().isNull());
+    QApplication::sendEvent(&drawer, &esc);
+    CHECK(drawer.settings_page_visible());
+    drawer.show_camera_page();
+    CHECK(drawer.camera_page_visible());
+    CHECK(!drawer.grab().isNull());
+    QApplication::sendEvent(&drawer, &esc);
+    CHECK(!drawer.camera_page_visible());
+    QApplication::sendEvent(&drawer, &esc);
+    CHECK(!drawer.settings_page_visible());
+    drawer.set_locked(true);
+    drawer.show_settings_page();
+    CHECK(!drawer.settings_page_visible());
+    drawer.show_wifi_page(false);
+    CHECK(!drawer.wifi_page_visible());
+    drawer.set_locked(false);
+    drawer.hide();
 }
 
 void test_turkish_ts_translator()
