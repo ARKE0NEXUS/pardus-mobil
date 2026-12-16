@@ -15,6 +15,13 @@ add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -fstack-protector-strong -
 add_link_options(-Wl,-z,relro,-z,now -Wl,-z,noexecstack)
 
 option(KABUK_YALNIZ_CEKIRDEK "Yalnızca Qt'siz çekirdek kütüphane ve birim testleri" OFF)
+option(KABUK_SANITIZER "AddressSanitizer + UndefinedBehaviorSanitizer ile derle (GL6.05)" OFF)
+option(KABUK_FUZZ "Clang libFuzzer hedeflerini derle (Q1.06)" OFF)
+
+if(KABUK_SANITIZER)
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
 
 # Çekirdek: hareket ve yay mantığı, Türkçe metin, .desktop okuyucu, bildirim politikası. Yalnızca standart C++.
 add_library(kabuk_cekirdek STATIC
@@ -33,6 +40,19 @@ enable_testing()
 add_executable(cekirdek-test tests/cekirdek_test.cpp)
 target_link_libraries(cekirdek-test PRIVATE kabuk_cekirdek)
 add_test(NAME cekirdek COMMAND cekirdek-test)
+
+add_executable(fuzz-duman tests/fuzz/fuzz_duman.cpp)
+target_link_libraries(fuzz-duman PRIVATE kabuk_cekirdek)
+add_test(NAME fuzz-duman COMMAND fuzz-duman)
+
+if(KABUK_FUZZ)
+    foreach(hedef masaustu yol metin bildirim)
+        add_executable(fuzz-${hedef} tests/fuzz/fuzz_${hedef}.cpp)
+        target_link_libraries(fuzz-${hedef} PRIVATE kabuk_cekirdek)
+        target_compile_options(fuzz-${hedef} PRIVATE -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
+        target_link_options(fuzz-${hedef} PRIVATE -fsanitize=fuzzer,address,undefined)
+    endforeach()
+endif()
 
 if(NOT KABUK_YALNIZ_CEKIRDEK)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets DBus)

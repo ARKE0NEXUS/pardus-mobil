@@ -123,6 +123,12 @@ jobs:
           clang-tidy -p build --quiet --warnings-as-errors='*' \
             --checks='-*,bugprone-*,-bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,clang-analyzer-*,performance-*,-performance-enum-size' \
             src/*.cpp src/cekirdek/*.cpp
+      - name: Sanitizer ve bulanık sınama (ASan + UBSan)
+        run: |
+          cmake -S . -B build-san -DKABUK_YALNIZ_CEKIRDEK=ON -DKABUK_SANITIZER=ON \
+            -DCMAKE_BUILD_TYPE=Debug -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build-san -j"$(nproc)"
+          ctest --test-dir build-san --output-on-failure
       - name: Veri dosyaları (oturum, geçiş, .desktop, simge)
         run: |
           sh -n veri/pardusm-kabuk-oturum
