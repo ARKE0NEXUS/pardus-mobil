@@ -5,6 +5,7 @@
 //   pardusm-kabuk --panel     durum çubuğu (saat, ağ, pil)
 //   pardusm-kabuk --kilit     kilit ekranı (PIN, PAM; açılışta kilitli başlar)
 //   pardusm-kabuk --bildirim  bildirim sunucusu (org.freedesktop.Notifications) ve çekmece
+//   pardusm-kabuk --son       son uygulamalar (görev değiştirici)
 //
 // Hepsi compositor'den AYRI Wayland istemcileridir ve birbirinden de ayrı süreçlerdir;
 // wlr-layer-shell ile yerleşir, açık pencereleri wlr-foreign-toplevel ile yönetir.
@@ -20,6 +21,7 @@
 #include "kilit.h"
 #include "panel.h"
 #include "pencereler.h"
+#include "son_uygulamalar.h"
 
 #include <QApplication>
 #include <QIcon>
@@ -29,7 +31,7 @@
 
 int main(int argc, char **argv)
 {
-    enum class Kip { AnaEkran, Gezinme, Panel, Kilit, Bildirim };
+    enum class Kip { AnaEkran, Gezinme, Panel, Kilit, Bildirim, Son };
     Kip kip = Kip::AnaEkran;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--gezinme") == 0)
@@ -40,6 +42,8 @@ int main(int argc, char **argv)
             kip = Kip::Kilit;
         else if (std::strcmp(argv[i], "--bildirim") == 0)
             kip = Kip::Bildirim;
+        else if (std::strcmp(argv[i], "--son") == 0)
+            kip = Kip::Son;
     }
 
     // Wayland oturumunda X'e (xcb) düşülmesin
@@ -48,7 +52,7 @@ int main(int argc, char **argv)
 
     QApplication uygulama(argc, argv);
     static const char *const ADLAR[] = {"pardusm-kabuk", "pardusm-gezinme", "pardusm-panel", "pardusm-kilit",
-                                        "pardusm-bildirim"};
+                                        "pardusm-bildirim", "pardusm-son"};
     QApplication::setApplicationName(QString::fromLatin1(ADLAR[static_cast<int>(kip)]));
     QApplication::setApplicationVersion(QStringLiteral(KABUK_SURUM));
     QApplication::setDesktopFileName(QStringLiteral("tr.org.pardus.mobil.Kabuk"));
@@ -101,6 +105,17 @@ int main(int argc, char **argv)
             return 1;
         }
         cubuk.show();
+        return QApplication::exec();
+    }
+
+    if (kip == Kip::Son) {
+        SonUygulamalar son(&pencereler, true);
+        const bool katmanli = katman::kur(&son, katman::Yuzey::Son);
+        son.katmanli(katmanli);
+        if (!katmanli) {
+            gunluk(QStringLiteral("PARDUSM-SON HATA: compositor wlr-layer-shell sunmuyor"));
+            return 1;
+        }
         return QApplication::exec();
     }
 

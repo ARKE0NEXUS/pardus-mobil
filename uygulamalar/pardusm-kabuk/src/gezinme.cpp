@@ -32,6 +32,19 @@ void kabuga_bildir(const QString &yontem)
     bus.asyncCall(msg);
 }
 
+void son_uygulamalara_bildir(const QString &yontem)
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("tr.org.pardus.mobil.Son"),
+        QStringLiteral("/tr/org/pardus/mobil/Son"),
+        QStringLiteral("tr.org.pardus.mobil.Son"),
+        yontem);
+    bus.asyncCall(msg);
+}
+
 }  // namespace
 
 GezinmeCubugu::GezinmeCubugu(Pencereler *pencereler, QWidget *ebeveyn) : QWidget(ebeveyn), pencereler_(pencereler)
@@ -111,6 +124,7 @@ void GezinmeCubugu::sifirla_tutamac()
 
 void GezinmeCubugu::ana_ekrana_don()
 {
+    son_uygulamalara_bildir(QStringLiteral("Kapat"));
     const int kucultulen = pencereler_->kucult_hepsi();
     kabuga_bildir(QStringLiteral("AnaEkranaDon"));
     gunluk(QStringLiteral("PARDUSM-GEZINME ana ekran: %1 pencere küçültüldü").arg(kucultulen));
@@ -236,9 +250,11 @@ void GezinmeCubugu::birak()
                .arg(liste.gorunenler().size()));
     switch (niyet) {
     case Niyet::AnaEkran:
-    case Niyet::SonUygulamalar:
-        // Son uygulamalar ekranı gelene dek (G2) ikisi de ana ekrana döner
         ana_ekrana_don();
+        break;
+    case Niyet::SonUygulamalar:
+        son_uygulamalara_bildir(QStringLiteral("Ac"));
+        gunluk(QStringLiteral("PARDUSM-GEZINME son uygulamalar istendi"));
         break;
     case Niyet::Degistir:
         if (const auto k = liste.komsu(istenen)) {

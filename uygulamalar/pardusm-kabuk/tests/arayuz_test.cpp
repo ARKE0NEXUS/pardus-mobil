@@ -7,6 +7,7 @@
 #include "gezinme.h"
 #include "panel.h"
 #include "pencereler.h"
+#include "son_uygulamalar.h"
 
 #include <QApplication>
 #include <QLineEdit>
@@ -121,6 +122,32 @@ void test_ana_ekran_ve_uyarlama()
     DENETLE(!ekran.grab().isNull());
 }
 
+void test_son_uygulamalar()
+{
+    SonUygulamalar son(nullptr, false);
+    DENETLE(!son.accessibleName().isEmpty());
+    DENETLE(son.kart_sayisi() == 0);
+    DENETLE(!son.grab().isNull());
+
+    kabuk::PencereListesi liste;
+    liste.guncelle(10, "org.gnome.Calls", "Aramalar", false, false);
+    liste.guncelle(20, "tr.org.pardus.mobil.Merkez", "Merkez", true, false);
+    son.model().sabitle(10, true);
+    son.listeyi_yenile(liste);
+    DENETLE(son.kart_sayisi() == 2);
+    DENETLE(!son.grab().isNull());
+
+    const auto dugmeler = son.findChildren<QPushButton *>();
+    DENETLE(dugmeler.size() >= 6);
+    for (const QPushButton *d : dugmeler)
+        DENETLE(!d->accessibleName().isEmpty());
+
+    son.Ac();
+    DENETLE(son.isVisible());
+    son.Kapat();
+    DENETLE(!son.isVisible());
+}
+
 }  // namespace
 
 int main(int argc, char **argv)
@@ -138,6 +165,7 @@ int main(int argc, char **argv)
         {"bildirim_ve_cekmece", test_bildirim_ve_cekmece},
         {"panel_ve_gezinme", test_panel_ve_gezinme},
         {"ana_ekran_ve_uyarlama", test_ana_ekran_ve_uyarlama},
+        {"son_uygulamalar", test_son_uygulamalar},
     };
 
     int kalan = 0;

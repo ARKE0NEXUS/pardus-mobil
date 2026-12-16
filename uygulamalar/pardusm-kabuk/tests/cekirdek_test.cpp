@@ -6,6 +6,7 @@
 #include "masaustu.h"
 #include "metin.h"
 #include "pencere_listesi.h"
+#include "son_uygulamalar.h"
 #include "yay.h"
 #include "yol.h"
 
@@ -624,6 +625,49 @@ TEST(bildirim_eylemler_ve_uygulamalar)
     ESIT(u.size(), std::size_t{2});
     ESIT(u[0], std::string("Mesajlar"));
     ESIT(u[1], std::string("Telefon"));
+}
+
+TEST(son_uygulamalar_siralama_ve_sabitleme)
+{
+    PencereListesi l;
+    l.guncelle(1, "org.gnome.Calls", "Aramalar", true, false);
+    l.guncelle(1, "org.gnome.Calls", "Aramalar", false, false);
+    l.guncelle(2, "org.gnome.Epiphany", "Web", true, false);
+    l.guncelle(2, "org.gnome.Epiphany", "Web", false, false);
+    l.guncelle(3, "tr.org.pardus.mobil.Merkez", "Merkez", true, false);
+
+    son::SonModel m;
+    m.sabitle(2, true);
+    DENETLE(m.sabitli_mi(2));
+    DENETLE(!m.sabitli_mi(1));
+
+    const auto kartlar = m.kartlar(l);
+    ESIT(kartlar.size(), std::size_t{3});
+    // Etkin pencere (3) en başta, sonra en son etkin (2, sabitli), sonra 1
+    ESIT(kartlar[0].kimlik, std::uint32_t{3});
+    DENETLE(kartlar[0].etkin && !kartlar[0].sabitli);
+    ESIT(kartlar[1].kimlik, std::uint32_t{2});
+    DENETLE(kartlar[1].sabitli);
+    ESIT(kartlar[2].kimlik, std::uint32_t{1});
+
+    // Tümünü kapat: sabitlenen 2 korunur, 1 ve 3 kapatılır
+    const auto kapat = m.kapatilacak_tumu(l);
+    ESIT(kapat, (std::vector<std::uint32_t>{1, 3}));
+
+    // Kapanan pencere sabitleme kaydı temizlenir
+    l.kaldir(2);
+    m.kapananlari_temizle(l);
+    DENETLE(!m.sabitli_mi(2));
+    ESIT(m.sabitli_sayisi(), std::size_t{0});
+}
+
+TEST(son_uygulamalar_yukari_kapatma_esigi)
+{
+    DENETLE(son::yukari_kapatma_mi(-100.0, -0.1));   // uzun yukarı sürükleme
+    DENETLE(son::yukari_kapatma_mi(-50.0, -0.8));    // hızlı yukarı fırlatma
+    DENETLE(!son::yukari_kapatma_mi(-30.0, -0.9));   // çok kısa
+    DENETLE(!son::yukari_kapatma_mi(-60.0, -0.2));   // yavaş ve eşik altı
+    DENETLE(!son::yukari_kapatma_mi(40.0, 0.5));     // aşağı
 }
 
 }  // namespace

@@ -48,6 +48,7 @@ if [ "${1:-}" = "--icinde" ]; then
     }
     surekli "kilit ekranı" 0 /usr/bin/pardusm-kabuk --kilit
     surekli "bildirim sunucusu" 1 /usr/bin/pardusm-kabuk --bildirim
+    surekli "son uygulamalar" 1 /usr/bin/pardusm-kabuk --son
     surekli "durum çubuğu" 1 /usr/bin/pardusm-kabuk --panel
     surekli "gezinme çubuğu" 1 /usr/bin/pardusm-kabuk --gezinme
     # Ana ekran da kendi döngüsünde yaşar; çökerse yalnızca ana ekran yeniden başlar

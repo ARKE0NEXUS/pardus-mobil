@@ -99,6 +99,13 @@ bool kur(QWidget *pencere, Yuzey yuzey)
         k->setExclusiveZone(0);
         k->setKeyboardInteractivity(W::KeyboardInteractivityOnDemand);
         break;
+    case Yuzey::Son:
+        k->setScope(QStringLiteral("pardusm-son"));
+        k->setLayer(W::LayerOverlay);
+        k->setAnchors(hepsi);
+        k->setExclusiveZone(0);
+        k->setKeyboardInteractivity(W::KeyboardInteractivityOnDemand);
+        break;
     }
     return true;
 }

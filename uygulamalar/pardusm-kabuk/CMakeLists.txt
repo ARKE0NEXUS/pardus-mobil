@@ -25,7 +25,8 @@ add_library(kabuk_cekirdek STATIC
     src/cekirdek/masaustu.cpp
     src/cekirdek/yol.cpp
     src/cekirdek/pencere_listesi.cpp
-    src/cekirdek/bildirim.cpp)
+    src/cekirdek/bildirim.cpp
+    src/cekirdek/son_uygulamalar.cpp)
 target_include_directories(kabuk_cekirdek PUBLIC src/cekirdek)
 
 enable_testing()
@@ -59,6 +60,7 @@ if(NOT KABUK_YALNIZ_CEKIRDEK)
     add_library(kabuk_arayuz STATIC
         src/anaekran.cpp
         src/bildirim.cpp
+        src/son_uygulamalar.cpp
         src/simge.cpp
         src/katman.cpp
         src/cizim.cpp

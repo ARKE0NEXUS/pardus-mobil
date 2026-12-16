@@ -21,6 +21,8 @@ enum class Yuzey {
     Bildirim,
     // Bildirim ve hızlı ayarlar çekmecesi: "overlay" katmanında, odak istendiğinde klavye alır.
     Cekmece,
+    // Son uygulamalar (görev değiştirici): "overlay" katmanında, odak istendiğinde klavye alır.
+    Son,
 };
 
 // Compositor zwlr_layer_shell_v1 sunuyor mu? (Kısa ömürlü ayrı bir Wayland bağlantısıyla

@@ -612,6 +612,33 @@ try:
                     kaydet(im_uyg, "07_Kabuktan açılan uygulama")
                     print("  kabuk sınaması GEÇTİ (ana ekran + dokunarak uygulama açma)", flush=True)
 
+                    # 7c. Son uygulamalar ekranı (--son, K3.01): açık uygulama kartı görünür ve kapanır
+                    son_hazir = bekle("PARDUSM-SON hazır", 20)
+                    print("  " + (son_hazir or "HATA: son uygulamaların 'hazır' satırı gelmedi"), flush=True)
+                    if "layer-shell=evet" in son_hazir and "dbus=evet" in son_hazir:
+                        kod_sa, _ = oturumda(
+                            "busctl --user call tr.org.pardus.mobil.Son /tr/org/pardus/mobil/Son "
+                            "tr.org.pardus.mobil.Son Ac"
+                        )
+                        son_acik = bekle("PARDUSM-SON ekran: açık", 15)
+                        kod_sk, _ = oturumda(
+                            "busctl --user call tr.org.pardus.mobil.Son /tr/org/pardus/mobil/Son "
+                            "tr.org.pardus.mobil.Son Kapat"
+                        )
+                        son_kapali = bekle("PARDUSM-SON ekran: kapalı", 15)
+                        print(
+                            f"  son uygulamalar sınaması: aç={kod_sa}/{bool(son_acik)}, "
+                            f"kapat={kod_sk}/{bool(son_kapali)} ({son_acik})",
+                            flush=True,
+                        )
+                        if kod_sa != 0 or not son_acik or kod_sk != 0 or not son_kapali:
+                            hatalar.append("son_uygulamalar")
+                        else:
+                            print("  son uygulamalar sınaması GEÇTİ", flush=True)
+                        time.sleep(1.0)
+                    else:
+                        hatalar.append("son_uygulamalar")
+
                     # 8. Gezinme çubuğu (ayrı süreç): alt kenardan hızlı yukarı fırlatma ana
                     #    ekrana döndürür. Ölçüt: pencere küçültüldü (wlrctl ya da çubuğun
                     #    günlüğü) VE ekran yeniden ana ekran.
