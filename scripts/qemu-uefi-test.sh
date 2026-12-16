@@ -186,6 +186,7 @@ try:
         "printf 'gunc=%s ' \"$GUNC_KOD\"",
         "printf 'onceki=%s ' \"$(echo '" + pin + "' | sudo -S sh -c 'test -f /boot/efi/loader/entries/pardusm-onceki.conf && test -f /boot/efi/pardusm/vmlinuz.onceki' 2>/dev/null && echo evet || echo hayir)\"",
         "printf '%s-%s\\n' UEFI RAPOR-SON",
+        "test -f /var/lib/pardusm/genisletildi || journalctl -u pardusm-genislet.service --no-pager -n 20",
         "T",
         "sh /tmp/uefi-t.sh",
         "",

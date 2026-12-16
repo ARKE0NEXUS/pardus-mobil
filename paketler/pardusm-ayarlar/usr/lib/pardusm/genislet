@@ -26,14 +26,16 @@ esac
 TAMAM=1
 # GPT disk imajlarında (ör. amd64-uefi USB/SSD): önce kök bölümü diskin sonuna büyüt
 if command -v growpart >/dev/null 2>&1 && [ -b "$bolum" ]; then
-    ust=$(lsblk -no PKNAME "$bolum" 2>/dev/null | head -n1)
-    no=$(lsblk -no PARTN "$bolum" 2>/dev/null | head -n1)
+    # -r (--raw) + tr: lsblk -no PARTN sayısal sütunu sağa hizalayıp başına boşluk koyar ("    2"),
+    # growpart boşluklu numarayı reddeder (CI 49773675453)
+    ust=$(lsblk -rno PKNAME "$bolum" 2>/dev/null | head -n1 | tr -d '[:space:]')
+    no=$(lsblk -rno PARTN "$bolum" 2>/dev/null | head -n1 | tr -d '[:space:]')
     if [ -n "$ust" ] && [ -n "$no" ]; then
         gk=0
-        growpart "/dev/$ust" "$no" >/dev/null 2>&1 || gk=$?
+        growpart_cikti=$(growpart "/dev/$ust" "$no" 2>&1) || gk=$?
         # 0 = büyüdü, 1 = zaten en büyük boyda, >1 = gerçek hata
         if [ "$gk" -gt 1 ]; then
-            echo "pardusm-genislet: uyarı: growpart /dev/$ust $no başarısız (kod $gk)" >&2
+            echo "pardusm-genislet: uyarı: growpart /dev/$ust $no başarısız (kod $gk): $growpart_cikti" >&2
             TAMAM=0
         fi
     fi
