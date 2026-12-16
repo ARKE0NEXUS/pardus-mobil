@@ -101,7 +101,7 @@ std::vector<std::uint8_t> rs_compute_remainder(const std::vector<std::uint8_t> &
         for (int j = 0; j < degree; ++j) {
             const std::uint8_t prod = gf_mul(gen[static_cast<std::size_t>(j)], root);
             gen[static_cast<std::size_t>(j)] =
-                (j + 1 < degree) ? static_cast<std::uint8_t>(prod ^ gen[static_cast<std::size_t>(j + 1)]) : prod;
+                (j + 1 < degree) ? static_cast<std::uint8_t>(prod ^ gen[static_cast<std::size_t>(j) + 1U]) : prod;
         }
         root = gf_mul(root, 0x02);
     }
@@ -412,12 +412,15 @@ QrMatrix encode_qr_code(const std::string &text)
 
     const int n = chosen->size;
     const std::size_t un = static_cast<std::size_t>(n);
+    const auto cell = [un](int x, int y) -> std::size_t {
+        return static_cast<std::size_t>(y) * un + static_cast<std::size_t>(x);
+    };
     std::vector<std::uint8_t> fn_mask(un * un, 0);
     std::vector<std::uint8_t> fn_vals(un * un, 0);
     const auto set_fn = [&](int x, int y, bool dark) {
         if (x < 0 || y < 0 || x >= n || y >= n)
             return;
-        const std::size_t idx = static_cast<std::size_t>(y) * un + static_cast<std::size_t>(x);
+        const std::size_t idx = cell(x, y);
         if (idx >= fn_mask.size() || idx >= fn_vals.size())
             return;
         fn_mask[idx] = 1;
@@ -452,25 +455,25 @@ QrMatrix encode_qr_code(const std::string &text)
 
     for (int i = 8; i < n - 8; ++i) {
         const bool dark = (i % 2) == 0;
-        if (!fn_mask[static_cast<std::size_t>(6 * n + i)])
+        if (!fn_mask[cell(i, 6)])
             set_fn(i, 6, dark);
-        if (!fn_mask[static_cast<std::size_t>(i * n + 6)])
+        if (!fn_mask[cell(6, i)])
             set_fn(6, i, dark);
     }
     set_fn(8, n - 8, true);  // dark module
 
     for (int i = 0; i < 9; ++i) {
-        if (!fn_mask[static_cast<std::size_t>(8 * n + i)])
+        if (!fn_mask[cell(i, 8)])
             set_fn(i, 8, false);
-        if (!fn_mask[static_cast<std::size_t>(i * n + 8)])
+        if (!fn_mask[cell(8, i)])
             set_fn(8, i, false);
     }
     for (int i = 0; i < 8; ++i) {
-        if (!fn_mask[static_cast<std::size_t>(8 * n + (n - 1 - i))])
+        if (!fn_mask[cell(n - 1 - i, 8)])
             set_fn(n - 1 - i, 8, false);
     }
     for (int i = 0; i < 7; ++i) {
-        if (!fn_mask[static_cast<std::size_t>((n - 1 - i) * n + 8)])
+        if (!fn_mask[cell(8, n - 1 - i)])
             set_fn(8, n - 1 - i, false);
     }
 
@@ -493,14 +496,14 @@ QrMatrix encode_qr_code(const std::string &text)
                 const int r = up ? (n - 1 - step) : step;
                 for (int j = 0; j < 2; ++j) {
                     const int c = right - j;
-                    if (fn_mask[static_cast<std::size_t>(r * n + c)])
+                    if (fn_mask[cell(c, r)])
                         continue;
                     bool bit = false;
                     if (bit_idx < total_bits) {
-                        bit = ((codewords[static_cast<std::size_t>(bit_idx / 8)] >> (7 - (bit_idx % 8))) & 1U) != 0;
+                        bit = ((codewords[static_cast<std::size_t>(bit_idx) / 8U] >> (7 - (bit_idx % 8))) & 1U) != 0;
                         ++bit_idx;
                     }
-                    cand.modules[static_cast<std::size_t>(r * n + c)] = (bit ^ mask_bit(mask, r, c)) ? 1U : 0U;
+                    cand.modules[cell(c, r)] = (bit ^ mask_bit(mask, r, c)) ? 1U : 0U;
                 }
             }
             up = !up;
@@ -510,16 +513,16 @@ QrMatrix encode_qr_code(const std::string &text)
         for (int i = 0; i < 15; ++i) {
             const std::uint8_t b = static_cast<std::uint8_t>((fmt >> i) & 1U);
             if (i < 6)
-                cand.modules[static_cast<std::size_t>(8 * n + i)] = b;
+                cand.modules[cell(i, 8)] = b;
             else if (i < 8)
-                cand.modules[static_cast<std::size_t>(8 * n + i + 1)] = b;
+                cand.modules[cell(i + 1, 8)] = b;
             else
-                cand.modules[static_cast<std::size_t>((14 - i) * n + 8)] = b;
+                cand.modules[cell(8, 14 - i)] = b;
 
             if (i < 8)
-                cand.modules[static_cast<std::size_t>((n - 1 - i) * n + 8)] = b;
+                cand.modules[cell(8, n - 1 - i)] = b;
             else
-                cand.modules[static_cast<std::size_t>(8 * n + (n - 15 + i))] = b;
+                cand.modules[cell(n - 15 + i, 8)] = b;
         }
 
         const int s = penalty_score(cand);

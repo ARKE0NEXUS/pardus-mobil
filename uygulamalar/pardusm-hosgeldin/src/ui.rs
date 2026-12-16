@@ -75,7 +75,7 @@ button.pill {
 "#;
 
 fn load_theme_css(provider: &gtk::CssProvider, is_dark: bool) {
-    provider.load_from_data(if is_dark {
+    provider.load_from_string(if is_dark {
         DARK_THEME_CSS
     } else {
         LIGHT_THEME_CSS
