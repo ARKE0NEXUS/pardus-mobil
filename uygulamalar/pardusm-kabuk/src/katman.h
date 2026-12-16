@@ -17,6 +17,10 @@ enum class Yuzey {
     // Kilit ekranı: "overlay" katmanında her şeyin üstünde, ayrılmış bölgeleri de kaplar,
     // klavyeyi tek başına alır.
     Kilit,
+    // Bildirim balonu: üst çubuğun hemen altında yüzen kart; yer ayırmaz, klavye almaz.
+    Bildirim,
+    // Bildirim ve hızlı ayarlar çekmecesi: "overlay" katmanında, odak istendiğinde klavye alır.
+    Cekmece,
 };
 
 // Compositor zwlr_layer_shell_v1 sunuyor mu? (Kısa ömürlü ayrı bir Wayland bağlantısıyla

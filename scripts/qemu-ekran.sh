@@ -550,6 +550,40 @@ try:
                 (son if son is not None else q.cek()).save(os.path.join(ara, "k0_kabuk-son-ekran.png"))
             else:
                 kaydet(im_ana, "06_Kabuk ana ekranı")
+                # 7b. Bildirim sunucusu (org.freedesktop.Notifications) ve çekmece (K2.01-K2.03)
+                bildirim_hazir = bekle("PARDUSM-BILDIRIM hazır", 30)
+                print("  " + (bildirim_hazir or "HATA: bildirim sunucusunun 'hazır' satırı gelmedi"), flush=True)
+                if "layer-shell=evet" in bildirim_hazir and "dbus=evet" in bildirim_hazir:
+                    kod_n, cikti_n = oturumda(
+                        "busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications "
+                        "org.freedesktop.Notifications Notify 'susssasa{sv}i' "
+                        "'Pardus Mobil' 0 '' 'Pardus Mobil' 'Canlı bildirim sınaması' 0 0 2500"
+                    )
+                    alindi = bekle("PARDUSM-BILDIRIM alındı", 15)
+                    kod_ac, _ = oturumda(
+                        "busctl --user call tr.org.pardus.mobil.Bildirim /tr/org/pardus/mobil/Bildirim "
+                        "tr.org.pardus.mobil.Bildirim CekmeceAc"
+                    )
+                    acik_satir = bekle("PARDUSM-BILDIRIM çekmece: açık", 15)
+                    kod_kap, _ = oturumda(
+                        "busctl --user call tr.org.pardus.mobil.Bildirim /tr/org/pardus/mobil/Bildirim "
+                        "tr.org.pardus.mobil.Bildirim CekmeceKapat"
+                    )
+                    kapali_satir = bekle("PARDUSM-BILDIRIM çekmece: kapalı", 15)
+                    print(
+                        f"  bildirim sınaması: notify={kod_n} ({cikti_n}), "
+                        f"alındı={bool(alindi)}, çekmece_aç={kod_ac}/{bool(acik_satir)}, "
+                        f"çekmece_kapat={kod_kap}/{bool(kapali_satir)}",
+                        flush=True,
+                    )
+                    if kod_n != 0 or not alindi or not acik_satir or not kapali_satir:
+                        hatalar.append("bildirim_sunucusu")
+                    else:
+                        print("  bildirim sunucusu ve çekmece sınaması GEÇTİ", flush=True)
+                    time.sleep(1.5)
+                else:
+                    hatalar.append("bildirim_sunucusu")
+
                 # İlk simgenin ortası: mantıksal px × ölçek = ekran pikseli; virtio-tablet
                 # mutlak eksenleri 0..32767
                 x, y, w, h = (float(v) for v in alanlar["ilk-simge"].split(","))

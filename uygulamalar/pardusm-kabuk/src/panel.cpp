@@ -11,6 +11,7 @@
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 #include <QDateTime>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QWindow>
 
@@ -23,27 +24,81 @@ const QString NM_YOL = QStringLiteral("/org/freedesktop/NetworkManager");
 const QString UP = QStringLiteral("org.freedesktop.UPower");
 const QString UP_YOL = QStringLiteral("/org/freedesktop/UPower/devices/DisplayDevice");
 const QString UP_AYGIT = QStringLiteral("org.freedesktop.UPower.Device");
+const QString BILDIRIM = QStringLiteral("tr.org.pardus.mobil.Bildirim");
+const QString BILDIRIM_YOL = QStringLiteral("/tr/org/pardus/mobil/Bildirim");
 
 }  // namespace
 
 Panel::Panel(QWidget *ebeveyn) : QWidget(ebeveyn)
 {
     setWindowTitle(QStringLiteral("Pardus Mobil durum çubuğu"));
+    setAccessibleName(QStringLiteral("Durum çubuğu"));
     setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_AcceptTouchEvents);
     resize(390, YUKSEKLIK);
     zaman_.setInterval(5000);
     connect(&zaman_, &QTimer::timeout, this, &Panel::yenile);
     zaman_.start();
+    bildirim_bagla();
     yenile();
+}
+
+void Panel::bildirim_bagla()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    bus.connect(BILDIRIM, BILDIRIM_YOL, BILDIRIM, QStringLiteral("DurumDegisti"), this,
+                SLOT(bildirim_durumu(int, bool)));
+    QDBusMessage ms = QDBusMessage::createMethodCall(BILDIRIM, BILDIRIM_YOL, BILDIRIM, QStringLiteral("BildirimSayisi"));
+    auto *w1 = new QDBusPendingCallWatcher(bus.asyncCall(ms, 2000), this);
+    connect(w1, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        const QDBusPendingReply<int> r = *w;
+        if (r.isValid()) {
+            bildirim_sayisi_ = std::max(0, r.value());
+            update();
+        }
+        w->deleteLater();
+    });
+    QDBusMessage mr = QDBusMessage::createMethodCall(BILDIRIM, BILDIRIM_YOL, BILDIRIM, QStringLiteral("RahatsizEtme"));
+    auto *w2 = new QDBusPendingCallWatcher(bus.asyncCall(mr, 2000), this);
+    connect(w2, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        const QDBusPendingReply<bool> r = *w;
+        if (r.isValid()) {
+            rahatsiz_etme_ = r.value();
+            update();
+        }
+        w->deleteLater();
+    });
+}
+
+void Panel::bildirim_durumu(int sayi, bool sessiz)
+{
+    bildirim_sayisi_ = std::max(0, sayi);
+    rahatsiz_etme_ = sessiz;
+    update();
+}
+
+void Panel::cekmece_degistir()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    QDBusMessage m = QDBusMessage::createMethodCall(BILDIRIM, BILDIRIM_YOL, BILDIRIM,
+                                                    QStringLiteral("CekmeceDegistir"));
+    bus.asyncCall(m);
 }
 
 void Panel::ozellik_iste(const QString &servis, const QString &yol, const QString &arayuz, const QString &ad,
                          void (Panel::*isle)(const QVariant &))
 {
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected())
+        return;
     QDBusMessage m = QDBusMessage::createMethodCall(servis, yol, QStringLiteral("org.freedesktop.DBus.Properties"),
                                                     QStringLiteral("Get"));
     m << arayuz << ad;
-    auto *bekleyen = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m, 3000), this);
+    auto *bekleyen = new QDBusPendingCallWatcher(bus.asyncCall(m, 3000), this);
     connect(bekleyen, &QDBusPendingCallWatcher::finished, this, [this, isle](QDBusPendingCallWatcher *c) {
         const QDBusPendingReply<QDBusVariant> yanit = *c;
         if (!yanit.isError())
@@ -116,7 +171,37 @@ void Panel::paintEvent(QPaintEvent *)
     f.setWeight(QFont::DemiBold);
     p.setFont(f);
     p.setPen(cizim::YAZI);
-    p.drawText(QRectF(kenar, 0, 120, h), Qt::AlignVCenter | Qt::AlignLeft, saat_);
+    p.drawText(QRectF(kenar, 0, 56, h), Qt::AlignVCenter | Qt::AlignLeft, saat_);
+
+    // Saatin yanında bildirim sayısı ve rahatsız etme göstergesi (GL2.04)
+    double sol = kenar + 54.0;
+    if (bildirim_sayisi_ > 0) {
+        const QString rozet = bildirim_sayisi_ > 99 ? QStringLiteral("99+") : QString::number(bildirim_sayisi_);
+        const double rg = std::max(20.0, 10.0 + static_cast<double>(rozet.size()) * 7.5);
+        const QRectF rr(sol, (h - 18.0) / 2.0, rg, 18.0);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0x4D, 0xA6, 0xB2));
+        p.drawRoundedRect(rr, 9.0, 9.0);
+        QFont fr = font();
+        fr.setPixelSize(11);
+        fr.setWeight(QFont::Bold);
+        p.setFont(fr);
+        p.setPen(cizim::ZEMIN);
+        p.drawText(rr, Qt::AlignCenter, rozet);
+        sol = rr.right() + 6.0;
+    }
+    if (rahatsiz_etme_) {
+        const QRectF dr(sol, (h - 18.0) / 2.0, 48.0, 18.0);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0xE5, 0x6B, 0x5D, 190));
+        p.drawRoundedRect(dr, 9.0, 9.0);
+        QFont fd = font();
+        fd.setPixelSize(11);
+        fd.setWeight(QFont::DemiBold);
+        p.setFont(fd);
+        p.setPen(cizim::YAZI);
+        p.drawText(dr, Qt::AlignCenter, QStringLiteral("Sessiz"));
+    }
 
     // Sağdan sola: pil, ağ
     double x = width() - kenar;
@@ -166,6 +251,45 @@ void Panel::paintEvent(QPaintEvent *)
             p.drawRoundedRect(QRectF(x - b + i * 4.6, (h + b) / 2 - cy - 1, 3.2, cy), 1, 1);
         }
     }
+}
+
+bool Panel::event(QEvent *olay)
+{
+    if (olay->type() == QEvent::TouchBegin) {
+        basili_ = true;
+        olay->accept();
+        return true;
+    }
+    if (olay->type() == QEvent::TouchEnd) {
+        if (basili_) {
+            basili_ = false;
+            cekmece_degistir();
+        }
+        olay->accept();
+        return true;
+    }
+    if (olay->type() == QEvent::TouchCancel) {
+        basili_ = false;
+        olay->accept();
+        return true;
+    }
+    return QWidget::event(olay);
+}
+
+void Panel::mousePressEvent(QMouseEvent *olay)
+{
+    if (olay->button() == Qt::LeftButton)
+        basili_ = true;
+    QWidget::mousePressEvent(olay);
+}
+
+void Panel::mouseReleaseEvent(QMouseEvent *olay)
+{
+    if (olay->button() == Qt::LeftButton && basili_) {
+        basili_ = false;
+        cekmece_degistir();
+    }
+    QWidget::mouseReleaseEvent(olay);
 }
 
 void Panel::showEvent(QShowEvent *olay)

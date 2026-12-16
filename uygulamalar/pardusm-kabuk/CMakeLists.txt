@@ -3,7 +3,7 @@
 #   cmake g++ qt6-base-dev qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev
 # Yalnızca Qt'siz çekirdek ve testleri: cmake -DKABUK_YALNIZ_CEKIRDEK=ON
 cmake_minimum_required(VERSION 3.25)
-project(pardusm-kabuk VERSION 0.5.0 LANGUAGES C CXX)
+project(pardusm-kabuk VERSION 0.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ add_link_options(-Wl,-z,relro,-z,now -Wl,-z,noexecstack)
 
 option(KABUK_YALNIZ_CEKIRDEK "Yalnızca Qt'siz çekirdek kütüphane ve birim testleri" OFF)
 
-# Çekirdek: hareket ve yay mantığı, Türkçe metin, .desktop okuyucu. Yalnızca standart C++.
+# Çekirdek: hareket ve yay mantığı, Türkçe metin, .desktop okuyucu, bildirim politikası. Yalnızca standart C++.
 add_library(kabuk_cekirdek STATIC
     src/cekirdek/yay.cpp
     src/cekirdek/hareket.cpp
@@ -24,7 +24,8 @@ add_library(kabuk_cekirdek STATIC
     src/cekirdek/duzen.cpp
     src/cekirdek/masaustu.cpp
     src/cekirdek/yol.cpp
-    src/cekirdek/pencere_listesi.cpp)
+    src/cekirdek/pencere_listesi.cpp
+    src/cekirdek/bildirim.cpp)
 target_include_directories(kabuk_cekirdek PUBLIC src/cekirdek)
 
 enable_testing()
@@ -55,9 +56,9 @@ if(NOT KABUK_YALNIZ_CEKIRDEK)
         COMMENT "wayland-scanner: ${PROTOKOL}")
     set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c PROPERTIES COMPILE_OPTIONS "-w")
 
-    add_executable(pardusm-kabuk
-        src/main.cpp
+    add_library(kabuk_arayuz STATIC
         src/anaekran.cpp
+        src/bildirim.cpp
         src/simge.cpp
         src/katman.cpp
         src/cizim.cpp
@@ -69,12 +70,21 @@ if(NOT KABUK_YALNIZ_CEKIRDEK)
         src/guc.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-client-protocol.h
         ${CMAKE_CURRENT_BINARY_DIR}/${PROTOKOL}-protocol.c)
-    target_include_directories(pardusm-kabuk PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-    target_link_libraries(pardusm-kabuk PRIVATE
-        kabuk_cekirdek Qt6::Widgets Qt6::DBus LayerShellQt::Interface PkgConfig::WAYLAND
-        ${PAM_KUTUPHANE} Threads::Threads)
-    target_include_directories(pardusm-kabuk PRIVATE ${PAM_BASLIK})
-    target_compile_definitions(pardusm-kabuk PRIVATE
+    target_include_directories(kabuk_arayuz
+        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_BINARY_DIR}
+        PRIVATE ${PAM_BASLIK})
+    target_link_libraries(kabuk_arayuz
+        PUBLIC kabuk_cekirdek Qt6::Widgets Qt6::DBus LayerShellQt::Interface PkgConfig::WAYLAND
+        PRIVATE ${PAM_KUTUPHANE} Threads::Threads)
+    target_compile_definitions(kabuk_arayuz PUBLIC
         KABUK_SURUM="${PROJECT_VERSION}" QT_NO_KEYWORDS)
+
+    add_executable(pardusm-kabuk src/main.cpp)
+    target_link_libraries(pardusm-kabuk PRIVATE kabuk_arayuz)
     install(TARGETS pardusm-kabuk RUNTIME DESTINATION bin)
+
+    add_executable(arayuz-test tests/arayuz_test.cpp)
+    target_link_libraries(arayuz-test PRIVATE kabuk_arayuz)
+    add_test(NAME arayuz COMMAND arayuz-test)
+    set_tests_properties(arayuz PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

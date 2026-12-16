@@ -2,6 +2,7 @@
 
 #include <LayerShellQt/Window>
 #include <QGuiApplication>
+#include <QMargins>
 #include <QWidget>
 #include <QWindow>
 
@@ -82,6 +83,21 @@ bool kur(QWidget *pencere, Yuzey yuzey)
         k->setAnchors(hepsi);
         k->setExclusiveZone(-1);
         k->setKeyboardInteractivity(W::KeyboardInteractivityExclusive);
+        break;
+    case Yuzey::Bildirim:
+        k->setScope(QStringLiteral("pardusm-bildirim"));
+        k->setLayer(W::LayerOverlay);
+        k->setAnchors(W::Anchors(W::AnchorTop | W::AnchorLeft | W::AnchorRight));
+        k->setMargins(QMargins(12, 38, 12, 0));
+        k->setExclusiveZone(0);
+        k->setKeyboardInteractivity(W::KeyboardInteractivityNone);
+        break;
+    case Yuzey::Cekmece:
+        k->setScope(QStringLiteral("pardusm-cekmece"));
+        k->setLayer(W::LayerOverlay);
+        k->setAnchors(hepsi);
+        k->setExclusiveZone(0);
+        k->setKeyboardInteractivity(W::KeyboardInteractivityOnDemand);
         break;
     }
     return true;

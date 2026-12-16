@@ -7,6 +7,7 @@
 #include <QWidget>
 
 class QDBusPendingCallWatcher;
+class QMouseEvent;
 
 class Panel : public QWidget
 {
@@ -17,15 +18,25 @@ public:
 
     explicit Panel(QWidget *ebeveyn = nullptr);
     void katmanli(bool k) { katmanli_ = k; }
+    int bildirim_sayisi() const { return bildirim_sayisi_; }
+    bool rahatsiz_etme() const { return rahatsiz_etme_; }
+
+public Q_SLOTS:
+    void bildirim_durumu(int sayi, bool sessiz);
 
 protected:
+    bool event(QEvent *olay) override;
     void paintEvent(QPaintEvent *) override;
+    void mousePressEvent(QMouseEvent *olay) override;
+    void mouseReleaseEvent(QMouseEvent *olay) override;
     void showEvent(QShowEvent *olay) override;
 
 private:
     enum class Ag { Bilinmiyor, Yok, Kablolu, Kablosuz, Mobil };
 
     void yenile();
+    void bildirim_bagla();
+    void cekmece_degistir();
     void ozellik_iste(const QString &servis, const QString &yol, const QString &arayuz, const QString &ad,
                       void (Panel::*isle)(const QVariant &));
     void ag_turu(const QVariant &v);
@@ -42,6 +53,9 @@ private:
     bool pil_var_ = false;
     double pil_yuzde_ = 0.0;
     bool sarj_ = false;
+    int bildirim_sayisi_ = 0;
+    bool rahatsiz_etme_ = false;
+    bool basili_ = false;
     bool katmanli_ = false;
     bool ilk_ = true;
 };

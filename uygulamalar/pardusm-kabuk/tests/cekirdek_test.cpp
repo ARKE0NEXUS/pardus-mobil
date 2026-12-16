@@ -1,5 +1,6 @@
 // Kabuk çekirdeğinin birim testleri. Bağımlılıksız (yalnızca standart C++): Pardus
 // chroot'unda paket derlenirken ve geliştirici makinesinde Qt olmadan çalışır.
+#include "bildirim.h"
 #include "duzen.h"
 #include "hareket.h"
 #include "masaustu.h"
@@ -546,6 +547,83 @@ TEST(pencere_desktop_eki_ve_sifir_olcek)
     l.guncelle(7, "org.gnome.Calls.desktop", "Çağrılar", true, false);
     ESIT(l.uygulamanin("org.gnome.Calls.desktop"), std::optional<std::uint32_t>(7));
     YAKIN(hareket::uygulama_olcegi(50.0, 0.0), 1.0, 1e-9);
+}
+
+TEST(bildirim_ekle_ve_degistir)
+{
+    bildirim::BildirimKutusu k;
+    const auto id1 = k.ekle({0, "Mesajlar", "", "Ali", "Merhaba", {}, bildirim::Aciliyet::Normal, -1, 100, false});
+    const auto id2 = k.ekle({0, "Telefon", "", "Cevapsız", "0555", {}, bildirim::Aciliyet::Normal, -1, 200, false});
+    DENETLE(id1 > 0 && id2 > id1);
+    ESIT(k.sayi(), std::size_t{2});
+    ESIT(k.hepsi().front().kimlik, id2);
+    const auto id1b = k.ekle({0, "Mesajlar", "", "Ali", "Güncellendi", {}, bildirim::Aciliyet::Normal, -1, 300, false}, id1);
+    ESIT(id1b, id1);
+    ESIT(k.sayi(), std::size_t{2});
+    ESIT(k.hepsi().front().kimlik, id1);
+    ESIT(k.hepsi().front().govde, std::string("Güncellendi"));
+}
+
+TEST(bildirim_en_cok_siniri_kritigi_korur)
+{
+    bildirim::BildirimKutusu k;
+    const auto kritik = k.ekle({0, "AFAD", "", "Deprem Uyarısı", "Güvenli alana geçin", {}, bildirim::Aciliyet::Kritik, 0, 1, true});
+    for (std::size_t i = 0; i < bildirim::BildirimKutusu::EN_COK + 10; ++i)
+        k.ekle({0, "Uyg", "", "Başlık", "Gövde", {}, bildirim::Aciliyet::Normal, -1, static_cast<std::int64_t>(i + 2), false});
+    ESIT(k.sayi(), bildirim::BildirimKutusu::EN_COK);
+    DENETLE(k.bul(kritik).has_value());
+}
+
+TEST(bildirim_kapat_ve_temizle_kalici)
+{
+    bildirim::BildirimKutusu k;
+    const auto a = k.ekle({0, "A", "", "Normal", "", {}, bildirim::Aciliyet::Normal, -1, 1, false});
+    const auto b = k.ekle({0, "B", "", "Kalıcı", "", {}, bildirim::Aciliyet::Normal, 0, 2, true});
+    const auto c = k.ekle({0, "C", "", "Normal 2", "", {}, bildirim::Aciliyet::Normal, -1, 3, false});
+    DENETLE(k.kapat(a));
+    DENETLE(!k.kapat(a));
+    ESIT(k.tumunu_temizle(false), std::size_t{1});
+    ESIT(k.sayi(), std::size_t{1});
+    DENETLE(k.bul(b).has_value() && !k.bul(c).has_value());
+    ESIT(k.tumunu_temizle(true), std::size_t{1});
+    ESIT(k.sayi(), std::size_t{0});
+}
+
+TEST(bildirim_rahatsiz_etme_ve_zaman_asimi)
+{
+    bildirim::BildirimKutusu k;
+    bildirim::Bildirim normal{0, "Mesajlar", "", "Yeni", "", {}, bildirim::Aciliyet::Normal, -1, 0, false};
+    bildirim::Bildirim kritik{0, "AFAD", "", "Acil", "", {}, bildirim::Aciliyet::Kritik, 2000, 0, false};
+    bildirim::Bildirim kisa{0, "Sistem", "", "Kısa", "", {}, bildirim::Aciliyet::Normal, 300, 0, false};
+    bildirim::Bildirim uzun{0, "Sistem", "", "Uzun", "", {}, bildirim::Aciliyet::Normal, 999999, 0, false};
+    DENETLE(k.balon_goster(normal));
+    k.rahatsiz_etme(true);
+    DENETLE(!k.balon_goster(normal));
+    DENETLE(k.balon_goster(kritik));
+    ESIT(k.zaman_asimi_ms(normal), bildirim::BildirimKutusu::VARSAYILAN_SURE_MS);
+    ESIT(k.zaman_asimi_ms(kritik), 0);
+    ESIT(k.zaman_asimi_ms(kisa), bildirim::BildirimKutusu::EN_AZ_SURE_MS);
+    ESIT(k.zaman_asimi_ms(uzun), bildirim::BildirimKutusu::EN_COK_SURE_MS);
+}
+
+TEST(bildirim_eylemler_ve_uygulamalar)
+{
+    const auto e = bildirim::eylemleri_coz({"yanitla", "Yanıtla", "okundu", "Okundu", "eksik_etiket"});
+    ESIT(e.size(), std::size_t{2});
+    ESIT(e[0].anahtar, std::string("yanitla"));
+    ESIT(e[1].etiket, std::string("Okundu"));
+    ESIT(bildirim::aciliyet_coz(0), bildirim::Aciliyet::Dusuk);
+    ESIT(bildirim::aciliyet_coz(2), bildirim::Aciliyet::Kritik);
+    ESIT(bildirim::aciliyet_coz(99), bildirim::Aciliyet::Normal);
+
+    bildirim::BildirimKutusu k;
+    k.ekle({0, "Mesajlar", "", "1", "", {}, bildirim::Aciliyet::Normal, -1, 1, false});
+    k.ekle({0, "Telefon", "", "2", "", {}, bildirim::Aciliyet::Normal, -1, 2, false});
+    k.ekle({0, "Mesajlar", "", "3", "", {}, bildirim::Aciliyet::Normal, -1, 3, false});
+    const auto u = k.uygulamalar();
+    ESIT(u.size(), std::size_t{2});
+    ESIT(u[0], std::string("Mesajlar"));
+    ESIT(u[1], std::string("Telefon"));
 }
 
 }  // namespace
